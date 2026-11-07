@@ -19,7 +19,7 @@ from instructor.core.exceptions import InstructorRetryException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from narration_enrichment import rag, semantic_cache
+from narration_enrichment import pii, rag, semantic_cache
 from narration_enrichment.circuit_breaker import CircuitOpenError
 from narration_enrichment.config import get_settings
 from narration_enrichment.load_shed import LoadShedError, enrich_shed
@@ -190,6 +190,14 @@ class EnrichRequest(BaseModel):
 
 def _enrich_and_persist(narration: str, db: Session) -> TransactionEnrichment:
     raw_client = get_raw_client()
+
+    # PII guardrail: mask identifiers (card/account/email/phone/PAN/UPI) BEFORE
+    # anything downstream — the LLM, the embedding, the semantic cache key, the
+    # persisted row, and the logs all see only redacted text. Composes with
+    # normalize_narration (already run by the request validator).
+    narration, pii_tags = pii.redact(narration)
+    if pii_tags:
+        logger.info("pii_redacted kinds=%s count=%d", sorted(set(pii_tags)), len(pii_tags))
 
     # ONE embedding call, TWO cosine searches (past narrations + policy
     # chunks). The embed step is the slowest thing in /enrich, so sharing

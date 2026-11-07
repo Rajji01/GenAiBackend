@@ -95,6 +95,15 @@ feature list:
 AI" ask, and it shows product-sense (they need API/agent access, not another UI) + security
 instinct (blast radius first) + honest scoping — the three things the interview actually tests.
 
+## Compliance / data-residency (shipped — `pii.py`)
+**The question a fintech customer asks first:** "when you send our statements to a third-party LLM,
+does our customers' card/account/PAN data go with it — to the model, your vector store, your logs?"
+**Answer in this platform:** no. `pii.redact()` masks card/account/email/phone/PAN/UPI at the top of
+`_enrich_and_persist`, *before* the LLM call, the embedding, the semantic-cache key, the persisted
+row, and the logs — the merchant survives so classification is unaffected. **FDE framing:** this is
+the deploy-blocker you clear on day one at a regulated customer; say honestly it's best-effort regex
+and that production layers a vetted DLP (Presidio) + per-locale tuning + a data-processing agreement.
+
 ## Open FDE angles to build (backlog)
 - A one-page **"customer runbook"** artifact (what the customer's on-call sees + does).
 - A **cost model**: "10k enrichments/day → token cost → which model routes where" (ties to P7 routing + `/ops/llm`).

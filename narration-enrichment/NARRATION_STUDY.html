@@ -1295,6 +1295,29 @@
     <p class="iq-hint">Hint: exact = hash the input (O(1), zero false hits, misses paraphrases); semantic = embed + cosine (catches near-dupes, risks a false hit → the 0.985 bar); prompt cache = caches the input-prefix compute, not the answer (complementary). Hardest = invalidation: a cached near-duplicate goes stale after a policy ingest that would change the answer — flagged fix is a cache version keyed on the policy-corpus checksum.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w4">
+    <h3>§3-12 · W4 — PII redaction guardrail</h3>
+    <span class="iq-anchor">files: <code>pii.py</code>, <code>main.py</code> (_enrich_and_persist top), <code>tests/test_pii.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> Where exactly is <code>pii.redact()</code> called, and name every downstream consumer that therefore only ever sees redacted text. Why does merchant classification still work after masking?</p>
+    <p class="iq-hint">Hint: top of <code>_enrich_and_persist</code>, before embed / semantic-cache / LLM / persist / logs. The masked tokens are account/card/email/phone/PAN/UPI — not the merchant string, so category/merchant extraction is unaffected.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Python basics</span>
+    <p class="iq-question"><strong>Q2.</strong> Why are the patterns ordered email/UPI/PAN → card → phone → account (specific before the greedy digit-run), and why does <code>redact</code> return the KINDS matched rather than the values?</p>
+    <p class="iq-hint">Hint: a greedy 9–18-digit "account" catch-all would otherwise eat a card or phone first — running structured ones first lets each claim its span. Returning kinds (not values) lets you log <code>pii_redacted kinds=[...]</code> at INFO without re-leaking the PII you just masked.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · shows practical + theory</span>
+    <p class="iq-question"><strong>Q3.</strong> A reviewer says "regex PII redaction isn't real compliance." They're right — how do you present this honestly to a customer, what's the production upgrade path, and what nice side effect does the normalize → redact → cache ordering create?</p>
+    <p class="iq-hint">Hint: it's best-effort defence-in-depth, not a guarantee; production = a vetted DLP (Presidio) + per-locale tuning + a DPA, on top of the PII-at-DEBUG log rule. Side effect: two statements differing only by account number redact to the SAME text → they also collapse to one semantic-cache key.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

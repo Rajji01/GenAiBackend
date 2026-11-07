@@ -151,6 +151,16 @@ curl -H "X-API-Key: $KEY" http://localhost:8000/ops/cache
 
 Design + honest limits (no TTL; `policy_citations` skipped on a hit): `SEMANTIC_CACHE_DESIGN.md`.
 
+## PII redaction (compliance guardrail)
+
+A bank narration can carry a card/account number, a UPI VPA, an email, a phone, a PAN — none needed
+to classify the merchant. `pii.redact()` masks them at the TOP of `_enrich_and_persist`, **before**
+the LLM, the embedding, the semantic-cache key, the persisted row, and the logs. Only redacted text
+flows downstream (`UPI/P2M/[REDACTED_ACCT]/PAYTM/SWIGGY/Payment`) — merchants survive, so
+classification is unaffected. Composes with `normalize_narration` (normalize → redact). Honestly
+**best-effort regex** (common Indian-fintech shapes), *not* a compliance guarantee — a real
+deployment layers a vetted DLP library (e.g. Microsoft Presidio) and tunes per locale.
+
 ## MCP server (§3H) — the platform speaks Model Context Protocol
 
 Exposes the platform's tools (P5 registry) + policy corpus (P2) to any

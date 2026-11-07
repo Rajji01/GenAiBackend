@@ -359,6 +359,7 @@
       <a class="nav-link" href="#walk-w1"><span class="nav-tag">W1</span>Dirty-data intake + in-batch dedup</a>
       <a class="nav-link" href="#walk-w2"><span class="nav-tag">W2</span>The batch length-contract loophole</a>
       <a class="nav-link" href="#walk-w3"><span class="nav-tag">W3</span>Semantic cache (skip the LLM)</a>
+      <a class="nav-link" href="#walk-w4"><span class="nav-tag">W4</span>PII redaction guardrail</a>
     </div>
 
     <div class="nav-group">
@@ -3196,6 +3197,50 @@ Job B deposit:             interview-prep/LLD.md Card 1 — CHM
   · /ops/cache reports hits / misses / hit_rate
 Full suite:                ~405 (run uv run pytest to confirm)
 Job B deposit:             GENAI.md semantic-cache card (cost lever)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w4">
+      <div class="day-head">
+        <span class="day-stamp">§3-12 · W4</span>
+        <span class="day-title">PII redaction — identifiers never reach the model, the store, or the logs</span>
+      </div>
+      <span class="day-files">pii.py · main.py (_enrich_and_persist, top) · tests/test_pii.py (+6)</span>
+
+      <p style="font-size:14.5px;"><strong>Fintech compliance guardrail.</strong> A narration can carry a card/account number, a UPI VPA, an email, a phone, a PAN — none needed to classify the merchant. <code>pii.redact()</code> masks them at the very TOP of the enrich path, so everything downstream sees only redacted text. The merchant survives → the classification is unaffected.</p>
+
+      <figure>
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 660 120" role="img" aria-label="The narration is normalized, then PII is redacted, and only the redacted text flows onward to the embedding, the semantic cache, the LLM, the database row and the logs.">
+            <defs><marker id="lab-arrow-pii" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+            <g font-family="IBM Plex Mono, monospace" font-size="11">
+              <rect x="12" y="40" width="96" height="40" rx="7" fill="none" stroke="currentColor"/><text x="60" y="64" text-anchor="middle">normalize</text>
+              <rect x="150" y="36" width="122" height="48" rx="7" class="svg-accent" fill-opacity=".1" stroke="currentColor"/><text x="211" y="55" text-anchor="middle">redact PII</text><text x="211" y="71" text-anchor="middle" font-size="9" opacity=".65">card/acct/email…</text>
+              <rect x="322" y="40" width="150" height="40" rx="7" fill="none" stroke="currentColor"/><text x="397" y="60" text-anchor="middle" font-size="10">[REDACTED_*] text</text>
+              <rect x="512" y="18" width="136" height="34" rx="7" fill="none" stroke="currentColor" opacity=".8"/><text x="580" y="39" text-anchor="middle" font-size="10">LLM · embed · cache</text>
+              <rect x="512" y="66" width="136" height="34" rx="7" fill="none" stroke="currentColor" opacity=".8"/><text x="580" y="87" text-anchor="middle" font-size="10">DB row · logs</text>
+            </g>
+            <g stroke="currentColor" fill="none" stroke-width="1.3">
+              <line x1="108" y1="60" x2="148" y2="60" marker-end="url(#lab-arrow-pii)"/>
+              <line x1="272" y1="60" x2="320" y2="60" marker-end="url(#lab-arrow-pii)"/>
+              <line x1="472" y1="56" x2="510" y2="36" marker-end="url(#lab-arrow-pii)"/>
+              <line x1="472" y1="64" x2="510" y2="82" marker-end="url(#lab-arrow-pii)"/>
+            </g>
+          </svg>
+        </div>
+      </figure>
+
+      <div class="why-box">
+        <div class="why-label">Honest scope (§3-6)</div>
+        <p>Best-effort REGEX for the common Indian-fintech shapes, ordered specific-before-greedy (email/UPI/PAN before the digit-run catch-all), idempotent. NOT a compliance guarantee — a real deployment layers a vetted DLP library (Microsoft Presidio) + per-locale tuning + a data-processing agreement. The logger records the KINDS matched, never the values.</p>
+      </div>
+
+      <div class="terminal">tests/test_pii.py — 6, green
+  · card / account / email / phone / PAN / UPI masked
+  · the README sample's 12-digit id → [REDACTED_ACCT]
+  · plain merchant text untouched; redaction idempotent
+  · /enrich: the model AND the DB row see only redacted text
+Full suite:                ~411 (run uv run pytest to confirm)
+Job B deposit:             FDE.md data-residency / compliance scenario</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">
