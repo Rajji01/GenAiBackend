@@ -161,6 +161,6 @@ Q&A slice to LangChain+LangGraph for a "hands-on" line — see JARVIS_CHAIN §2.
 
 ## Open GenAI angles to build (backlog)
 - **RAGAS / faithfulness metrics** — read + wire one eval case (named in the §2 derived topic-map).
-- **Semantic caching** story (cost lever) — concept + where it'd slot.
+- ~~Semantic caching~~ ✅ **SHIPPED** (`narration-enrichment/semantic_cache.py` + `/ops/cache`): cosine ≥ 0.985 vs past enrichments → skip the LLM, limiter, breaker; reuses the RAG embedding (no new table); degrade-not-fail. Interview beats: exact-vs-semantic cache, the false-hit risk, where the cache check sits in the pipeline, invalidation (the hard part). Full note: `narration-enrichment/SEMANTIC_CACHE_DESIGN.md`.
 - **Streaming (SSE)** responses — latency-perceived win; where it'd slot in `/chat`.
 - A crisp **"embeddings: why 256-dim, why cosine, why task_type asymmetry"** card (P1-W3 detail).

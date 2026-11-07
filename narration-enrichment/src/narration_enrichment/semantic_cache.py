@@ -1,0 +1,105 @@
+"""
+Semantic response cache for /enrich — the cost + latency lever.
+
+A near-identical narration we have ALREADY enriched should not cost a second
+generative call. This reuses two things /enrich already has, so it adds almost
+no infrastructure (§3-7):
+  - the query embedding `_enrich_and_persist` already computes for RAG, and
+  - the past `EnrichmentRecord`s (+ their stored embeddings) the RAG layer
+    already persists.
+No new table, no extra embedding call. A HIT returns the stored result and
+skips retrieval, the rate limiter, the circuit breaker, and the LLM entirely.
+
+Guardrails that make this prod-safe, not a footgun:
+  - VERY high threshold (0.985): only near-identical text reuses an answer. A
+    false hit = a WRONG enrichment served silently, so the bar is strict.
+  - Source is successful persisted enrichments only (200s).
+  - Degrade-not-fail: any lookup error is swallowed and counted as a miss — the
+    normal LLM path then runs. The cache can never turn a 200 into a 500.
+  - Embed outage (query_embedding=None) → no semantic match possible → miss.
+
+Known limitations (flagged, not hidden):
+  1. A hit does NOT reproduce `policy_citations` (retrieval is skipped). Near-
+     identical narrations get the stored base classification; a policy-override
+     case with materially different text won't clear the 0.985 bar anyway.
+  2. No TTL / no bust on new policy ingest — a freshly ingested policy that
+     would change an answer won't invalidate an already-cached near-duplicate.
+     Acceptable at this volume; at-scale fix = a cache version keyed on the
+     policy-corpus checksum (future).
+  3. Counters are in-process (reset on restart, single process) — same scope
+     choice as the rate limiter.
+"""
+
+import json
+import logging
+
+from sqlalchemy.orm import Session
+
+from narration_enrichment.db import EnrichmentRecord, list_records_with_embeddings
+from narration_enrichment.models import TransactionEnrichment
+from narration_enrichment.rag import cosine_similarity
+
+logger = logging.getLogger(__name__)
+
+# Near-identical only. Tunable; revisit once there's real hit/miss data.
+CACHE_SIMILARITY_THRESHOLD = 0.985
+
+_stats = {"hits": 0, "misses": 0}
+
+
+def _reconstruct(record: EnrichmentRecord) -> TransactionEnrichment:
+    # policy_citations left as the default [] — a cache hit skips policy
+    # retrieval (see module docstring, limitation 1).
+    return TransactionEnrichment(
+        merchant=record.merchant,
+        category=record.category,
+        transaction_type=record.transaction_type,
+        confidence=record.confidence,
+    )
+
+
+def lookup(
+    db: Session,
+    query_embedding: list[float] | None,
+    *,
+    threshold: float = CACHE_SIMILARITY_THRESHOLD,
+) -> tuple[TransactionEnrichment, float] | None:
+    """Return (cached_result, similarity) for a near-identical past narration,
+    or None (a miss — the caller proceeds to the normal LLM path). Never raises."""
+    if query_embedding is None:
+        _stats["misses"] += 1
+        return None
+    try:
+        best_score = -1.0
+        best: EnrichmentRecord | None = None
+        for record in list_records_with_embeddings(db):
+            score = cosine_similarity(query_embedding, json.loads(record.embedding))
+            if score > best_score:
+                best_score, best = score, record
+        if best is not None and best_score >= threshold:
+            _stats["hits"] += 1
+            return _reconstruct(best), best_score
+        _stats["misses"] += 1
+        return None
+    except Exception as exc:  # noqa: BLE001 - degrade, never fail the request
+        logger.warning("semantic_cache_lookup_failed error=%s", exc)
+        _stats["misses"] += 1
+        return None
+
+
+def get_stats() -> dict:
+    hits, misses = _stats["hits"], _stats["misses"]
+    total = hits + misses
+    return {
+        "hits": hits,
+        "misses": misses,
+        "lookups": total,
+        "hit_rate": (hits / total) if total else None,
+        "threshold": CACHE_SIMILARITY_THRESHOLD,
+    }
+
+
+def reset_stats() -> None:
+    """Test + ops reset (mirrors the circuit breaker's test reset)."""
+    _stats["hits"] = 0
+    _stats["misses"] = 0

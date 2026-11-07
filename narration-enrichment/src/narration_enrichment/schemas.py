@@ -135,6 +135,18 @@ class OpsLlmResponse(BaseModel):
     budget: OpsLlmBudget
 
 
+class OpsCacheResponse(BaseModel):
+    """GET /ops/cache — the semantic-cache hit-rate dashboard. In-process
+    counters (reset on restart, single process), same scope as the rate
+    limiter. `hit_rate` is None until the first lookup."""
+
+    hits: int
+    misses: int
+    lookups: int
+    hit_rate: float | None
+    threshold: float
+
+
 class OpsIngestResponse(BaseModel):
     """P4 Day 5 — GET /ops/ingest. The backpressure dashboard:
     queue_depth is visible+in-flight on the work queue; dlq_depth is

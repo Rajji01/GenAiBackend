@@ -358,6 +358,7 @@
       <div class="nav-group-title">Prod walks (§3-12)</div>
       <a class="nav-link" href="#walk-w1"><span class="nav-tag">W1</span>Dirty-data intake + in-batch dedup</a>
       <a class="nav-link" href="#walk-w2"><span class="nav-tag">W2</span>The batch length-contract loophole</a>
+      <a class="nav-link" href="#walk-w3"><span class="nav-tag">W3</span>Semantic cache (skip the LLM)</a>
     </div>
 
     <div class="nav-group">
@@ -3139,6 +3140,62 @@ Job B deposit:             interview-prep/LLD.md Card 1 — CHM
                            internals (MobiKwik Q1): reads lock-free,
                            CAS empty bin, sync on bin head; repo
                            bridge to @Version/SETNX/reserve_llm_call</div>
+    </article>
+
+    <article class="card day-card" id="walk-w3">
+      <div class="day-head">
+        <span class="day-stamp">§3-12 · W3</span>
+        <span class="day-title">Semantic cache — skip the LLM for a near-identical narration</span>
+      </div>
+      <span class="day-files">semantic_cache.py · main.py (_enrich_and_persist + /ops/cache) · schemas.py (OpsCacheResponse) · tests/test_semantic_cache.py (+8)</span>
+
+      <p style="font-size:14.5px;"><strong>The cost + latency lever.</strong> Bank narrations repeat. Before the expensive generative call we ask: "have we already enriched a near-identical narration?" — cosine ≥ <code>0.985</code> against the past enrichments the RAG layer already persists, reusing the query embedding <code>/enrich</code> already computes (no new table, no extra embed call). A hit returns the stored answer with ZERO LLM spend, skipping retrieval, the rate limiter, the breaker, and the model.</p>
+
+      <figure>
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 640 230" role="img" aria-label="A narration is normalized and embedded; semantic_cache.lookup compares cosine against past enrichments; if the best score is at or above 0.985 the stored result returns with no LLM call, otherwise the request falls through to the rate limiter, the breaker and the LLM.">
+            <defs>
+              <marker id="lab-arrow-sc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+            </defs>
+            <g font-family="IBM Plex Mono, monospace" font-size="12">
+              <rect x="14" y="92" width="120" height="46" rx="7" fill="none" stroke="currentColor"/>
+              <text x="74" y="112" text-anchor="middle" font-size="11">narration</text>
+              <text x="74" y="128" text-anchor="middle" font-size="9.5" opacity=".65">normalize + embed</text>
+
+              <rect x="186" y="86" width="152" height="54" rx="7" class="svg-accent" fill-opacity=".1" stroke="currentColor"/>
+              <text x="262" y="108" text-anchor="middle" font-size="11">cosine vs past</text>
+              <text x="262" y="125" text-anchor="middle" font-size="11">≥ 0.985 ?</text>
+
+              <rect x="430" y="16" width="196" height="54" rx="7" fill="none" stroke="currentColor"/>
+              <text x="528" y="38" text-anchor="middle" font-size="11">HIT → cached result</text>
+              <text x="528" y="55" text-anchor="middle" font-size="9.5" opacity=".65">no LLM · no limiter ⚡</text>
+
+              <rect x="430" y="156" width="196" height="54" rx="7" fill="none" stroke="currentColor" stroke-dasharray="4 3"/>
+              <text x="528" y="178" text-anchor="middle" font-size="11">MISS → limiter → breaker</text>
+              <text x="528" y="195" text-anchor="middle" font-size="9.5" opacity=".65">→ LLM → persist</text>
+            </g>
+            <g stroke="currentColor" fill="none" stroke-width="1.3">
+              <line x1="134" y1="115" x2="184" y2="113" marker-end="url(#lab-arrow-sc)"/>
+              <line x1="338" y1="104" x2="428" y2="48" marker-end="url(#lab-arrow-sc)"/>
+              <line x1="338" y1="124" x2="428" y2="180" marker-end="url(#lab-arrow-sc)"/>
+            </g>
+          </svg>
+        </div>
+      </figure>
+
+      <div class="why-box">
+        <div class="why-label">What makes it prod-safe (not a footgun)</div>
+        <p>The threshold is deliberately HIGH (0.985) — a false hit would serve a <em>wrong</em> answer silently, so only near-identical text reuses a result. <strong>Degrade-not-fail:</strong> any lookup error or an embed outage counts as a miss and the normal path runs — the cache can never turn a 200 into a 500. Honest limits (flagged, not hidden): no TTL / no bust when a new policy is ingested, and <code>policy_citations</code> aren't reproduced on a hit. Hit-rate is the money metric → <code>GET /ops/cache</code>.</p>
+      </div>
+
+      <div class="terminal">tests/test_semantic_cache.py — 8, green
+  · hit reconstructs the stored result (cosine 1.0 ≥ 0.985)
+  · below threshold → miss, LLM IS called
+  · embed outage (None) / bad data → miss, never raises
+  · /enrich cache hit → enrich_narration NOT called
+  · /ops/cache reports hits / misses / hit_rate
+Full suite:                ~405 (run uv run pytest to confirm)
+Job B deposit:             GENAI.md semantic-cache card (cost lever)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

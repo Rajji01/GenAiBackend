@@ -1272,6 +1272,29 @@
     <p class="iq-hint">Hint: lock-free reads ≈ degrade-not-fail read paths; CAS ≈ <code>@Version</code> optimistic update / <code>reserve_llm_call</code>'s SQL CAS; sync-on-bin-head ≈ pessimistic row lock / Redis SETNX ownership. Instinct: lock the smallest thing, shortest time, prefer CAS. Check-then-act = TOCTOU — the twin of why P4's worker claims by CAS on the status column instead of read-then-update, and why <code>putIfAbsent</code> ≈ SETNX exists.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w3">
+    <h3>§3-12 · W3 — Semantic cache (skip the LLM for a near-identical narration)</h3>
+    <span class="iq-anchor">files: <code>semantic_cache.py</code>, <code>main.py</code> (_enrich_and_persist, /ops/cache), <code>SEMANTIC_CACHE_DESIGN.md</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> Walk a <code>/enrich</code> request whose narration is near-identical to one already enriched. At what point does <code>semantic_cache.lookup</code> run, what does it REUSE rather than recompute, and which downstream steps does a hit skip?</p>
+    <p class="iq-hint">Hint: inside <code>_enrich_and_persist</code>, right after the query embed, BEFORE <code>rate_limiter.acquire()</code>. It reuses the RAG query embedding + the persisted <code>EnrichmentRecord</code>s (no new embed, no new table). A hit (cosine ≥ 0.985) returns a reconstructed <code>TransactionEnrichment</code> and the function returns early — skipping retrieval, the rate limiter, the breaker, and the LLM.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Python basics</span>
+    <p class="iq-question"><strong>Q2.</strong> Why is the threshold set so high (0.985), and why does <code>lookup</code> swallow every exception and return <code>None</code> instead of raising? Name the failure each choice prevents.</p>
+    <p class="iq-hint">Hint: a false hit serves a WRONG answer silently → the bar must be strict (near-identical only). Swallow-and-miss = degrade-not-fail: a cache bug (bad JSON, DB hiccup) must never turn a working 200 into a 500 — it just falls through to the normal LLM path.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · shows practical + theory</span>
+    <p class="iq-question"><strong>Q3.</strong> Contrast an exact cache, this semantic cache, and prompt/context caching — what each keys on, what each catches/misses, and the risk unique to the semantic one. Then: what's the single hardest correctness problem this cache has here, and the fix you flagged?</p>
+    <p class="iq-hint">Hint: exact = hash the input (O(1), zero false hits, misses paraphrases); semantic = embed + cosine (catches near-dupes, risks a false hit → the 0.985 bar); prompt cache = caches the input-prefix compute, not the answer (complementary). Hardest = invalidation: a cached near-duplicate goes stale after a policy ingest that would change the answer — flagged fix is a cache version keyed on the policy-corpus checksum.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

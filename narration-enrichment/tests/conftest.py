@@ -39,4 +39,11 @@ def _reset_llm_breaker():
     from narration_enrichment.load_shed import _reset_for_tests as _reset_shed
 
     _reset_shed()
+
+    # Semantic cache keeps in-process hit/miss counters — same shared-state
+    # reasoning: reset so a test asserting a hit-rate isn't polluted by earlier
+    # tests' /enrich calls.
+    from narration_enrichment.semantic_cache import reset_stats as _reset_cache
+
+    _reset_cache()
     yield

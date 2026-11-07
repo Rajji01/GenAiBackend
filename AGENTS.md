@@ -15,7 +15,7 @@ A **self-directed multi-week mentorship-style engineering project** by **Rajat A
 | Track | Folder | Language / Stack | Purpose |
 |---|---|---|---|
 | **A — Java baseline** | `backend/` | Spring Boot 3, JPA, MySQL, Flyway | UFC/betting backend — production-grade Java baseline (mostly complete) |
-| **B — GenAI (Python)** | `narration-enrichment/` | FastAPI + Pydantic + Instructor + Gemini + SQLite | Transaction narration → structured JSON → RAG → policy RAG → knowledge assistant → async pipeline → tool-calling → agentic disputes → prod-hardening → multi-model platform. **P1–P7 + Hardening (P5.5) code-side done (360 tests); P8 (capstone) next** |
+| **B — GenAI (Python)** | `narration-enrichment/` | FastAPI + Pydantic + Instructor + Gemini + SQLite | Transaction narration → structured JSON → RAG → policy RAG → knowledge assistant → async pipeline → tool-calling → agentic disputes → prod-hardening → multi-model platform → MCP → semantic cache. **P1–P7 + Hardening (P5.5) + MCP (§3H) + §3-12 self-walks (intake hardening, semantic cache) code-side done (~405 tests); P8 (capstone) next** |
 | **C — Ticketing microservices (Java)** | `ticketing-platform/` | Spring Boot, Postgres, Redis, docker-compose, Resilience4j | District/BookMyShow-style ticketing. **Weeks 1–3 done (inventory/booking/payment/notification, 124 tests); Week 4 (AWS) = design + Terraform skeleton done, real `apply` = Rajat** |
 
 The user runs Tracks B and C in parallel — alternate work weeks, side-by-side.
@@ -104,7 +104,7 @@ These have been established across many sessions. Break them and the user will c
 - Week 4 (AWS foundation) — Day-1 design paper + Terraform skeleton is Claude-solo-doable; real AWS resources are Rajat's (§3-2).
 - User answers 7 interview questions in `WEEK3_DESIGN.md §9` (Rajat's own — writing is the learning).
 
-### Narration (Track B) — P1–P7 + Hardening (P5.5) + MCP arc (§3H) code-side done, P8 up next
+### Narration (Track B) — P1–P7 + Hardening (P5.5) + MCP arc (§3H) + §3-12 self-walks (intake hardening + semantic cache) code-side done, P8 up next
 
 **Status:** P1 (Transaction Enrichment API) ✅ **DONE + committed + pushed** through narration commit `20cb3c6` (Week 4 `/stats`). 68 tests green, no network in the suite. P2 + P3 also **DONE + committed + pushed** (last narration commit `fab8f9e`); **168 tests green** at P3 close.
 
@@ -210,6 +210,11 @@ These have been established across many sessions. Break them and the user will c
 - **371 tests green** (was 368; 3 new). Zero regressions. Rule 3-11 held: LAB `walk-w2` card + STUDY `iq-walk-w2` 3 Qs.
 - Next walk's Job-B rotation: FDE / GenAI / HLD due (DSA + LLD just fed).
 
+**§3-12 Walk 3 — Semantic cache — code-side DONE 2026-11-08** (architect self-walk; Rajat: "krta ja, naye modules/techniques add kr, research kr, practical daal"):
+- **Job A (prod technique — cost + latency lever):** `semantic_cache.py` — a near-identical narration (cosine ≥ **0.985** vs past enrichments, REUSING the RAG query embedding + persisted records, **no new table** §3-7) returns its stored result with ZERO LLM spend, skipping retrieval/limiter/breaker/generation. Wired into `_enrich_and_persist` after the embed, before the limiter. **Degrade-not-fail** (lookup error OR embed outage → miss, never a 500). `GET /ops/cache` hit-rate dashboard (`OpsCacheResponse`). Honest limits (flagged): no TTL / no bust on policy ingest, `policy_citations` not reproduced on a hit, in-process counters. `SEMANTIC_CACHE_DESIGN.md` + 8 tests (`tests/test_semantic_cache.py`); conftest resets cache stats.
+- **Job B (interview deposit — GenAI pillar):** `interview-prep/GENAI.md` semantic-cache card (exact-vs-semantic, the false-hit risk, pipeline ordering, invalidation = the hard part) — the long-flagged "cost lever" gap, now shipped.
+- Suite **~405** (386 + intake 11 + cache 8; run `uv run pytest` to confirm). Rule 3-11: NARRATION_LAB card + inline-SVG flow diagram + STUDY 3 Qs.
+
 **Cross-track parallels worth remembering** (these keep the two tracks reinforcing each other):
 - Ticketing's `CorrelationIdFilter` (Java thread-local MDC) ↔ narration's `correlation.py` (Python `ContextVar`).
 - Ticketing's Bug 5 rule (whitelist-only, no ignore-exceptions with parent classes on Resilience4j) ↔ narration's rule that retry only fires on 429/503/504 (whitelist), never on Instructor's `InstructorRetryException` blanket.
@@ -246,7 +251,7 @@ Active study companion `ticketing-platform/TICKET_STUDY.html` — captured so fa
 
 **Ticketing track:** `ticketing-platform/ROADMAP.md` — the master plan (10 phases, weeks 2 onward). This SUPERSEDES an older `codes Practice/Jarvis_Architect_Path.md` which had a different Phase 1 ordering. Follow `ROADMAP.md`.
 
-**GenAI track:** `Jarvis_GenAI_Path.md` (this dir) — P1 → P8 projects. Currently P1–P7 + Hardening (P5.5) code-side done (360 tests); P8 (capstone) is next. Rajat's open legs: P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 live recall@k + 2nd vendor key + AWS half, Spring AI port.
+**GenAI track:** `Jarvis_GenAI_Path.md` (this dir) — P1 → P8 projects. Currently P1–P7 + Hardening (P5.5) + MCP (§3H) + §3-12 self-walks (intake hardening + semantic cache) code-side done (~405 tests); P8 (capstone) is next. Rajat's open legs: P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 live recall@k + 2nd vendor key + AWS half, Spring AI port.
 
 **Cross-track forward plan:** `NEXT_PATH.md` (this dir) — my synthesis of what's next on both tracks, with `[PLAN]` markers for what's in the roadmap files verbatim vs `[PROPOSAL]` for my forward-looking suggestions.
 

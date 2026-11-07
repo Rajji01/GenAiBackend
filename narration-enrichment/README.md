@@ -135,6 +135,22 @@ out. `average_confidence` is `null`, not `0.0`, on an empty table — SQL's
 `AVG()` over zero rows is `NULL`, and reporting a fake `0.0` average
 would misleadingly imply there's data behind it.
 
+## Semantic cache (cost + latency lever)
+
+Bank narrations repeat. A **near-identical** narration we've already enriched returns its stored
+result with **no LLM call** — skipping retrieval, the rate limiter, the breaker, and the generative
+step. `semantic_cache.lookup` reuses the query embedding `/enrich` already computes and the past
+enrichments the RAG layer already persists (no new table, no extra embed call), matching on
+cosine ≥ **0.985** (near-identical only — a false hit would serve a *wrong* answer). Degrade-not-fail:
+any lookup error or an embed outage is a miss, never a 500. Hit-rate dashboard:
+
+```bash
+curl -H "X-API-Key: $KEY" http://localhost:8000/ops/cache
+# → {"hits":0,"misses":0,"lookups":0,"hit_rate":null,"threshold":0.985}
+```
+
+Design + honest limits (no TTL; `policy_citations` skipped on a hit): `SEMANTIC_CACHE_DESIGN.md`.
+
 ## MCP server (§3H) — the platform speaks Model Context Protocol
 
 Exposes the platform's tools (P5 registry) + policy corpus (P2) to any

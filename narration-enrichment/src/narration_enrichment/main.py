@@ -19,7 +19,7 @@ from instructor.core.exceptions import InstructorRetryException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from narration_enrichment import rag
+from narration_enrichment import rag, semantic_cache
 from narration_enrichment.circuit_breaker import CircuitOpenError
 from narration_enrichment.config import get_settings
 from narration_enrichment.load_shed import LoadShedError, enrich_shed
@@ -90,6 +90,7 @@ from narration_enrichment.schemas import (
     EvalResultDetail,
     IngestAsyncResponse,
     IngestJobStatusResponse,
+    OpsCacheResponse,
     OpsIngestResponse,
     OpsLlmBudget,
     OpsLlmResponse,
@@ -205,6 +206,17 @@ def _enrich_and_persist(narration: str, db: Session) -> TransactionEnrichment:
         query_embedding = rag.embed_text(raw_client, narration, task_type="RETRIEVAL_QUERY")
     except Exception as exc:  # noqa: BLE001 - degrade, don't fail the request
         logger.warning("rag_embed_failed error=%s", exc)
+
+    # Semantic cache (cost + latency lever): a near-identical narration we've
+    # already enriched returns its stored result with NO LLM call — skipping
+    # retrieval, the rate limiter, the breaker, and the generative step. Reuses
+    # the query embedding just computed; degrade-not-fail inside (a miss OR an
+    # error both fall through to the normal path).
+    cached = semantic_cache.lookup(db, query_embedding)
+    if cached is not None:
+        cached_result, _score = cached
+        logger.info("enrich_cache_hit similarity=%.4f category=%s", _score, cached_result.category)
+        return cached_result
 
     # P7 Day 2 — hybrid retrieval (dense + BM25, RRF-fused). Runs with
     # query_embedding=None too: the lexical channel needs no embedding
@@ -891,6 +903,15 @@ def ops_llm(
             exceeded=spent > settings.llm_daily_budget_usd,
         ),
     )
+
+
+@app.get("/ops/cache", response_model=OpsCacheResponse)
+def ops_cache(
+    key_hash: str = Depends(auth.require_api_key),
+) -> OpsCacheResponse:
+    # The semantic-cache dashboard. hit_rate is the money metric: every hit is
+    # an LLM call + its latency NOT spent. In-process counters, like the limiter.
+    return OpsCacheResponse(**semantic_cache.get_stats())
 
 
 # --- P3 chat routes ------------------------------------------------------
