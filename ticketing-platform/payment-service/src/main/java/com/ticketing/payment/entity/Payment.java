@@ -111,15 +111,29 @@ public class Payment {
 
     // Auth-fail branch or explicit void from booking-service's rollback.
     // Valid from INITIATED (never got past gateway) or AUTHORIZED (voiding
-    // a reserved auth). NOT valid from CAPTURED — that needs refund.
+    // a reserved auth). NOT valid once money has MOVED — that needs refund.
+    //
+    // §3-14 ticketing walk (2026-11-08): guard order fixed + a latent hole
+    // closed. (1) The money-moved check now runs FIRST, so a CAPTURED
+    // payment gets the actionable "use the refund path" message — before
+    // this, isTerminal() fired first and that hint was unreachable dead
+    // code (flagged by the Week-3 test pass). (2) REFUND_PENDING is now
+    // explicitly refused here: it is NOT terminal and is not CAPTURED, so
+    // the old guards let markFailed() silently flip it to FAILED — erasing
+    // a captured payment's pending refund obligation ("no lost money" is
+    // the system's soul; a voided refund is exactly lost money). Its only
+    // legal exit remains markRefunded().
+    // NOTE (flagged, not built): `reason` is still not persisted anywhere —
+    // a failure_reason column is a Flyway migration for a future walk.
     public void markFailed(String reason) {
+        if (status == PaymentStatus.CAPTURED || status == PaymentStatus.REFUND_PENDING) {
+            throw new IllegalStateException(
+                    "Cannot fail a " + status + " payment (id=" + id
+                    + "); money has moved — use the refund path");
+        }
         if (status.isTerminal()) {
             throw new IllegalStateException(
                     "Cannot fail a payment already " + status + " (id=" + id + ")");
-        }
-        if (status == PaymentStatus.CAPTURED) {
-            throw new IllegalStateException(
-                    "Cannot fail a CAPTURED payment (id=" + id + "); use refund path");
         }
         this.status = PaymentStatus.FAILED;
     }

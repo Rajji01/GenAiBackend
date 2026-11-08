@@ -94,16 +94,33 @@ class PaymentStateMachineTest {
         p.markAuthorized("gw-ref-1");
         p.markCaptured();
 
-        // NOTE: CAPTURED is terminal, so the isTerminal() guard fires first and
-        // the message reads "already CAPTURED" — the later "use refund path"
-        // branch in markFailed() is therefore unreachable dead code. The
-        // behaviour (a captured payment can't be failed, only refunded) is
-        // correct; the hint text just never shows. Flagged for a future
-        // cleanup pass — not touched here (Week 3 test pass writes tests over
-        // the finished shape, doesn't refactor it).
+        // Week-3 flag resolved (§3-14 ticketing walk): the money-moved guard
+        // now runs BEFORE isTerminal(), so the operator actually sees the
+        // actionable hint — the exact message a 3am on-call needs.
         assertThatThrownBy(() -> p.markFailed("too late"))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("already CAPTURED");
+                .hasMessageContaining("use the refund path");
+    }
+
+    @Test
+    void markFailed_fromRefundPending_throws_refundObligationCannotBeErased() {
+        Payment p = newInitiated();
+        p.markAuthorized("gw-ref-1");
+        p.markCaptured();
+        p.markRefundPending();
+
+        // The latent hole this walk closed: REFUND_PENDING is neither
+        // terminal nor CAPTURED, so the old guards let markFailed() flip a
+        // captured-with-refund-due payment straight to FAILED — silently
+        // erasing the refund obligation. "No lost money" is the system's
+        // soul; the only legal exit from REFUND_PENDING is markRefunded().
+        assertThatThrownBy(() -> p.markFailed("sweep gone rogue"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("use the refund path");
+
+        assertThat(p.getStatus()).isEqualTo(PaymentStatus.REFUND_PENDING);
+        p.markRefunded();  // the refund path still completes normally
+        assertThat(p.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
     }
 
     @Test

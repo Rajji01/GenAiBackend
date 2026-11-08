@@ -20,6 +20,7 @@ file turns them into **rehearsable whiteboard walkthroughs** — the shape an in
 | H7 | **"Design a URL shortener (TinyURL)."** | — (classic) · echoes P2 checksum-idempotency | stub — MobiKwik signal 2026-10-25 |
 | H8 | **"Service hit by 10× traffic and failing — stabilize + scale."** | **≈ the whole Hardening arc (P5.5)** + P4 async + P7 fallback | ✅ **drafted below** — MobiKwik signal 2026-10-25 |
 | H9 | **"Design an analytics / insights read-path over operational data."** (recurring-payee / subscription detection) | `insights.py` + `GET /insights/recurring` (§3-14 walk) | ✅ **drafted below** |
+| H10 | **"Review this booking-microservices system like a Staff Engineer."** (good / weak / breaks-first / change-first) | **`ticketing-platform/ROADMAP.md` §9** — the Phase-1 Architecture Review (2026-11-08) | ✅ **shipped there** — rehearse it as the critique-an-architecture answer; its "breaks first" ranking (thread-pool exhaustion → DB pool → double-firing schedulers → Redis degrade) is the flash-sale lens in interview form |
 
 > **H8 is the one to draft first** (MobiKwik Q4). It's the §3-12 Job A question in interview
 > form, and ~all of it is already built: **immediate** — load-shed, rate-limit, circuit-break,

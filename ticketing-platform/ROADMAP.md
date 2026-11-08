@@ -331,4 +331,72 @@ Service selection → Implementation → Deployment → Failure test → Optimiz
 
 ---
 
-*Roadmap version 1.0 — Phase 1 se pehle. Progressively evolve karega.*
+## 9. Phase-1 Architecture Review (Weeks 1–3) — the §8-mandated review, written 2026-11-08
+
+> §8 ka rule: "har phase ke end pe ek Architecture Review section add karo." Phase 1 (distributed core)
+> Week 3 pe close hua tha; ye uski Staff-Engineer-lens review hai — **What's good / What's weak / What
+> breaks in production first / What a Staff Engineer changes first.** Har point asli code pe anchored.
+
+### What's good (keep, and say WHY in interviews)
+
+- **Oversell is structurally impossible, twice.** Redis `SETNX` hold (fast, TTL) + Postgres `@Version`
+  (durable truth) — two INDEPENDENT defenses at two layers; the failure experiment proved one winner,
+  one clean loser. This is the system's soul, and it held.
+- **The saga compensates, and the dual-write is dead.** Orchestrated saga (booking = brain) with real
+  compensation (payment fail → seat release), and the **outbox** writes state + event in ONE
+  transaction — the poller publishes later. No "DB updated but event lost" window anywhere.
+- **Idempotency at three layers.** Client `Idempotency-Key` (unique constraint → same booking back),
+  consumer dedup by `event_id` (fast-path + unique-constraint race catch), and idempotent retries on
+  every mark-* path. A retry storm costs one booking, not N.
+- **Crashes are a planned state.** Dangling-saga recovery (HELD-but-never-CONFIRMED swept), auth-expiry
+  sweep, reconciliation — the system assumes it WILL die mid-saga and has a janitor for every mess.
+- **State machines own their transitions.** Named `mark*()` methods + guards, DB CHECK constraints,
+  Flyway `validate` (never `ddl-auto`). Today's walk proved the value AGAIN: the `markFailed()` guard
+  review found REFUND_PENDING could be silently failed — **a captured payment's refund obligation
+  erased** — caught and closed in the entity, not in a code-review comment (`Payment.java`, 38 tests).
+- **One request, one id, four services.** `CorrelationIdFilter` + MDC across the scheduled boundary.
+
+### What's weak (named honestly)
+
+- **The saga is fully SYNC.** booking → inventory → payment over REST: latencies ADD, availabilities
+  MULTIPLY. One slow leg holds a booking thread hostage — the flash-sale shape kills exactly this.
+- **Every scheduler assumes ONE instance.** Outbox poller, recovery sweep, auth-expiry sweep — at 2
+  replicas they all double-fire. At-least-once + consumer dedup absorbs it today, but it's waste by
+  design and a correctness bet on dedup being everywhere forever.
+- **booking-service has no front door protection.** No in-flight cap, no per-client rate limit — the
+  narration track shipped both (H4, token bucket); ticketing's write path is naked to a spike.
+- **Payment gateway is a stub** (UPIAdapter simulation). Real money = webhooks, async confirmation,
+  reconciliation against the gateway's ledger — none of that shape exists yet.
+- **Smaller debts:** `markFailed(reason)` still drops `reason` (no failure_reason column — Flyway
+  migration, flagged); secrets live in compose env (Secrets Manager is the Week-4 leg); Redis-down
+  degrade story on the hold path is untested as an experiment.
+
+### What breaks in production FIRST (ranked, flash-sale lens)
+
+1. **Thread-pool exhaustion on booking under a spike** (sync saga + slow inventory/payment = every
+   Tomcat thread parked → the whole service 503s, including GETs). The metastable-overload class.
+2. **DB connection pool on inventory** — every hold is a row-lock dance; pool exhausts before CPU.
+3. **Double-firing schedulers at the first scale-out** — duplicate outbox sends amplify downstream load
+   exactly when the system is already hot.
+4. **Redis eviction/down during a drop** — holds fail; does the user see a clean "try again" or a 500?
+   (Untested — named above.)
+
+### What a Staff Engineer changes FIRST (ordered, each maps to a roadmap week — the roadmap's
+sequencing survives this review, which is the best thing you can say about a roadmap)
+
+1. **Queue-based load leveling + async saga legs** — the spike lands in SQS, workers drain at their
+   pace (→ **Week 5**, and the narration P4 shape already proves the pattern in this repo).
+2. **Front-door guards on POST /bookings** — bounded in-flight + per-client rate limit, microsecond
+   503/429 + Retry-After (→ **Week 8**; the exact H4/token-bucket lesson, already built once here).
+3. **Make schedulers replica-safe** — `FOR UPDATE SKIP LOCKED` on outbox/sweep queries (or leader
+   election) BEFORE the first scale-out, not after the first double-fire incident.
+4. **Real gateway shape** — webhook endpoint + signature verify + async confirm + daily reconciliation
+   against the gateway ledger (the "no lost money" soul needs an external-truth check).
+5. **p99 + saga-step metrics before scale** (→ **Week 11**) — you cannot tune what you can't see;
+   the narration `/ops/llm` pattern is the template.
+
+*(Interview deposit: `interview-prep/HLD.md` — "review a booking system like a Staff Engineer".)*
+
+---
+
+*Roadmap version 1.1 — Phase 1 closed + reviewed (§9). Progressively evolve karega.*
