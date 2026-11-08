@@ -1433,6 +1433,29 @@
     <p class="iq-hint">Hint: keys are for grouping, never for showing (a mangled lowercase key in the UI reads as a bug; display = most-frequent real spelling, deterministic tie-break). Fuzzy matching would silently merge distinct payees ("HDFC"/"IDFC") — a false merge corrupts the data, a missed merge just under-counts; the honest upgrade is a curated canonical map (MDM). Stream version: MIN-heap of size k, O(n log k) — root is the weakest of the best-k; see <code>dsa/design/TopKFrequent.java</code> for the three-way ladder (sort / heap / bucket).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w10">
+    <h3>§3-14 · W10 — Faithfulness judge (model-graded eval, honest edition)</h3>
+    <span class="iq-anchor">files: <code>faithfulness.py</code>, <code>eval/golden_faithfulness.json</code>, <code>eval/run_eval_faithfulness.py</code>, <code>tests/test_faithfulness.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> The judge replies total_claims=2, supported_claims=5, unsupported_quotes=["refunds arrive by carrier pigeon"] for an answer that contains no such phrase. Trace <code>judge_faithfulness</code>: what does the caller receive, and what two <code>judge_divergence</code> lines land in the log?</p>
+    <p class="iq-hint">Hint: supported clamped to 2 (kind=count logged) → score = 2/2 = 1.0, faithful=True; the quote isn't verbatim-in-answer → dropped (kind=phantom_quote logged), so <code>unsupported_quotes=[]</code>. Both corrections happen in CODE — the judge is graded on everything gradeable.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Why this shape</span>
+    <p class="iq-question"><strong>Q2.</strong> Why does the judge return COUNTS (total/supported) instead of a score, why must unsupported quotes be VERBATIM, and why does <code>total_claims</code> carry <code>ge=1</code> at the schema?</p>
+    <p class="iq-hint">Hint: score = arithmetic → code's job (a model asked for "0.75" rounds vibes; asked to COUNT it must commit to a decomposition you can audit). Verbatim quotes are CHECKABLE evidence — <code>quote in answer</code> is a free lie-detector; paraphrases aren't checkable. ge=1: "zero claims" would make score 0/0 — the rubric defines a no-claim answer as 1 trivially-supported claim, and the schema enforces the rubric.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the eval-system separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Why is the runner a judge-CALIBRATION run instead of just gating the chat system with the judge directly?" Answer with: what the labeled golden set buys, why the gate has a per-case FLOOR on top of the mean, and the one-sentence code-graded vs model-graded split across this repo's three eval layers (retrieval / enrichment / faithfulness).</p>
+    <p class="iq-hint">Hint: an uncalibrated judge gating prod = measuring with an unverified ruler — labeled cases (incl. a hallucination + an injection) measure judge-human agreement FIRST; only a calibrated judge earns gating rights (and the rubric version pins WHICH judge was calibrated). Floor: mean 0.81 can hide a 0.25 fully-hallucinated answer — availability-of-the-average vs every-answer-safe. Split: retrieval = rank math (code, free, CI); enrichment fields = exact match (code); "did the answer stick to context" = judgment (model) — grade with code wherever code CAN grade, spend the judge only where it can't.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

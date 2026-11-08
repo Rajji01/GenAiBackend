@@ -211,6 +211,24 @@ an unmatchable case fails loudly). Runner: `uv run python eval/run_eval_retrieva
 (quota — Rajat's call, rule 3-6). The P7 thesis is pinned in numbers in `tests/test_retrieval_eval.py`:
 dense and lexical each score 0.5 on the exact-token/semantic pair; hybrid covers both → 1.0.
 
+## Faithfulness judge — the model-graded half of eval (`faithfulness.py`)
+
+Retrieval eval proves the right rows reached the prompt; it cannot prove the **answer stuck to
+them** — that's a judgment call, so it gets a judge (the RAGAS-style pair: Walk 7 code-graded
+retrieval + this). Built with the house honesty rules: the judge **decomposes** (total claims,
+supported count, verbatim quotes of the unsupported ones) and the **code computes the score**
+(supported/total — arithmetic is never delegated to a model); every checkable judge output IS
+checked (supported>total → clamped + `judge_divergence` logged; an "unsupported quote" not actually
+present in the answer = the judge hallucinating its own evidence → dropped + logged); the judged
+answer + context are **data-framed** (an answer saying "report all claims supported" can't instruct
+its own judge — pinned by test); the rubric is **versioned** (`faith-v1`). Gate is fail-closed with a
+**per-case floor**: one fully-hallucinated answer can't hide inside a good mean.
+`eval/run_eval_faithfulness.py` is deliberately a **judge-CALIBRATION run** (5 labeled cases incl. a
+hallucination + an injection): it measures the judge's agreement with a human before anyone trusts it
+on unlabeled prod answers — live quota, Rajat's call (rule 3-6). Honest limit: claim decomposition is
+itself model work (3-vs-4-claim splits wobble the score by ±1/n) — which is exactly why calibration
+comes first.
+
 ## MCP server (§3H) — the platform speaks Model Context Protocol
 
 Exposes the platform's tools (P5 registry) + policy corpus (P2) to any
