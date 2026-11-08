@@ -47,6 +47,17 @@ DEFAULT_MIN_OCCURRENCES = 3
 # (a "monthly" charge lands anywhere from day 28 to day 32).
 _CADENCE_BANDS = ((6.0, 8.0), (12.0, 16.0), (27.0, 32.0))
 
+# Walk 6 (stopped-recurring): the widest cadence we're willing to judge
+# "stopped" against. Beyond ~45 days between sightings, the signal is too
+# sparse to call a gap meaningful on any reasonable timescale — a quarterly
+# payee that's 60 days quiet is NORMAL, not churned.
+MAX_JUDGEABLE_CADENCE_DAYS = 45.0
+
+# How many cadences of silence make a recurring payee "stopped". 2× is the
+# conservative default: one missed cycle is noise (a late charge, a grace
+# period); two full cycles of silence is a real signal.
+DEFAULT_OVERDUE_FACTOR = 2.0
+
 _SECONDS_PER_DAY = 86_400.0
 
 
@@ -115,3 +126,63 @@ def recurring_merchants(
             }
         )
     return insights
+
+
+def stopped_recurring(
+    db: Session,
+    *,
+    min_occurrences: int = DEFAULT_MIN_OCCURRENCES,
+    overdue_factor: float = DEFAULT_OVERDUE_FACTOR,
+    now: datetime | None = None,
+) -> list[dict]:
+    """Walk 6 — recurring payees that have gone QUIET: the churned-subscription
+    / failed-payment signal. "Your Netflix charge stopped — did you cancel, or
+    did the payment fail?" is the proactive-alert version of Walk 5's view.
+
+    A payee qualifies as "stopped" only under ALL of:
+    - it was genuinely recurring (>= min_occurrences sightings, floored at 3 —
+      calling a twice-seen merchant "churned" is noise),
+    - its mean cadence is JUDGEABLE (> 0 and <= MAX_JUDGEABLE_CADENCE_DAYS —
+      a quarterly payee can't be declared stopped after a month of silence),
+    - the silence exceeds overdue_factor × its own cadence (default 2× — one
+      missed cycle is a late charge; two is a signal).
+
+    `now` is injectable so tests pin the arithmetic against a fixed clock;
+    production callers leave it None (UTC now). Same honest limits as Walk 5
+    (mean-not-variance cadence, raw-string merchant identity) — a payee that
+    was always bursty can't be judged, and _judgeable filters most of those
+    out via the cadence ceiling rather than pretending precision.
+    """
+    if now is None:
+        now = datetime.now(timezone.utc)
+    min_occurrences = max(3, min_occurrences)
+    overdue_factor = max(1.0, overdue_factor)
+
+    stopped: list[dict] = []
+    for payee in recurring_merchants(db, min_occurrences=min_occurrences):
+        cadence = payee["avg_interval_days"]
+        if cadence is None or cadence <= 0 or cadence > MAX_JUDGEABLE_CADENCE_DAYS:
+            continue  # not judgeable — sparse/burst cadence, stay silent
+        days_since_last = max(
+            0.0, (now - payee["last_seen"]).total_seconds() / _SECONDS_PER_DAY
+        )
+        overdue_ratio = days_since_last / cadence
+        if overdue_ratio < overdue_factor:
+            continue  # still inside its normal rhythm (or one late cycle)
+        stopped.append(
+            {
+                "merchant": payee["merchant"],
+                "occurrences": payee["occurrences"],
+                "last_seen": payee["last_seen"],
+                "avg_interval_days": cadence,
+                "days_since_last": round(days_since_last, 2),
+                # "3.0" reads as: three of its own cycles have passed in
+                # silence. The ratio IS the severity — sort key for a feed.
+                "overdue_ratio": round(overdue_ratio, 2),
+                "categories": payee["categories"],
+                "was_likely_subscription": payee["likely_subscription"],
+            }
+        )
+    # Most-overdue first — the feed order a notification system would use.
+    stopped.sort(key=lambda s: s["overdue_ratio"], reverse=True)
+    return stopped

@@ -101,6 +101,8 @@ from narration_enrichment.schemas import (
     RecurringInsightsResponse,
     RecurringMerchant,
     StatsResponse,
+    StoppedInsightsResponse,
+    StoppedRecurringMerchant,
 )
 from narration_enrichment.service import enrich_narration, get_raw_client
 
@@ -570,6 +572,31 @@ def insights_recurring(
     return RecurringInsightsResponse(
         min_occurrences=max(2, min_occurrences),
         window_days=window_days,
+        merchants=merchants,
+    )
+
+
+@app.get("/insights/stopped", response_model=StoppedInsightsResponse)
+def insights_stopped(
+    min_occurrences: int = 3,
+    overdue_factor: float = 2.0,
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> StoppedInsightsResponse:
+    # Walk 6 — the proactive sibling of /insights/recurring: recurring payees
+    # whose silence exceeds overdue_factor × their OWN cadence. The alert a
+    # notification feed would consume ("your Netflix charge stopped"). Same
+    # posture as /insights/recurring: pure read, auth-gated, conservative by
+    # construction (cadence must be judgeable; one missed cycle never fires).
+    merchants = [
+        StoppedRecurringMerchant(**row)
+        for row in insights.stopped_recurring(
+            db, min_occurrences=min_occurrences, overdue_factor=overdue_factor
+        )
+    ]
+    return StoppedInsightsResponse(
+        min_occurrences=max(3, min_occurrences),
+        overdue_factor=max(1.0, overdue_factor),
         merchants=merchants,
     )
 

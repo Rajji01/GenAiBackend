@@ -1341,6 +1341,29 @@
     <p class="iq-hint">Hint: the table has no amount column by design ("no tool sums money", P5) — so the data backs a frequency/cadence signal, not a spend one; say that + give the upgrade path (add amount capture + gap-variance for true periodicity). At 100× you stop computing on read: a nightly rollup / materialized view / incremental read-model (CQRS), API reads the rollup not the raw events. Anchor: HLD.md H9.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w6">
+    <h3>§3-14 · W6 — Stopped-charge alert (churned-subscription signal)</h3>
+    <span class="iq-anchor">files: <code>insights.stopped_recurring</code>, <code>GET /insights/stopped</code>, <code>tests/test_insights.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> A payee was charged on days 150/120/90 ago and nothing since. Trace <code>stopped_recurring</code>: what are its cadence, <code>days_since_last</code> and <code>overdue_ratio</code> — does it fire at the default factor? Now the same payee at 105/75/45 — why does it stay quiet?</p>
+    <p class="iq-hint">Hint: cadence = span/(n-1) = 60/2 = 30; silence 90d → ratio 3.0 ≥ 2 → fires. The second: cadence 30, silence 45 → ratio 1.5 &lt; 2 — exactly one missed cycle, which is a late charge or grace period, not churn. The 2× factor is the noise gate.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Python basics</span>
+    <p class="iq-question"><strong>Q2.</strong> Why does <code>stopped_recurring</code> take <code>now: datetime | None = None</code> instead of calling <code>datetime.now()</code> inline, and what do the two parameter floors (<code>max(3, min_occurrences)</code>, <code>max(1.0, overdue_factor)</code>) protect against?</p>
+    <p class="iq-hint">Hint: an injectable clock = deterministic tests (pin ratio 3.0 exactly against a fixed <code>_NOW</code>) — the same injectable-clock pattern as <code>circuit_breaker.py</code> and <code>job_queue.py</code>. The floors: a caller asking min_occurrences=1 would label a twice-seen merchant "churned" (noise), and factor&lt;1 would flag payees still INSIDE their normal rhythm.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · product sense + alerting theory</span>
+    <p class="iq-question"><strong>Q3.</strong> Why is the overdue threshold <em>relative to each payee's own cadence</em> instead of a global "quiet for 60 days" rule, why is there a 45-day judgeability ceiling, and what does <code>overdue_ratio</code>-as-severity buy a notification feed? Connect to the precision-vs-recall trade in alerting.</p>
+    <p class="iq-hint">Hint: a weekly payee 60d quiet is ~8 missed cycles (screaming) while a monthly one is 2 (just actionable) — a global day-count can't see that; per-payee cadence normalizes it. The ceiling: sparse cadence = too few expected events to distinguish "stopped" from "normal gap" quickly (judging a quarterly payee needs ~6 months of silence — stay silent instead of guessing). Ratio-as-severity = a sort key + a tunable alert threshold WITHOUT recomputing; conservative gates choose precision over recall because a false "your subscription died" alert burns user trust fastest.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

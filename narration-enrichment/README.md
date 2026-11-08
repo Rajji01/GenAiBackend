@@ -180,6 +180,14 @@ a bursty merchant and a cleanly-monthly one with the same span read alike — tr
 per-gap variance; and merchant identity is the raw `merchant` string, so two spellings read as two
 payees (merchant normalization is its own backlog item). Both flagged, neither hidden.
 
+**`GET /insights/stopped` — the proactive sibling (churned-subscription signal).** A recurring payee
+whose silence exceeds `overdue_factor` × its OWN mean cadence (default 2× — one missed cycle is a late
+charge, two is a signal) shows up in a most-overdue-first feed: *"your Netflix charge stopped — did you
+cancel, or did the payment fail?"* Conservative by construction: needs ≥3 sightings AND a judgeable
+cadence (≤45 days — a quarterly payee can't be declared churned after a month of silence). Each row
+carries `days_since_last` + `overdue_ratio` (3.0 = three of its own cycles passed in silence — the
+ratio IS the severity). Same pure-read, auth-gated posture.
+
 ## MCP server (§3H) — the platform speaks Model Context Protocol
 
 Exposes the platform's tools (P5 registry) + policy corpus (P2) to any

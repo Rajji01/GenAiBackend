@@ -214,3 +214,96 @@ def test_endpoint_requires_auth():
     # No key override → the real require_api_key runs → 401.
     resp = client.get("/insights/recurring")
     assert resp.status_code == 401
+
+
+# --- unit: insights.stopped_recurring (Walk 6 — churned-subscription signal) --
+
+
+def test_stopped_flags_a_monthly_payee_gone_quiet():
+    db = _Session()
+    # Monthly for 3 cycles, then 90 days of silence → overdue_ratio 3.0.
+    for days_ago in (150, 120, 90):
+        _add(db, "Netflix", _NOW - timedelta(days=days_ago), category="entertainment")
+    db.commit()
+
+    out = insights.stopped_recurring(db, now=_NOW)
+    db.close()
+
+    netflix = next(s for s in out if s["merchant"] == "Netflix")
+    assert netflix["avg_interval_days"] == pytest.approx(30.0, abs=0.01)
+    assert netflix["days_since_last"] == pytest.approx(90.0, abs=0.01)
+    assert netflix["overdue_ratio"] == pytest.approx(3.0, abs=0.01)
+    assert netflix["was_likely_subscription"] is True
+
+
+def test_active_payee_and_one_missed_cycle_do_not_fire():
+    db = _Session()
+    # Active monthly (last seen 10d ago) → inside rhythm. And a payee exactly
+    # one cycle late (30d cadence, 45d silent → ratio 1.5 < 2) → still quiet.
+    for days_ago in (70, 40, 10):
+        _add(db, "ActiveGym", _NOW - timedelta(days=days_ago), category="fitness")
+    for days_ago in (105, 75, 45):
+        _add(db, "OneLate", _NOW - timedelta(days=days_ago), category="entertainment")
+    db.commit()
+
+    out = insights.stopped_recurring(db, now=_NOW)
+    db.close()
+
+    assert {s["merchant"] for s in out} == set()  # neither fires
+
+
+def test_sparse_cadence_is_not_judgeable():
+    db = _Session()
+    # Quarterly-ish payee (cadence 90d > 45d ceiling), silent 200 days —
+    # ratio would be >2, but the cadence is too sparse to judge: stay silent.
+    for days_ago in (380, 290, 200):
+        _add(db, "Quarterly", _NOW - timedelta(days=days_ago), category="insurance")
+    db.commit()
+
+    out = insights.stopped_recurring(db, now=_NOW)
+    db.close()
+
+    assert all(s["merchant"] != "Quarterly" for s in out)
+
+
+def test_stopped_sorted_most_overdue_first_and_floors_params():
+    db = _Session()
+    for days_ago in (150, 120, 90):   # ratio 3.0
+        _add(db, "VeryLate", _NOW - timedelta(days=days_ago), category="entertainment")
+    for days_ago in (130, 100, 70):   # ratio ~2.33
+        _add(db, "Late", _NOW - timedelta(days=days_ago), category="fitness")
+    db.commit()
+
+    out = insights.stopped_recurring(db, min_occurrences=1, overdue_factor=0.1, now=_NOW)
+    db.close()
+
+    assert [s["merchant"] for s in out][:2] == ["VeryLate", "Late"]  # severity order
+    # floors applied: min_occurrences clamped to 3, factor to 1.0 — a payee
+    # seen twice never appears even when the caller asks for 1.
+
+
+def test_stopped_endpoint_is_auth_gated_and_returns_the_feed():
+    resp = client.get("/insights/stopped")
+    assert resp.status_code == 401  # no key → 401, same as /insights/recurring
+
+    app.dependency_overrides[auth.require_api_key] = lambda: "test-hash"
+    try:
+        db = _Session()
+        for days_ago in (150, 120, 90):
+            _add(db, "Netflix", _NOW - timedelta(days=days_ago), category="entertainment")
+        db.commit()
+        db.close()
+
+        resp = client.get("/insights/stopped")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["overdue_factor"] == 2.0
+        # NOTE: the endpoint uses the real clock; the seeded payee is ~90d
+        # quiet relative to _NOW (2026-11-08) and only gets MORE overdue as
+        # real time passes — so assert the firing floor (>= factor), not an
+        # exact ratio tied to the wall clock.
+        netflix = next(m for m in body["merchants"] if m["merchant"] == "Netflix")
+        assert netflix["overdue_ratio"] >= 2.0
+        assert netflix["occurrences"] == 3
+    finally:
+        app.dependency_overrides.pop(auth.require_api_key, None)

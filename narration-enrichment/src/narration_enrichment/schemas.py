@@ -175,6 +175,30 @@ class RecurringInsightsResponse(BaseModel):
     merchants: list[RecurringMerchant]
 
 
+class StoppedRecurringMerchant(BaseModel):
+    """One recurring payee gone quiet (Walk 6): the churned-subscription /
+    failed-payment signal. `overdue_ratio` = days_since_last / its own mean
+    cadence — 3.0 reads "three of its cycles have passed in silence"."""
+
+    merchant: str
+    occurrences: int
+    last_seen: datetime
+    avg_interval_days: float
+    days_since_last: float
+    overdue_ratio: float
+    categories: list[str] = Field(default_factory=list)
+    was_likely_subscription: bool
+
+
+class StoppedInsightsResponse(BaseModel):
+    """GET /insights/stopped — recurring payees whose silence exceeds
+    `overdue_factor` × their own cadence, most-overdue first."""
+
+    min_occurrences: int
+    overdue_factor: float
+    merchants: list[StoppedRecurringMerchant]
+
+
 class OpsIngestResponse(BaseModel):
     """P4 Day 5 — GET /ops/ingest. The backpressure dashboard:
     queue_depth is visible+in-flight on the work queue; dlq_depth is

@@ -104,8 +104,20 @@ row, and the logs — the merchant survives so classification is unaffected. **F
 the deploy-blocker you clear on day one at a regulated customer; say honestly it's best-effort regex
 and that production layers a vetted DLP (Presidio) + per-locale tuning + a data-processing agreement.
 
+## "Customer asked for X but needs Y" (shipped — `insights.py`, the product-sense story)
+**The ask:** *"give us spend insights — how much goes to each subscription."*
+**The honest Y:** the enrichment store has **no amount column by design** ("no tool sums money" — the
+same structural-safety rule their security team already liked), so "how much" would be a promise the
+data can't keep. What the data DOES back, today: **which payees are recurring** (`/insights/recurring`
+— GROUP BY in the DB, cadence math, a conservative subscription hint) and — the part they didn't ask
+for but actually need — **which recurring charge just STOPPED** (`/insights/stopped`, silence >2× the
+payee's own cadence): the churned-subscription / failed-payment alert that drives engagement, zero LLM
+spend, pure read. **FDE framing:** deliver the honest subset immediately, name the upgrade path (amount
+capture → spend rollups; gap-variance → true periodicity; merchant normalization), and let the
+"we found the charge that silently stopped" demo win the room. Saying *what the data can't support* is
+the trust move; shipping the adjacent higher-value thing is the product-sense move. *(Anchor: HLD.md H9.)*
+
 ## Open FDE angles to build (backlog)
 - A one-page **"customer runbook"** artifact (what the customer's on-call sees + does).
 - A **cost model**: "10k enrichments/day → token cost → which model routes where" (ties to P7 routing + `/ops/llm`).
 - The **demo script** — the literal click-path that shows value in 5 minutes.
-- "**Customer asked for X but needs Y**" story (product-sense signal) — mine one from a real design decision in the repo.
