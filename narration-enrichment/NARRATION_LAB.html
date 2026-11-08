@@ -363,6 +363,7 @@
       <a class="nav-link" href="#walk-w5"><span class="nav-tag">W5</span>Recurring-payee insights</a>
       <a class="nav-link" href="#walk-w6"><span class="nav-tag">W6</span>Stopped-charge alert (churn)</a>
       <a class="nav-link" href="#walk-w7"><span class="nav-tag">W7</span>Retrieval eval (recall@k/MRR)</a>
+      <a class="nav-link" href="#walk-w8"><span class="nav-tag">W8</span>MCP token-bucket budget</a>
     </div>
 
     <div class="nav-group">
@@ -3385,6 +3386,57 @@ Verified for real:         the ACTUAL retrieval_eval.py executed standalone —
                            every test assertion green on system Python
 Full suite:                ~435 (run uv run pytest to confirm)
 Job B deposit:             GENAI.md retrieval-eval card (code-graded vs model-graded)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w8">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W8</span>
+        <span class="day-title">Per-key MCP call budget — the token bucket (D4's "flagged, not faked", shipped)</span>
+      </div>
+      <span class="day-files">token_bucket.py · main.py (POST /mcp) · mcp_server.py (RATE_LIMITED −32029) · tests/test_mcp_budget.py (+7)</span>
+
+      <p style="font-size:14.5px;"><strong>MCP D4 ne honestly flag kiya tha — ab shipped.</strong> Ek customer ka agent tool ko 10k× loop kare to? LLM limiter reuse karna galat signal pe guard hota (MCP call = microsecond SELECT). Sahi shape: <strong>token bucket</strong> — capacity = BURST (ek reasoning step ke 5–10 calls legit hain), refill = SUSTAINED ceiling (1/sec). Lazy refill (<code>tokens += elapsed × rate</code>, no background thread), per-key — greedy client <em>sirf khud</em> ko starve karta hai.</p>
+
+      <figure>
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 680 150" role="img" aria-label="A bucket of capacity twenty refills at one token per second; each MCP work call spends one token; an empty bucket returns a JSON-RPC rate-limited error with an exact retry-after, before the protocol core runs.">
+            <defs><marker id="lab-arrow-tb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+            <g font-family="IBM Plex Mono, monospace" font-size="11">
+              <rect x="12" y="46" width="104" height="52" rx="7" fill="none" stroke="currentColor"/><text x="64" y="68" text-anchor="middle" font-size="10">agent / client</text><text x="64" y="84" text-anchor="middle" font-size="9" opacity=".65">X-API-Key</text>
+              <rect x="156" y="30" width="150" height="88" rx="9" class="svg-accent" fill-opacity=".1" stroke="currentColor"/>
+              <text x="231" y="50" text-anchor="middle" font-size="10">bucket[key]</text>
+              <text x="231" y="68" text-anchor="middle" font-size="9.5">cap 20 (burst)</text>
+              <text x="231" y="83" text-anchor="middle" font-size="9.5">+1 token/sec</text>
+              <text x="231" y="100" text-anchor="middle" font-size="9" opacity=".65">lazy refill, Lock</text>
+              <rect x="356" y="22" width="140" height="44" rx="7" fill="none" stroke="currentColor" opacity=".85"/><text x="426" y="41" text-anchor="middle" font-size="9.5">token? → spend 1</text><text x="426" y="56" text-anchor="middle" font-size="9" opacity=".65">handle_message()</text>
+              <rect x="356" y="84" width="140" height="44" rx="7" fill="none" stroke="currentColor" opacity=".85"/><text x="426" y="103" text-anchor="middle" font-size="9.5">empty → −32029</text><text x="426" y="118" text-anchor="middle" font-size="9" opacity=".65">retry after (1−t)/rate</text>
+              <rect x="536" y="52" width="132" height="44" rx="7" fill="none" stroke="currentColor" opacity=".7"/><text x="602" y="71" text-anchor="middle" font-size="9.5">core NEVER runs</text><text x="602" y="86" text-anchor="middle" font-size="9" opacity=".65">on a refusal (proven)</text>
+            </g>
+            <g stroke="currentColor" fill="none" stroke-width="1.3">
+              <line x1="116" y1="72" x2="154" y2="72" marker-end="url(#lab-arrow-tb)"/>
+              <line x1="306" y1="58" x2="354" y2="46" marker-end="url(#lab-arrow-tb)"/>
+              <line x1="306" y1="92" x2="354" y2="104" marker-end="url(#lab-arrow-tb)"/>
+              <line x1="496" y1="106" x2="534" y2="80" marker-end="url(#lab-arrow-tb)"/>
+            </g>
+          </svg>
+        </div>
+      </figure>
+
+      <div class="why-box">
+        <div class="why-label">Window vs bucket — ek repo, dono kyun (§3-7)</div>
+        <p><code>/enrich</code> ka sliding window ek <strong>hard EXTERNAL quota</strong> (Gemini 5/min) mirror karta hai — "agla call upstream chalega?" ka exact jawab. <code>/mcp</code> ka bucket <strong>apni cheap capacity</strong> ko greedy client se bachata hai — burst-friendly, sustained-bounded. Algorithm abuse-shape follow karta hai, fashion nahi. Refusal JSON-RPC mein (−32029, wire coherent) exact arithmetic Retry-After ke saath; auth ke BAAD (budget per-key hai), core se PEHLE. Honest limits: in-process state (multi-replica = Redis + Lua upgrade, LLD Card 2), discovery unmetered.</p>
+      </div>
+
+      <div class="terminal">tests/test_mcp_budget.py — 7, green
+  · burst-to-capacity then refused, retry_after EXACT ((1−t)/rate)
+  · lazy refill restores + caps at capacity (long sleep ≠ extra tokens)
+  · per-key isolation: greedy starves only itself
+  · refusal = JSON-RPC −32029, id-correlated; core NEVER runs (boom-patch proof)
+  · discovery stays unmetered on an empty bucket
+Verified for real:         the ACTUAL token_bucket.py executed standalone —
+                           every assertion green on system Python
+Full suite:                ~442 (run uv run pytest to confirm)
+Job B deposit:             LLD.md Card 2 — Design a rate limiter (2 shipped anchors)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

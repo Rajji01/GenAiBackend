@@ -53,6 +53,11 @@ PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
+# Server-defined range (-32000..-32099, JSON-RPC spec). Used by the HTTP
+# transport when a key's MCP call budget is exhausted (token_bucket.py) —
+# a TRANSPORT-policy refusal, answered in JSON-RPC so the client's wire
+# layer stays coherent (same reasoning as the auth-required error).
+RATE_LIMITED = -32029
 INTERNAL_ERROR = -32603
 
 

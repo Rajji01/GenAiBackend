@@ -243,10 +243,18 @@ curl -X POST http://localhost:8000/mcp -H "X-API-Key: $KEY" \
 **Auth** on work methods over HTTP (discovery open); a client flooding a
 tool is audit-logged per key. Deliberately NOT reused: the LLM rate
 limiter / load shedder — an MCP tool call is a microsecond `SELECT`, not
-the expensive generative path; a per-key MCP call budget is the honest
-next step (flagged, not faked). The real stdio/HTTP transport shell + the
-`mcp` SDK's `FastMCP` + a live Claude-Desktop drill are the deployment
-leg (`pip install mcp`).
+the expensive generative path. **The abuse guard this path gets instead
+(shipped, Walk 8): a per-key TOKEN BUCKET** (`token_bucket.py` — burst 20,
+sustained 1/sec; lazy refill, injectable clock, per-key isolation so a
+greedy client starves only itself). A budget refusal is a JSON-RPC error
+(`-32029`, server range) carrying an exact arithmetic Retry-After, runs
+after auth (the budget is per key) and before the protocol core (a refused
+call costs zero work). Why a bucket here but a sliding window on `/enrich`:
+the window mirrors Gemini's own hard external quota; the bucket encodes
+"generous burst, bounded sustained" for a tool-looping agent — the
+algorithm follows the abuse shape (`interview-prep/LLD.md` Card 2). The
+real stdio/HTTP transport shell + the `mcp` SDK's `FastMCP` + a live
+Claude-Desktop drill remain the deployment leg (`pip install mcp`).
 
 ## Multi-model platform (P7) — measure, retrieve on two channels, route by config
 

@@ -68,7 +68,7 @@ from narration_enrichment.db import (
 from narration_enrichment.models import Citation, TransactionEnrichment
 from narration_enrichment.policy_ingest import compute_checksum, ingest as ingest_policy_doc
 from narration_enrichment.rate_limiter import RateLimiter, RateLimitExceededError
-from narration_enrichment import auth, chat_service, dispute_agent, job_queue, mcp_server, s3_store
+from narration_enrichment import auth, chat_service, dispute_agent, job_queue, mcp_server, s3_store, token_bucket
 from narration_enrichment.schemas import (
     AgentStepResponse,
     BatchEnrichRequest,
@@ -626,8 +626,9 @@ def health() -> dict[str, str]:
 # Deliberately NOT reused here: the LLM rate limiter / load shedder.
 # Those guard the EXPENSIVE generative path; an MCP tool call is a
 # microsecond SELECT. Reusing them would be cargo-culting a guard on
-# the wrong signal (§3-7). The honest next step for abuse is a
-# per-key MCP call budget (token bucket) — flagged, not faked.
+# the wrong signal (§3-7). The abuse guard this path DOES get is the
+# per-key token bucket below (was "flagged, not faked" at D4; shipped
+# §3-14 Walk 8): burst-friendly, sustained-rate-bounded, per key.
 
 _MCP_WORK_METHODS = {"tools/call", "resources/read"}
 
@@ -652,6 +653,22 @@ def mcp_endpoint(
                 "authentication required: send X-API-Key for tools/call and resources/read",
             )
         key_hash = auth.verify_and_touch(db, raw)  # raises 401 on a bad key
+
+        # §3-14 Walk 8 — the per-key MCP call budget (was MCP D4's "flagged,
+        # not faked" next step, now shipped). Token bucket: generous BURST
+        # (a real agent fires several calls per reasoning step), bounded
+        # SUSTAINED rate (nothing legitimate loops a tool 10k/min). One
+        # greedy client starves only ITSELF — per-key isolation. Refusal is
+        # JSON-RPC (not HTTP 429) so the client's wire layer stays coherent,
+        # with the exact retry-after in the message.
+        allowed, retry_after = token_bucket.mcp_budget.try_acquire(key_hash)
+        if not allowed:
+            logger.warning("mcp_rate_limited key=%s retry_after=%.1f", key_hash[:8], retry_after)
+            return mcp_server._err(
+                request.get("id"), mcp_server.RATE_LIMITED,
+                f"per-key MCP call budget exhausted; retry after {retry_after:.1f}s",
+            )
+
         tool = (request.get("params") or {}).get("name") if isinstance(request.get("params"), dict) else None
         logger.info("mcp_work_call key=%s method=%s tool=%s", key_hash[:8], method, tool)
 

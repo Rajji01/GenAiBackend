@@ -46,4 +46,10 @@ def _reset_llm_breaker():
     from narration_enrichment.semantic_cache import reset_stats as _reset_cache
 
     _reset_cache()
+
+    # Walk 8: the per-key MCP token buckets are process-wide too — a test
+    # that drains a key's budget must not rate-limit a later test's calls.
+    from narration_enrichment.token_bucket import _reset_for_tests as _reset_bucket
+
+    _reset_bucket()
     yield

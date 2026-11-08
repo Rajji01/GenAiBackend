@@ -79,6 +79,51 @@ and prefer a compare-and-swap to a lock at all.**
 
 ---
 
+### Card 2 — Design a rate limiter (the classic, now with TWO shipped anchors) · [2026-11-08]
+
+**The LLD staple** ("design a rate limiter for an API") — and this repo ships **two different
+algorithms for two different problems**, which is exactly the senior answer: the algorithm follows
+the abuse shape, not fashion.
+
+**1. The four algorithms, one line each:**
+- **Fixed window** — counter per minute-bucket. Simple; **boundary burst bug** (2× limit straddling
+  the boundary: 100 at :59 + 100 at :01).
+- **Sliding window** — timestamps (or weighted two-window approximation) over a rolling period. Exact;
+  memory ∝ requests (log variant). *(Shipped: `rate_limiter.py` on `/enrich`.)*
+- **Token bucket** — capacity = allowed BURST, refill rate = SUSTAINED ceiling; lazy refill
+  `tokens += elapsed × rate` (no background thread). *(Shipped: `token_bucket.py` on `/mcp`, Walk 8.)*
+- **Leaky bucket** — queue drained at a constant rate: smooths OUTPUT (shaping), where token bucket
+  caps INPUT (policing). Name it, rarely build it.
+
+**2. The repo's "why two?" — the interview-separating beat:**
+- `/enrich` guards a **hard EXTERNAL quota** (Gemini 5/min): a **sliding window** mirrors the
+  provider's own accounting — "will the next call succeed upstream?" has an exact answer, and a
+  burst allowance would just pre-spend the quota.
+- `/mcp` guards **our own cheap capacity against a greedy client** (an agent looping a tool 10k×):
+  a **token bucket** encodes "generous burst (one reasoning step fires 5–10 calls), bounded
+  sustained rate" — a window with the same average would punish the honest burst.
+- Both refuse with an **exact Retry-After** (arithmetic, not a guess: `(1 − tokens) / rate`), and
+  per-key buckets mean a greedy client **starves only itself**.
+
+**3. Concurrency (the follow-up they always ask):** FastAPI sync endpoints run in a threadpool →
+real races → one `threading.Lock` around read-refill-spend (shortest critical section; same
+instinct as CHM Card 1: lock the smallest thing). Injectable `clock=time.monotonic` (never
+wall-clock — NTP steps backwards) is also what makes the tests deterministic.
+
+**4. Distributed (the scale follow-up):** in-process buckets die at >1 replica (each pod = own
+budget → N× the limit). Upgrade path: state into **Redis**, refill+spend as ONE atomic **Lua
+script** (read-modify-write race otherwise), or approximate with `INCR + EXPIRE` windows; name the
+trade — Redis hop latency + availability (fail-open vs fail-closed when Redis is down: for an
+abuse-guard, fail-open; for a billing quota, fail-closed). *(Repo echo: Redis SETNX seat-lock,
+ticketing W1.)*
+
+**5. Where refusals sit (pipeline order matters):** `/enrich` pins replay → shed → quota(429) →
+breaker(503) — cheapest-first, every refusal in microseconds (Hardening H4). `/mcp`'s bucket runs
+after auth (budget is PER KEY — unauthenticated calls never touch it) and before the protocol
+core (a refused call costs zero work — proven by a monkeypatched-core test).
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - SOLID with a repo example per letter (e.g. OCP = Strategy in payments; DIP = `JobQueue` protocol).
 - Composition-over-inheritance example from the repo.

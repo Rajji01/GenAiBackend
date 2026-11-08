@@ -1387,6 +1387,29 @@
     <p class="iq-hint">Hint: generation can't cite what retrieval never fetched (earned citations make that structural) → measure retrieval upstream, where grading is pure rank arithmetic — deterministic, free, CI-able, no judge-divergence problem; save the judge for what NEEDS judgment (faithfulness/tone). Macro-average = every query equal, one easy case can't mask a hard one. Runner: BM25 evals free (no embedding), dense/hybrid cost 1 live embed per case — offline-free + live-gated is the prod split (rule 3-6). The P7 proof in numbers: dense 0.5 / bm25 0.5 / hybrid 1.0.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w8">
+    <h3>§3-14 · W8 — Per-key MCP call budget (token bucket)</h3>
+    <span class="iq-anchor">files: <code>token_bucket.py</code>, <code>main.py</code> (POST /mcp), <code>mcp_server.py</code> (−32029), <code>tests/test_mcp_budget.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> A bucket has capacity 3, refill 0.5 tokens/sec. A client fires 3 calls instantly, then a 4th. What does <code>try_acquire</code> return for the 4th, exactly — and after a 2-second wait, how many calls succeed before the next refusal?</p>
+    <p class="iq-hint">Hint: 4th → <code>(False, 2.0)</code> — 0 tokens, so (1−0)/0.5 = exactly 2s (arithmetic, not a guess). After 2s the lazy refill adds 2×0.5 = 1 token → exactly ONE call succeeds, then refused again. And a 10,000s sleep refills to CAPACITY (3), never beyond — the cap is what makes burst bounded.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Python basics</span>
+    <p class="iq-question"><strong>Q2.</strong> Why does the bucket take <code>clock=time.monotonic</code> instead of <code>time.time()</code>, and why is there a <code>threading.Lock</code> around read-refill-spend when FastAPI is "async"?</p>
+    <p class="iq-hint">Hint: monotonic never steps backwards (NTP can yank wall-clock back → negative elapsed → token theft/creation); injectable = deterministic tests (the breaker/queue clock pattern). The Lock: <code>def</code> (sync) endpoints run in a THREADPOOL — two threads can read the same token count and both spend it; the critical section is kept to the few lines of read-refill-write (CHM Card 1 instinct: lock the smallest thing).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the LLD separator</span>
+    <p class="iq-question"><strong>Q3.</strong> This repo now runs a sliding window on <code>/enrich</code> AND a token bucket on <code>/mcp</code>. Defend having two algorithms: what property of each path picks its limiter, why is the refusal JSON-RPC (not HTTP 429) on /mcp, and what breaks at 3 replicas — with the fix and its trade-off?</p>
+    <p class="iq-hint">Hint: /enrich mirrors a hard EXTERNAL quota (window = the provider's own accounting); /mcp protects OUR cheap capacity from a tool-looping agent (bucket = honest burst + bounded sustain) — the algorithm follows the abuse shape. JSON-RPC refusal keeps the client's wire layer coherent (same precedent as the auth error), id-correlated, exact Retry-After. 3 replicas = 3 private buckets = 3× the budget → state into Redis with refill+spend as ONE Lua script (atomicity); trade = a network hop per call + the fail-open (abuse guard) vs fail-closed (billing quota) decision when Redis dies. Anchor: LLD.md Card 2.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

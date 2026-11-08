@@ -18,7 +18,7 @@
 | | |
 |---|---|
 | **P1 — Transaction Enrichment API** | ✅ **DONE** (Weeks 1–4, last commit `20cb3c6`) |
-| **Current position** | **P2–P7 + Hardening + MCP (§3H) + §3-12/§3-14 self-walks (intake hardening + semantic cache + PII redaction + recurring-payee insights + stopped-charge alert + retrieval eval) code-side DONE (~435 tests — run `uv run pytest` to confirm)** |
+| **Current position** | **P2–P7 + Hardening + MCP (§3H) + §3-12/§3-14 self-walks (intake hardening + semantic cache + PII redaction + recurring-payee insights + stopped-charge alert + retrieval eval + MCP token-bucket budget) code-side DONE (~442 tests — run `uv run pytest` to confirm)** |
 | **Next work unit** | P8 (capstone) on Rajat's go. Rajat's open legs: P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 recall@k + 2nd vendor key + AWS half, **MCP real-transport (`pip install mcp` + FastMCP) + live Claude-Desktop drill + per-key MCP budget**, Spring AI port. |
 | **Anchor stack** | FastAPI + Pydantic + Instructor + Gemini + SQLite + pytest |
 | **AWS touchpoint so far** | none — deliberate. First touch lands in P2 (S3 for policy docs) |
