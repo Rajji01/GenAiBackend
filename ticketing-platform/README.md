@@ -283,6 +283,15 @@ review as advice:
   across network I/O are a lock-timeout storm waiting to happen; the outbox keeps row-claims, janitors
   take the lease. Fail-closed on lock-table errors (skip the tick — a redundant janitor self-heals).
   §9's breaks-first #3 (double-firing schedulers) closed end-to-end.
+- **Third janitor leased (walk 18).** Inventory's `HoldReconciliationService` gets the same
+  `scheduler_locks` lease (V2 migration + per-service `SweepLease` copy, 25s lease under the 30s
+  tick) — all three sweeps (recovery, auth-expiry, hold-reconciliation) are now one-replica-per-tick.
+  Latent find en route (same class as walk 15's): `reconcileExpiredHolds()` → `reconcileOnce()` is
+  SELF-invocation, so `@Transactional` never engaged on the scheduled path (each save ran in its own
+  implicit tx — harmless here since per-seat frees are independent, but the annotation lied);
+  documented at the call site rather than restructuring a janitor into two beans. Verified by
+  compile (`test-compile` clean); the inventory suite is Testcontainers/Docker-gated on this
+  machine — honestly not run, `@SpringBootTest` wiring means the new bean injects itself.
 - **`failure_reason` persisted (walk 17).** The Week-3 flag finally cleared: `markFailed(reason)` now
   WRITES the reason (`V3__payment_failure_reason.sql`, nullable VARCHAR(256), clamped in the entity so
   a chatty gateway decline can't turn a legal transition into a DB error) and `PaymentResponse` exposes

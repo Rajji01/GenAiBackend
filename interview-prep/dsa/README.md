@@ -29,7 +29,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 
 | # | Pattern | Repo echo (if any) | Problems solved | Status |
 |---|---|---|---|---|
-| 1 | Two pointers / sliding window | `rate_limiter.py` sliding window | 0 | not started |
+| 1 | Two pointers / sliding window | `rate_limiter.py` sliding window | 1 | started (#3 HitCounter) |
 | 2 | Hashing / frequency map | dedup by event_id (idempotent consumer) | 0 | not started |
 | 3 | Binary search (on answer too) | — | 0 | not started |
 | 4 | Stack / monotonic stack | — | 0 | not started |
@@ -84,3 +84,20 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
 - **Repo echoes:** THE insights question — "top merchants by count" (`/stats` category
   breakdown, walk-5 recurring view: SQL GROUP BY does the counting, this is its in-memory
   twin); walk-9 `display_name` is the tie-break rule made explicit ((count, alpha)).
+
+**#3 · [2026-11-08] Design Hit Counter (LC362)** — [`design/HitCounter.java`](design/HitCounter.java)
+(compiled + self-asserting `main` run green — deque AND circular-bucket variants)
+- **Pattern:** sliding window over a time axis (pattern #1 opened) — "count events in the
+  trailing W seconds" is the accounting half of every rate limiter.
+- **The two designs to compare out loud:** (A) deque of timestamps — exact, O(1) amortized hit,
+  evict-on-read; memory O(hits) = **unbounded under attack**. (B) circular buckets — two
+  fixed arrays size W, index `sec % W`, a bucket whose stored second ≠ current is STALE
+  (lapped) and reads 0 / resets on write; O(W) memory forever, second-granularity.
+- **Gotchas pinned by the self-asserts:** (1) the LAP trap — t=700 lands in the same bucket as
+  t=400 (`%300`); without the stored-second check you count ghost hits from the previous
+  revolution; (2) boundary — window is `(t−W, t]`, an entry AT t−W is expired (`<=` in the
+  evict); (3) my own caught-live bug: wrote an expectation forgetting t=1,2,3 had expired at
+  t=400 — re-derive the window before asserting, same discipline as the tests.
+- **Repo echoes:** `rate_limiter.py` IS variant A + a refusal check; Redis INCR+EXPIRE
+  fixed-window limiters are variant B's granularity trade at scale; LLD.md Card 2's
+  window-vs-bucket beat is this problem's design question wearing production clothes.

@@ -409,6 +409,9 @@ sequencing survives this review, which is the best thing you can say about a roa
    storms — the outbox (in-process publish) keeps row-claims, the janitors take a per-tick lease.
    Fail-closed: lock table unreachable → skip the tick (a redundant janitor self-heals next minute).
    Idempotency remains the correctness story; the lease only suppresses duplicate work.
+   **→ (walk 18) inventory's HoldReconciliationService leased too** — all three janitors now
+   one-replica-per-tick; bonus latent find: its scheduled path self-invoked `@Transactional`
+   (proxy-bypassed, documented at the call site). §9 breaks-first #3 fully closed.
 4. **Real gateway shape** — webhook endpoint + signature verify + async confirm + daily reconciliation
    against the gateway ledger (the "no lost money" soul needs an external-truth check).
 5. **p99 + saga-step metrics before scale** (→ **Week 11**) — you cannot tune what you can't see;

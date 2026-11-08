@@ -275,6 +275,10 @@ These have been established across many sessions. Break them and the user will c
 - **Verified live:** payment full suite **38/38** + booking Docker-free subset **16/16**, both BUILD SUCCESS after both walks.
 - Next walk's Job-B rotation: HLD or DSA due (LLD + FDE just fed). Flagged next: inventory `HoldReconciliationService` same lease treatment (third janitor); per-client rate limit (Week-8); FDE demo script (last backlog item).
 
+**§3-14 Walk 18 — TICKETING: third janitor leased + DSA #3 — DONE 2026-11-08** (same session #6):
+- **Job A:** inventory `HoldReconciliationService` on the same `scheduler_locks` lease (V2 migration + per-service `SweepLease`/`SchedulerLock`/`SchedulerLockRepository` copies, 25s lease < 30s tick) — **all three sweeps now one-replica-per-tick; §9 breaks-first #3 fully closed.** Latent find (walk-15's class again): `reconcileExpiredHolds()` → `reconcileOnce()` is self-invocation → `@Transactional` proxy-bypassed on the scheduled path (harmless — per-seat frees independent — but the annotation lied); documented at the call site, not restructured. Verified by `test-compile` (clean); inventory suite is Testcontainers/Docker-gated — honestly not run; `@SpringBootTest` context injects the new bean, no test adaptation needed.
+- **Job B (DSA pillar, rotation due):** `interview-prep/dsa/design/HitCounter.java` — LC362, deque (exact, O(hits) memory) vs circular-bucket (O(300) forever, the LAP trap pinned by a self-assert) variants, compiled + run green; opens pattern #1 (sliding window); dsa/README solved-log **#3**; hub snapshot DSA → 3 solved. Repo bridge: `rate_limiter.py` IS variant A; Redis INCR+EXPIRE = variant B's trade.
+
 **Cross-track parallels worth remembering** (these keep the two tracks reinforcing each other):
 - Ticketing's `CorrelationIdFilter` (Java thread-local MDC) ↔ narration's `correlation.py` (Python `ContextVar`).
 - Ticketing's Bug 5 rule (whitelist-only, no ignore-exceptions with parent classes on Resilience4j) ↔ narration's rule that retry only fires on 429/503/504 (whitelist), never on Instructor's `InstructorRetryException` blanket.

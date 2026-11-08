@@ -12,6 +12,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+
 // Closes the gap the README's Day 1 design flagged as open: when a hold's
 // Redis key expires on its own TTL (the common case — a client abandons
 // the flow, nobody calls /release), nothing else was watching, so the
@@ -38,12 +40,29 @@ import org.springframework.transaction.annotation.Transactional;
 public class HoldReconciliationService {
 
     private static final Logger log = LoggerFactory.getLogger(HoldReconciliationService.class);
+    // One replica per tick (§3-14 walk 18): lease just under the 30s
+    // default interval, so a crashed holder frees the job before anyone's
+    // next tick. Freeing a seat is idempotent — an overlap is absorbed;
+    // the lease suppresses duplicate work, it is not a correctness guard.
+    private static final String SWEEP_JOB = "inventory-hold-reconciliation";
+    private static final Duration SWEEP_LEASE = Duration.ofSeconds(25);
 
     private final SeatRepository seatRepository;
     private final StringRedisTemplate redisTemplate;
+    private final SweepLease sweepLease;
 
     @Scheduled(fixedDelayString = "${inventory.reconciliation.interval-ms:30000}")
     public void reconcileExpiredHolds() {
+        if (!sweepLease.tryAcquire(SWEEP_JOB, SWEEP_LEASE)) {
+            return; // another replica owns this tick
+        }
+        // NOTE (walk-18 latent find, same class as walk 15's): this call is
+        // SELF-invocation, so reconcileOnce()'s @Transactional proxy never
+        // engaged on the scheduled path — each save ran in its own implicit
+        // tx. Harmless here (per-seat frees are independent), but the
+        // annotation was lying; the external/test path (through the Spring
+        // proxy) was always transactional. Documented rather than
+        // restructured — splitting the bean for a janitor is overkill.
         int freed = reconcileOnce();
         if (freed > 0) {
             log.info("reconciliation_freed_seats count={}", freed);
