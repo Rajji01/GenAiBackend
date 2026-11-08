@@ -7,6 +7,14 @@ spring:
   application:
     name: notification-service
 
+  data:
+    redis:
+      # §3-14 walk 20 — only used when notification.stream.enabled=true
+      # (the Redis Streams intake). Same local Redis as the rest of the
+      # platform; this service touches only ticketing.events* keys.
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:notification}
     username: ${DB_USERNAME:notification_user}
@@ -23,11 +31,29 @@ spring:
     baseline-on-migrate: true
     baseline-version: 0
 
+notification:
+  stream:
+    # §3-14 walk 20 — the Redis Streams intake (consumer group
+    # "notification-service" on stream ticketing.events). OFF by default:
+    # the HTTP webhook stays the primary intake, and the stream side only
+    # makes sense when booking runs OUTBOX_TRANSPORT=stream. Both intakes
+    # share NotificationService.receive(), so dedup-by-event_id holds no
+    # matter which door an event (or its duplicate) comes through.
+    enabled: ${NOTIFICATION_STREAM_ENABLED:false}
+    poll-interval-ms: ${NOTIFICATION_STREAM_POLL_MS:1000}
+
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  health:
+    redis:
+      # The Redis dep exists ONLY for the optional stream intake — a down
+      # Redis must not flip this service's /actuator/health to DOWN while
+      # the HTTP intake is serving fine. Re-enable when running
+      # stream-primary.
+      enabled: ${NOTIFICATION_REDIS_HEALTH:false}
 
 logging:
   pattern:

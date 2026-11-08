@@ -91,7 +91,7 @@
       <a class="nav-link" href="#c4"><span class="nav-tag">C4</span> The shipped rate limiter</a>
       <a class="nav-link" href="#c5"><span class="nav-tag">C5</span> Key + TTL hygiene</a>
       <a class="nav-link" href="#c6"><span class="nav-tag">C6</span> Cache-aside (next)</a>
-      <a class="nav-link" href="#c7"><span class="nav-tag">C7</span> Streams vs Pub/Sub (next)</a>
+      <a class="nav-link" href="#c7"><span class="nav-tag">C7</span> Streams EventBus (shipped)</a>
     </div>
     <div class="nav-group">
       <div class="nav-group-title">Hands-on</div>
@@ -114,7 +114,7 @@
         <tr><td>Seat hold with auto-expiry (oversell tier-1)</td><td><code>SET key val NX EX ttl</code> — atomic lock + TTL</td><td>inventory <code>HoldService</code> (Week 1)</td><td>✅ shipped</td></tr>
         <tr><td>Per-client booking rate limit, shared across replicas</td><td>Token bucket as ONE <b>Lua</b> script (EVAL)</td><td>booking <code>RedisRateLimiter</code> + <code>rate_limit_token_bucket.lua</code></td><td>✅ shipped (this walk)</td></tr>
         <tr><td>Hot seat-availability reads off Postgres</td><td>Cache-aside + TTL + stampede defense</td><td>inventory (planned)</td><td>⏳ queued walk</td></tr>
-        <tr><td>Kafka-shaped event delivery (consumer groups, ack, replay)</td><td>Redis <b>Streams</b> XADD/XREADGROUP/XACK</td><td>EventBus upgrade (planned)</td><td>⏳ queued walk</td></tr>
+        <tr><td>Kafka-shaped event delivery (consumer groups, ack, replay)</td><td>Redis <b>Streams</b> XADD/XREADGROUP/XACK</td><td>booking <code>RedisStreamEventBus</code> + notification <code>StreamEventConsumer</code></td><td>✅ shipped (walk 20)</td></tr>
       </table></div>
       <p style="margin-top:12px"><span class="pill">start it: docker compose up -d redis</span>
       <span class="pill">watch it: redis-cli MONITOR</span>
@@ -222,14 +222,28 @@
     </section>
 
     <section id="c7" class="card concept">
-      <div class="concept-head"><span class="concept-stamp">C7</span><span class="concept-title">Streams vs Pub/Sub — the Kafka-shaped upgrade — QUEUED</span></div>
+      <div class="concept-head"><span class="concept-stamp">C7</span><span class="concept-title">Streams EventBus — the Kafka-shaped upgrade — SHIPPED (walk 20)</span></div>
+      <span class="day-files">booking RedisStreamEventBus (XADD, transport=stream) · notification stream/StreamEventConsumer (XREADGROUP + XACK + PEL replay + DLQ stream) · flip: OUTBOX_TRANSPORT=stream + NOTIFICATION_STREAM_ENABLED=true</span>
       <p><b>Pub/Sub is fire-and-forget:</b> a subscriber that was restarting when the message fired simply never
       sees it — which is exactly why Week 1's reconciliation POLLS instead of subscribing to key-expiry events.
       <b>Streams are a log:</b> <code>XADD</code> appends, <code>XREADGROUP</code> gives consumer GROUPS (each
-      event to one consumer per group), <code>XACK</code> confirms, and the pending-entries list (PEL) re-delivers
-      what a crashed consumer never acked — at-least-once, replay, consumer lag: Kafka semantics on the Redis
-      already in compose. Queued walk: EventBus's HTTP push → a Stream the notification-service consumes with
-      XAUTOCLAIM recovery. (Shrayansh HLD list: "distributed messaging queue" — this is the locally-testable twin.)</p>
+      event to ONE consumer per group — replicas split work; a second group re-reads EVERYTHING — fan-out),
+      <code>XACK</code> confirms, and the pending-entries list (PEL) re-delivers what a crashed consumer never
+      acked. Kafka semantics on the Redis already in compose.</p>
+      <p><b>What shipped:</b> <code>EventBus</code> is now an INTERFACE — the seam is the design. Week-3's HTTP
+      webhook became <code>HttpEventBus</code> (default, untouched behavior); <code>RedisStreamEventBus</code>
+      XADDs to <code>ticketing.events</code> (MAXLEN ~10k bound, correlationId rides the entry). Notification-side
+      <code>StreamEventConsumer</code> polls each tick in two passes: <b>pass 1 = own PEL from 0</b> (crash
+      recovery — un-acked work retried, never leaked), <b>pass 2 = '&gt;'</b> (new work). Acks ONLY after the
+      idempotent <code>receive()</code> commits; malformed entries go to <code>ticketing.events.dlq</code>
+      (a stream as its own dead-letter queue) instead of wedging the tick. Dedup-by-event_id stays THE
+      correctness story — the transport changed, the idempotent consumer didn't.</p>
+      <div class="why-box"><div class="why-label">Honest limits (flagged, not faked — §3-7)</div>
+      A permanently-dead consumer strands its PEL (we re-read only our own; real fix = XAUTOCLAIM sweep —
+      future walk). Persistent processing failure retries forever (real fix = park-after-N via XPENDING's
+      delivery counter). And Redis Streams ≠ Kafka: MAXLEN trims history (replay is RECENT replay), durability
+      is RDB/AOF not a distributed commit log — right trade at this scale; at real scale the same SHAPE moves
+      to Kafka with the EventBus interface unchanged.</div>
     </section>
 
     <section id="drill" class="card concept">
@@ -258,6 +272,35 @@ $ for i in $(seq 1 15); do curl -s -o /dev/null -w "%{http_code} " \
 # bucket state:      redis-cli HGETALL rl:bookings:scalper</span></div></div>
       <p style="margin-top:10px">Ya GUI se: <b>frontend ⚡ flash-sale button</b> (histogram render karta hai) /
       <b>Postman Runner</b> (folder 6, 15 iterations, 0ms delay).</p>
+      <div class="field" style="margin-top:14px"><div class="field-label">3 · Consumer groups, raw (walk 20 — ran 2026-11-08, real output)</div>
+      <div class="terminal"><span class="dim">$ R="docker exec ticketing-platform-redis-1 redis-cli"   # Git Bash; export MSYS_NO_PATHCONV=1
+# producer (= booking outbox): 3 events
+$ $R XADD drill.events '*' eventId ev-1 eventType BOOKING_CONFIRMED payload '{"bookingId":1}'   # → 1794160059432-0
+$ $R XADD drill.events '*' eventId ev-2 ... ; $R XADD drill.events '*' eventId ev-3 ...
+$ $R XGROUP CREATE drill.events notification-service 0</span>
+<span class="dim"># do replicas, EK group → work SPLIT:</span>
+$ $R XREADGROUP GROUP notification-service replica-A COUNT 2 STREAMS drill.events '&gt;'
+<span class="ok">ev-1, ev-2</span>   <span class="dim">← A ko 2 mile</span>
+$ $R XREADGROUP GROUP notification-service replica-B COUNT 2 STREAMS drill.events '&gt;'
+<span class="ok">ev-3</span>         <span class="dim">← B ko SIRF bacha hua 1 — same event do baar deliver NahI hua</span>
+$ $R XPENDING drill.events notification-service
+<span class="bad">3 … replica-A 2, replica-B 1</span>   <span class="dim">← delivered ≠ done! sab PEL mein</span>
+$ $R XACK drill.events notification-service 1794160059432-0
+$ $R XPENDING drill.events notification-service     <span class="dim">→ ab 2 pending</span>
+<span class="dim"># crash recovery: A apna PEL id=0 se re-read karta hai (consumer ka pass-1 yahi karta hai)</span>
+$ $R XREADGROUP GROUP notification-service replica-A COUNT 10 STREAMS drill.events 0
+<span class="ok">ev-2</span>         <span class="dim">← un-acked kaam wapas mila, kuch leak nahi hua</span>
+<span class="dim"># FAN-OUT: naya group = sab events DOBARA (publisher ko pata bhi nahi)</span>
+$ $R XGROUP CREATE drill.events analytics 0
+$ $R XREADGROUP GROUP analytics a1 COUNT 10 STREAMS drill.events '&gt;'
+<span class="ok">ev-1, ev-2, ev-3</span>   <span class="dim">← analytics ko poora log mila — yahi Kafka shape hai</span></div></div>
+      <div class="field" style="margin-top:14px"><div class="field-label">4 · Java path flip karke dekhna (services + Postgres chahiye)</div>
+      <div class="terminal"><span class="dim"># booking:       OUTBOX_TRANSPORT=stream ./mvnw spring-boot:run
+# notification:  NOTIFICATION_STREAM_ENABLED=true ./mvnw spring-boot:run
+# ek booking karo (Postman/frontend), phir dekho:</span>
+$ docker exec ticketing-platform-redis-1 redis-cli XLEN ticketing.events
+$ docker exec ticketing-platform-redis-1 redis-cli XPENDING ticketing.events notification-service
+<span class="dim"># booking log: event_published transport=stream · notification log: stream_event_consumed</span></div></div>
     </section>
 
     <section id="iq" class="card concept">
@@ -278,6 +321,27 @@ $ for i in $(seq 1 15); do curl -s -o /dev/null -w "%{http_code} " \
       atomicity via Lua → whose clock (Redis TIME) → Redis-down posture: fail-open for an abuse guard WITH the
       in-flight shed as the backstop, fail-closed for billing → what you'd monitor (429 rate per client,
       p99 of the EVAL hop). <span class="mono">(anchors: RedisRateLimiter.java, LLD.md Card 2, narration token_bucket.py)</span></p></div>
+
+      <div class="concept-head" style="margin-top:22px"><span class="concept-stamp">IQ</span><span class="concept-title">Walk 20 — Streams EventBus ke 3 Qs</span></div>
+      <div class="two-col">
+        <div class="mini-card"><h4>Q4 · easy</h4><p>Ek stream, group <code>notification-service</code>, do
+        consumers A/B. 3 events XADD hue; A ne 2 padhe, B ne 1 — A crash ho gaya XACK se pehle. A ke 2 events
+        ka kya hota hai? Kaunsa command unhe wapas laata hai, aur hamara consumer har tick pe
+        <code>id=0</code> wala pass PEHLE kyun chalata hai? <span class="mono">(anchor: StreamEventConsumer.poll()
+        — pass 1 vs pass 2; drill §3 mein live output)</span></p></div>
+        <div class="mini-card"><h4>Q5 · easy</h4><p>Pub/Sub se notification bhejte to kya toot-ta? (Hint:
+        restart ke dauraan published message.) Aur Streams hote hue bhi hum XACK <b>receive() commit ke BAAD</b>
+        hi kyun karte hain — pehle ack karne se kaunsi guarantee at-most-once ban jaati hai?
+        <span class="mono">(anchor: C7 card + StreamEventConsumer process())</span></p></div>
+      </div>
+      <div class="mini-card" style="margin-top:14px"><h4>Q6 · conceptual (the separator)</h4><p>"Tumne Redis
+      Streams liya, Kafka kyun nahi?" Expected beats: scale honesty (4 services, ek box — Kafka cluster
+      overengineering §3-7) → kya SAME hai (append-only log, consumer groups, ack/PEL, replay, lag) → kya NAHI
+      hai (MAXLEN-trimmed history, RDB/AOF vs replicated commit log, no partitions → ordering global not
+      per-key) → aur architecture ka asli jawab: <b>EventBus interface hi migration plan hai</b> — Kafka aaya
+      to teesra impl likhenge, outbox/consumer/dedup ek line nahi badlenge. Bonus beat: at-least-once end-to-end
+      kaise hold karta hai (outbox retry × stream redelivery × dedup-by-event_id).
+      <span class="mono">(anchors: EventBus.java header, RedisStreamEventBus.java, HLD.md H11)</span></p></div>
     </section>
   </main>
 </div>

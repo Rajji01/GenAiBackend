@@ -70,6 +70,12 @@ booking:
     # Retention for already-published rows. Nightly job could prune;
     # not implemented in Week 3.
     retention-days: 30
+    # §3-14 walk 20 — which EventBus leaves the building: "http" = Week 3's
+    # direct webhook to notification-service (default, zero new moving
+    # parts); "stream" = XADD to Redis stream `ticketing.events`, consumed
+    # by notification's consumer group (Kafka-shaped: fan-out, consumer may
+    # be down, recent replay). Flip with OUTBOX_TRANSPORT=stream.
+    transport: ${OUTBOX_TRANSPORT:http}
   recovery:
     # Week 3: dangling-saga sweep interval. Age filter (not property) is
     # 2 minutes — the sweep never touches a booking younger than that,

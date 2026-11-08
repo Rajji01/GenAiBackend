@@ -74,10 +74,14 @@ public record BookingProperties(
         }
     }
 
-    public record Outbox(long pollIntervalMs, int retentionDays) {
+    // §3-14 walk 20 — transport selects the EventBus impl: "http" (Week 3
+    // webhook, default) or "stream" (Redis Streams XADD → consumer groups).
+    // The seam itself is the design; see outbox/EventBus.java.
+    public record Outbox(long pollIntervalMs, int retentionDays, String transport) {
         public Outbox {
             if (pollIntervalMs <= 0) pollIntervalMs = 2000;
             if (retentionDays <= 0) retentionDays = 30;
+            if (transport == null || transport.isBlank()) transport = "http";
         }
     }
 

@@ -273,6 +273,21 @@ easily hide the exact race condition this project exists to prevent.
   button that fires 15 parallel POSTs and renders the 201/409/429/503 histogram from real status codes.
   Build verified (`npm run build`, Vite 4 — Node 16 on this machine).
 
+- **Walk 20 — Redis Streams EventBus (the Kafka-shaped transport, shipped).** `EventBus` is now an
+  INTERFACE (the seam is the design): `HttpEventBus` = Week-3's webhook, default, untouched;
+  `RedisStreamEventBus` (`booking.outbox.transport=stream`) XADDs each outbox event to
+  `ticketing.events` (MAXLEN ~10k, correlationId rides the entry). Notification-side
+  `stream/StreamEventConsumer` (`notification.stream.enabled=true`) polls as consumer group
+  `notification-service`: pass 1 re-reads its own PEL from 0 (crash recovery), pass 2 reads `>`;
+  **XACK only after the idempotent `receive()` commits** (ack-first would be at-most-once); malformed
+  entries park in `ticketing.events.dlq` instead of wedging the tick. At-least-once × dedup-by-event_id
+  stays the correctness equation — the transport changed, the idempotent consumer didn't. Honest flags:
+  no XAUTOCLAIM takeover of a dead consumer's PEL, no park-after-N-deliveries (future walks); Redis
+  health check off by default in notification (optional intake must not fail /actuator/health).
+  **Live-drilled on the real container** (work-split / XPENDING / PEL re-read / second-group fan-out —
+  transcript in `REDIS_LAB.html` drill §3); booking Docker-free suite 16/16 + notification compile clean.
+  Flip locally: `OUTBOX_TRANSPORT=stream` + `NOTIFICATION_STREAM_ENABLED=true`.
+
 ## Post-review hardening (2026-11-08, §3-14 walks) — the §9 review's own top fixes, shipped
 
 The Phase-1 Architecture Review (`ROADMAP.md` §9) ranked what breaks first under a flash sale and

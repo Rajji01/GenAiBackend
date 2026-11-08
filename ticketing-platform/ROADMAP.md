@@ -388,6 +388,13 @@ sequencing survives this review, which is the best thing you can say about a roa
 
 1. **Queue-based load leveling + async saga legs** — the spike lands in SQS, workers drain at their
    pace (→ **Week 5**, and the narration P4 shape already proves the pattern in this repo).
+   **→ locally-testable twin ✅ SHIPPED (walk 20): Redis Streams EventBus** — `EventBus` is now an
+   interface; `RedisStreamEventBus` (`booking.outbox.transport=stream`) XADDs outbox events to
+   `ticketing.events`, notification's `StreamEventConsumer` reads as consumer group
+   `notification-service` (XREADGROUP '>' + own-PEL replay from 0, XACK only after the idempotent
+   receive commits, malformed → `ticketing.events.dlq`). The booking→notification hop can now run
+   queue-decoupled TODAY on local Redis; Week 5's SQS/SNS becomes a third EventBus impl, callers
+   unchanged. Honest flags: no XAUTOCLAIM sweep, no park-after-N — future walks.
 2. **Front-door guards on POST /bookings** — bounded in-flight + per-client rate limit, microsecond
    503/429 + Retry-After (→ **Week 8**; the exact H4/token-bucket lesson, already built once here).
    **→ in-flight half ✅ SHIPPED same-day (walk 14): `LoadShedFilter`** — Semaphore cap (default 16,

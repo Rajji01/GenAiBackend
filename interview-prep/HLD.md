@@ -21,6 +21,8 @@ file turns them into **rehearsable whiteboard walkthroughs** — the shape an in
 | H8 | **"Service hit by 10× traffic and failing — stabilize + scale."** | **≈ the whole Hardening arc (P5.5)** + P4 async + P7 fallback | ✅ **drafted below** — MobiKwik signal 2026-10-25 |
 | H9 | **"Design an analytics / insights read-path over operational data."** (recurring-payee / subscription detection) | `insights.py` + `GET /insights/recurring` (§3-14 walk) | ✅ **drafted below** |
 | H10 | **"Review this booking-microservices system like a Staff Engineer."** (good / weak / breaks-first / change-first) | **`ticketing-platform/ROADMAP.md` §9** — the Phase-1 Architecture Review (2026-11-08) | ✅ **shipped there** — rehearse it as the critique-an-architecture answer; its "breaks first" ranking (thread-pool exhaustion → DB pool → double-firing schedulers → Redis degrade) is the flash-sale lens in interview form |
+| H11 | **"Design BookMyShow."** (the Shrayansh/C&C headline question) | = THIS repo, end to end (seat locks → saga → outbox → payment SM → notifications → guards) | stub — queued walk; the answer is a guided tour of shipped code |
+| H12 | **"Design event delivery between microservices (messaging queue / event bus)."** | booking `EventBus`/`RedisStreamEventBus` + notification `StreamEventConsumer` (§3-14 walk 20) | ✅ **drafted below** — Shrayansh HLD list's "distributed messaging queue", built + live-drilled locally |
 
 > **H8 is the one to draft first** (MobiKwik Q4). It's the §3-12 Job A question in interview
 > form, and ~all of it is already built: **immediate** — load-shed, rate-limit, circuit-break,
@@ -164,6 +166,43 @@ compute-on-read because at this row count it's correct and simplest; here's the 
 **FDE bridge:** this is a "customer asked for X, here's the honest Y the data supports" story — they
 want *spend* insight; the schema backs *frequency* insight, and saying so (plus the roadmap to the
 richer version) is the trust-building move. See `FDE.md`.
+
+---
+
+## H12 — "Design event delivery between microservices" (drafted; §3-14 walk 20)
+
+**The anchor:** booking-service emits BOOKING_CONFIRMED/FAILED; notification-service (and tomorrow,
+analytics) must receive each exactly-once-in-effect. This repo ships the ladder's THREE rungs, so the
+whiteboard answer is a guided tour.
+
+**Rung 1 — direct HTTP webhook** (`HttpEventBus`, Week 3): simplest thing that works. Honest costs:
+point-to-point (publisher knows the consumer's URL; fan-out = code change), consumer must be UP at
+publish time (outbox retries mask it, but every retry re-POSTs), no replay. Right answer at 1 producer ×
+1 consumer — say so, don't apologize for it.
+
+**Rung 2 — a log with consumer groups** (`RedisStreamEventBus` + `StreamEventConsumer`, walk 20):
+`XADD` appends; a consumer GROUP holds one cursor, so replicas SPLIT work while a second group re-reads
+EVERYTHING (fan-out without touching the publisher). Delivered ≠ done: entries sit in the consumer's
+PEL until `XACK` after the idempotent write commits — crash between delivery and ack = redelivery, not
+loss. Malformed entries → a DLQ *stream*, not a wedged tick. Live-drilled on the local container
+(transcript in `REDIS_LAB.html` §drill-3).
+
+**Rung 3 — Kafka/Kinesis**: what Streams does NOT give — replicated commit log (durability beyond
+RDB/AOF), partitions (per-key ordering + horizontal consumer scale), long retention (real replay),
+ecosystem (connect/schema registry). The senior beat: **the migration plan is the `EventBus`
+interface** — rung 3 is a third impl; outbox, consumers, dedup don't change a line.
+
+**The invariant that never changes rung to rung:** at-least-once transport × idempotent consumer
+(dedup by `event_id`, UNIQUE-constraint backstop) = effectively-once. Transports are swappable;
+THAT equation is the design.
+
+**Whiteboard flow:** requirements (fan-out? replay? ordering? scale) → start at rung 1 and name its
+breaking signal → rung 2 with the group/PEL/ack mechanics → rung 3 trigger (retention/throughput/
+compliance) → close with the interface-as-migration-plan + the idempotency invariant.
+
+**Trap Qs to expect:** "XACK before or after the DB write?" (after — before = at-most-once);
+"two consumers, one group, one event — who gets it?" (exactly one; groups split, not copy);
+"Redis restarts — what's lost?" (up to persistence config; name RDB vs AOF honestly).
 
 ---
 
