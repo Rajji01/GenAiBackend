@@ -117,3 +117,17 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
 - **Repo echoes:** HLD.md H11 §8 — shard ticketing inventory BY SHOW (a show's seat rows + their
   `@Version` lock need ONE home; the ring is how shard #4 joins without remapping shows 1–3), and
   client-sharded cache tiers (`avail:<showId>` → which Redis node).
+
+### 5 · Bloom Filter — design/hand-rolled (§3-14 walk 23) — `design/BloomFilter.java`
+- **The contract to recite:** "definitely NOT present" guaranteed, "present" = probably. False
+  negatives NEVER (one unset bit is PROOF of absence), false positives tunable. Delete impossible
+  (shared bits) → counting bloom (~8× memory) is the fix's name.
+- **Tuning formulas pinned by asserts:** m = −n·ln p/(ln 2)², k = (m/n)·ln 2 → n=1M @ 1% ≈ 1.2 MB +
+  k=7 (vs 100+ MB HashSet — the sales pitch). K hashes from TWO (Kirsch–Mitzenmacher h1+i·h2, h2
+  forced odd so it cycles the ring).
+- **Run result:** 50k inserts → ZERO false negatives (asserted per key); measured FP 0.502% vs
+  designed 1% (BitSet rounds m up — measured BETTER than design is the expected direction); the
+  assert also demands fp>0 (a 0-FP reading at this load = broken measurement, not a perfect filter).
+- **Repo echoes:** notification dedup-by-event_id at scale — bloom in front makes "definitely new"
+  (99.5% here) skip the SELECT; FP = one wasted SELECT, FN = impossible = no duplicate sneaks past.
+  Same shape: username-taken, URL-crawled, SSTable pre-checks.

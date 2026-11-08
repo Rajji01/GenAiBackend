@@ -20,6 +20,9 @@ interview answer is "yes, and here's where I used it and why," not a textbook re
 | **State machine** | `payment` (auth→capture), `dispute_agent` (named transitions) | Illegal transitions throw; terminal states sticky; the human gate is a state the agent can't construct | mapped |
 | **Circuit Breaker** | narration `circuit_breaker.py` | Hystrix states, injectable clock, lazy transitions; trips only on transient whitelist | mapped |
 | **Template Method / Protocol** | narration `JobQueue` (InMemory + Sqs) | One interface, two impls; moto re-proves the fake's behavioural claims | mapped |
+| **Observer** | `TransactionSynchronization.afterCommit` (inventory confirm-key-delete, `AvailabilityCache.invalidateAfterCommit`) + Redis Stream consumer groups (walk 20) | Subscribers react to a subject's lifecycle without the subject knowing them: the tx is the subject, callbacks the observers; a NEW consumer GROUP = an observer joining with zero publisher change — Observer distributed | mapped (walk 23) |
+| **Decorator** | Servlet filter ladder (correlation→shed→ratelimit wrapping MVC) + `HttpEventBus`'s RestClient `requestInterceptor` (adds the correlation header) + tenacity `@retry` wrapping the Gemini call | Behavior layered AROUND a core without touching it; ORDER is part of the design (the §9 refusal ladder) — chain-of-responsibility's sibling where every layer forwards | mapped (walk 23) |
+| **Builder** | `RestClient.builder()…build()` (every client), `StreamReadOptions.empty().count(n)` fluent config | Many optional knobs → fluent staged construction instead of telescoping ctors; immutable product at `build()` | mapped (walk 23) |
 
 ---
 
