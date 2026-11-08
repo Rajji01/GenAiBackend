@@ -21,6 +21,12 @@ import java.util.Map;
 public class PaymentGatewayFactory {
 
     private final List<PaymentGateway> gateways;
+    // Walk 27 — every adapter is handed out wrapped in the ledger-recording
+    // decorator, so the reconciliation job has a gateway-side truth to
+    // compare against. (One ctor only — a second convenience ctor would
+    // break Spring's single-constructor autowiring rule.) Tests that don't
+    // care pass null = no recording.
+    private final GatewayLedger ledger;
     private Map<PaymentMethod, PaymentGateway> byMethod;
 
     // Lazy-init to avoid ordering issues during context startup.
@@ -28,7 +34,8 @@ public class PaymentGatewayFactory {
         if (byMethod == null) {
             byMethod = new EnumMap<>(PaymentMethod.class);
             for (PaymentGateway gw : gateways) {
-                byMethod.put(gw.supports(), gw);
+                byMethod.put(gw.supports(),
+                        ledger == null ? gw : new LedgerRecordingGateway(gw, ledger));
             }
         }
     }

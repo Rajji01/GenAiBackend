@@ -5,6 +5,7 @@ import com.ticketing.payment.dto.PaymentResponse;
 import com.ticketing.payment.dto.RefundRequest;
 import com.ticketing.payment.service.PaymentService;
 import com.ticketing.payment.service.PaymentService.CreationResult;
+import com.ticketing.payment.service.ReconciliationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PaymentController {
 
     private final PaymentService service;
+    private final ReconciliationService reconciliationService;
 
     // Authorize (initiate) a payment. Idempotent on paymentSessionKey.
     // 201 for fresh; 200 for an idempotent retry.
@@ -45,6 +47,15 @@ public class PaymentController {
     @PostMapping("/{id}/refund")
     public PaymentResponse refund(@PathVariable Long id, @Valid @RequestBody RefundRequest request) {
         return service.refund(id, request.reason());
+    }
+
+    // §3-14 walk 27 — on-demand run of the daily reconciliation (the local
+    // drill: authorize+capture a few payments, then GET this and see a
+    // clean report; kill a webhook mid-flow and see UNRECORDED_LOCALLY).
+    // Literal path wins over the {id} template, so no clash with get().
+    @GetMapping("/reconciliation")
+    public ReconciliationService.ReconciliationReport reconcile() {
+        return reconciliationService.reconcileOnce();
     }
 
     @GetMapping("/{id}")

@@ -318,6 +318,24 @@ easily hide the exact race condition this project exists to prevent.
 
   Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.
 
+- **Walk 27 — gateway-ledger reconciliation (§9 #4 CLOSED end-to-end).** `ReconciliationService`
+  (payment-service): our books vs the gateway's ledger — daily sweep (leased, 5-min
+  `scheduler_locks` lease, interval `RECONCILIATION_INTERVAL_MS`) + on-demand
+  **`GET /payments/reconciliation`** for the local drill. Gateway truth = `GatewayLedger` port
+  (auditing ≠ moving money — separate interface) fed by `LedgerRecordingGateway`, a **Decorator**
+  the factory wraps around all three adapters (zero adapter changes; records successes only — a
+  thrown capture never happened money-wise). Three discrepancy classes: `MISSING_AT_GATEWAY` (we
+  captured, gateway disagrees — tickets given for money never taken), `UNRECORDED_LOCALLY` (gateway
+  captured, our books don't — the missed-webhook/crash gap this job exists for),
+  `ORPHAN_AT_GATEWAY`. **Report, never auto-fix** — diverged money ledgers are a human's call.
+  Drill: authorize + capture a payment, hit the endpoint → clean report; then flip a payment's
+  state by hand (or kill the service between gateway-capture and commit) → the discrepancy appears,
+  each one logged as `reconciliation_discrepancy`. Honest limits: the in-memory ledger resets on
+  restart + sees one replica (a real gateway's transactions API is durable/global — the comparison
+  logic is what transfers). **Verified:** payment suite 38/38; the shipped decorator + classifier
+  run standalone — failed capture NOT recorded, exactly the 3 discrepancy shapes flagged, clean
+  pairs silent.
+
 - **Walk 21 — availability cache-aside + stampede defense (shipped).** `AvailabilityCache`
   (inventory): `GET /shows/{id}/seats/availability` now reads `avail:<showId>` first (TTL 3s + ≤500ms
   jitter, `inventory.cache.availability-ttl-ms`) — the UI's 5s poll × N viewers costs the DB

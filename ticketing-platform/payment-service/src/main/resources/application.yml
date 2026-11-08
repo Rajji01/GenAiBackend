@@ -43,6 +43,12 @@ payment:
     # gateways use 7 days; local dev uses 1 hour so the void path is
     # exercisable in a session. Set via env in real deployment.
     window-hours: ${PAYMENT_AUTH_WINDOW_HOURS:1}
+  reconciliation:
+    # §3-14 walk 27 — our books vs the gateway ledger, daily (86400000 ms).
+    # Drop it low locally (RECONCILIATION_INTERVAL_MS=60000) to watch runs;
+    # GET /payments/reconciliation runs one on demand either way. Report,
+    # never auto-fix: two money ledgers disagreeing is a human's call.
+    interval-ms: ${RECONCILIATION_INTERVAL_MS:86400000}
   webhook:
     # §3-14 walk 26 — POST /webhooks/gateway signature verification
     # (Stripe scheme: HMAC-SHA256 over "<ts>.<raw body>"). The local

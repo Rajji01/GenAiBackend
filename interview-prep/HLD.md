@@ -271,4 +271,29 @@ compliance) → close with the interface-as-migration-plan + the idempotency inv
 ## HLD estimation drills (backlog — build one per walk)
 - "**10k enrichments/day → token cost/month → which model where?**" (ties FDE cost model + P7)
 - "**p99 latency budget** for the sync `/enrich` path — where does it go?"
-- "**Queue depth math** — ingest spike of 100k docs, worker throughput, DLQ rate, drain time." (P4)
+- ~~"**Queue depth math**"~~ ✅ drafted below (walk 27).
+
+### Drill: queue-depth math (drafted — P4 shapes + this repo's streams)
+
+*"An ingest spike drops 100k docs on the queue. Workers process ~2 docs/s each, 4 workers. When does
+it drain, and what do you watch?"*
+
+**The only formula:** `drain_time = backlog / (consumers × per-consumer throughput − arrival rate)`.
+Here: 100k / (4 × 2/s) = 12,500s ≈ **3.5 hours** if nothing else arrives; with a steady 3 docs/s
+still arriving, the denominator is 8−3=5/s → 20,000s ≈ 5.5h. **If arrival ≥ service rate, depth
+grows without bound — no queue size fixes a throughput deficit** (the queue buys you TIME, not
+capacity; say that sentence).
+
+**Second-order beats that separate seniors:**
+- **Visibility timeout vs processing time** (P4: 900s vs ~minutes/doc): too low = the same doc
+  processed twice while still in flight — your effective throughput DROPS as you overload (the
+  metastable shape). Watch redelivery rate, not just depth.
+- **DLQ rate as a subtraction:** 1% poison at 100k = 1,000 DLQ entries — fine for the drain math,
+  but the DLQ's XLEN/depth is the human-paging signal (walk 24's rule), so state its expected size
+  up front or the on-call thinks the system is dying.
+- **What "oldest message age" gives that depth doesn't:** a depth of 10k could be a fast-moving
+  river or a stuck pond; age-of-oldest (the `/ops/ingest` oldest-QUEUED metric) distinguishes them
+  in one number.
+- **Scaling answer:** consumers scale until the DOWNSTREAM saturates (DB pool, provider quota —
+  narration's 5rpm cap means worker count was never the lever there; the LLM quota was). Name the
+  real bottleneck before adding workers.

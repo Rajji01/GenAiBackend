@@ -435,8 +435,18 @@ sequencing survives this review, which is the best thing you can say about a roa
    ack-generously (unknown types/refs logged + 200 — non-2xx means infinite redelivery), state
    changes through `applyGatewayEvent` (idempotent; contradictions = `webhook_state_conflict`
    reconciliation items, never force-applied). openssl-parity drilled + Postman signed request.
-   **Still open:** the daily reconciliation job against the gateway ledger (the external-truth
-   check) — a future walk.
+   **→ reconciliation half ✅ SHIPPED (walk 27):** `ReconciliationService` — our books vs the
+   gateway's ledger, daily (leased via `scheduler_locks`, 5-min lease) + on-demand
+   `GET /payments/reconciliation`. The gateway-side truth comes from `GatewayLedger` (a separate
+   port — auditing ≠ moving money) fed by `LedgerRecordingGateway`, a DECORATOR the factory wraps
+   around every adapter (records successes only; a thrown capture never happened money-wise).
+   Three discrepancy classes, worst first: MISSING_AT_GATEWAY (we say captured, gateway disagrees),
+   UNRECORDED_LOCALLY (gateway captured, our books don't — the missed-webhook/crash gap),
+   ORPHAN_AT_GATEWAY. **Report, never auto-fix** — two money ledgers disagreeing is a human's call
+   (same posture as webhook_state_conflict). Honest: the in-memory ledger resets on restart and is
+   single-replica (a real gateway's transactions API is durable+global — the comparison logic is
+   the part that transfers). **§9 change #4 now CLOSED end-to-end** (webhook receiver + async
+   confirm + reconciliation).
 5. **p99 + saga-step metrics before scale** (→ **Week 11**) — you cannot tune what you can't see;
    the narration `/ops/llm` pattern is the template.
 

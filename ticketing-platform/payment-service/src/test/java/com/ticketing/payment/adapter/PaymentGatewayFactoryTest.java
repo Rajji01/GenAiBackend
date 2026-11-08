@@ -21,8 +21,10 @@ class PaymentGatewayFactoryTest {
 
     @Test
     void forMethod_resolvesEachMethodToTheAdapterThatSupportsIt() {
+        // Walk-27 adaptation: null ledger = no decorator wrapping, so the
+        // instanceOf assertions below still see the bare adapters.
         PaymentGatewayFactory factory = new PaymentGatewayFactory(List.of(
-                new UPIAdapter(PROPS), new CardAdapter(PROPS), new NetBankingAdapter(PROPS)));
+                new UPIAdapter(PROPS), new CardAdapter(PROPS), new NetBankingAdapter(PROPS)), null);
 
         assertThat(factory.forMethod(PaymentMethod.UPI)).isInstanceOf(UPIAdapter.class);
         assertThat(factory.forMethod(PaymentMethod.CARD)).isInstanceOf(CardAdapter.class);
@@ -34,7 +36,7 @@ class PaymentGatewayFactoryTest {
         // Only UPI wired — asking for NETBANKING must fail loudly, not
         // silently return null and NPE deeper in the flow.
         PaymentGatewayFactory factory =
-                new PaymentGatewayFactory(List.of(new UPIAdapter(PROPS)));
+                new PaymentGatewayFactory(List.of(new UPIAdapter(PROPS)), null);
 
         assertThatThrownBy(() -> factory.forMethod(PaymentMethod.NETBANKING))
                 .isInstanceOf(IllegalArgumentException.class)
