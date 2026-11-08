@@ -21,7 +21,7 @@ file turns them into **rehearsable whiteboard walkthroughs** — the shape an in
 | H8 | **"Service hit by 10× traffic and failing — stabilize + scale."** | **≈ the whole Hardening arc (P5.5)** + P4 async + P7 fallback | ✅ **drafted below** — MobiKwik signal 2026-10-25 |
 | H9 | **"Design an analytics / insights read-path over operational data."** (recurring-payee / subscription detection) | `insights.py` + `GET /insights/recurring` (§3-14 walk) | ✅ **drafted below** |
 | H10 | **"Review this booking-microservices system like a Staff Engineer."** (good / weak / breaks-first / change-first) | **`ticketing-platform/ROADMAP.md` §9** — the Phase-1 Architecture Review (2026-11-08) | ✅ **shipped there** — rehearse it as the critique-an-architecture answer; its "breaks first" ranking (thread-pool exhaustion → DB pool → double-firing schedulers → Redis degrade) is the flash-sale lens in interview form |
-| H11 | **"Design BookMyShow."** (the Shrayansh/C&C headline question) | = THIS repo, end to end (seat locks → saga → outbox → payment SM → notifications → guards) | stub — queued walk; the answer is a guided tour of shipped code |
+| H11 | **"Design BookMyShow."** (the Shrayansh/C&C headline question) | = THIS repo, end to end (seat locks → saga → outbox → payment SM → notifications → guards) | ✅ **drafted below (walk 22)** — the answer is a guided tour of shipped code |
 | H12 | **"Design event delivery between microservices (messaging queue / event bus)."** | booking `EventBus`/`RedisStreamEventBus` + notification `StreamEventConsumer` (§3-14 walk 20) | ✅ **drafted below** — Shrayansh HLD list's "distributed messaging queue", built + live-drilled locally |
 
 > **H8 is the one to draft first** (MobiKwik Q4). It's the §3-12 Job A question in interview
@@ -166,6 +166,68 @@ compute-on-read because at this row count it's correct and simplest; here's the 
 **FDE bridge:** this is a "customer asked for X, here's the honest Y the data supports" story — they
 want *spend* insight; the schema backs *frequency* insight, and saying so (plus the roadmap to the
 richer version) is the trust-building move. See `FDE.md`.
+
+---
+
+## H11 — "Design BookMyShow" (drafted; §3-14 walk 22 — every beat is SHIPPED code in `ticketing-platform/`)
+
+The rare interview luxury: this isn't a rehearsed sketch, it's a tour of a system you built. Say that
+early — "let me design it the way I actually built it, and I'll name the file for every box I draw."
+
+**1. Requirements (2 min).** Functional: browse shows → see live seat map → hold seats (bounded time)
+→ pay → confirm → notify. Non-functional: **zero oversell** (the one unforgivable), flash-sale spikes
+(10k on one show at 10:00:00), payment is slow+flaky third-party, read-heavy (views ≫ bookings).
+
+**2. Service split (3 min)** — one service per consistency boundary, DB-per-service, no cross-schema
+JOINs: **inventory** (seats, 8081) / **booking** (saga orchestrator, 8082) / **payment** (gateway
+adapter, 8083) / **notification** (consumer, 8084). A catalog service is named-not-built (an unknown
+showId = honest empty list — `SeatService` comment).
+
+**3. The heart: zero-oversell seat locking (8 min).** TWO tiers, neither trusted alone
+(`HoldService`): tier 1 = Redis `SET hold:<seatId> <holder> NX EX 300` — atomic claim + TTL lease, an
+abandoned cart self-frees, no janitor on the happy path; tier 2 = Postgres `@Version` optimistic lock —
+even if Redis raced/expired, two UPDATEs on one seat row cannot both commit. Walk the failure cells:
+key-without-TTL (seat stranded), TTL-without-reconciliation (Postgres stays HELD → the polling sweep,
+`HoldReconciliationService`, because pub/sub expiry events miss during restarts), release-must-check-
+holder, confirm deletes the key **afterCommit only** (early delete + commit failure = booking silently
+lost — a real caught bug). The seat map read is cache-aside (`AvailabilityCache`, 3s TTL + single-flight
+fill lock) — stale grid can never oversell, truth re-enforces at hold time; a stale click = clean 409.
+
+**4. Booking = a saga, not a transaction (7 min)** (`BookingSagaService`): no 2PC across services —
+orchestrated steps with compensations: hold seats → authorize payment → confirm seats → capture;
+any failure = compensate backwards (release holds, void auth). State machine with named transitions
+only; **idempotency at every door** (Idempotency-Key on POST /bookings; payment ops keyed; consumer
+dedup) because every arrow retries. Dangling sagas (orchestrator died mid-flight) → recovery sweep
+with a DB lease (`scheduler_locks` — one replica per tick, DB clock, fail-closed).
+
+**5. Payment (4 min)** (`payment-service`): Adapter per gateway + Factory + two-phase
+authorize→capture (money moves at capture; auth expiry sweep voids stale auths). State machine
+refuses illegal transitions — the "no lost money" soul: a captured payment can never be silently
+FAILED; refund is the only exit (walk-12's caught bug = the war story).
+
+**6. Events out (4 min)**: confirm writes an **outbox row in the same tx** (dual-write defeated),
+poller claims rows `FOR UPDATE SKIP LOCKED` (replicas drain disjoint batches) and publishes through
+the `EventBus` interface — HTTP webhook today, Redis Streams consumer-group transport shipped
+(H12's ladder), SNS later, callers unchanged. Consumer dedups by event_id (UNIQUE backstop).
+At-least-once × idempotent consumer = effectively-once.
+
+**7. The flash-sale front door (4 min)**: filter ladder on POST /bookings — correlation-id →
+load-shed (Semaphore cap, microsecond RFC-7807 503 + Retry-After; GETs stay open so users poll) →
+per-client rate limit (Redis+Lua token bucket, one budget across replicas, 429 + exact Retry-After,
+fail-open with the shed as backstop). Breaks-first ranking if pushed: Tomcat threads → inventory DB
+pool (read half now cached) → double-firing schedulers (leased) → Redis degrade (postures defined).
+
+**8. Scale evolution (3 min, close with the roadmap not a rebuild)**: CDN+cache the catalog; the
+booking hop goes queue-decoupled (Streams→SQS/Kafka — same EventBus seam); DB read-replicas then
+shard inventory BY SHOW (seat rows of one show never split — the @Version lock needs one home;
+this is where consistent hashing enters — `dsa/design/ConsistentHashRing.java`); virtual waiting
+room at the very front when demand ≫ seats (honesty > heroics: 50k people for 2k seats is a
+queueing problem, not a throughput problem).
+
+**Trap Qs:** "Why not lock seats in the DB only?" (TTL self-expiry + hot-row contention off the DB);
+"why not Redis only?" (an eviction/crash un-holds seats — tier 2 is the guarantee); "exactly-once
+delivery?" (doesn't exist across a network — effectively-once = at-least-once + idempotent consumer);
+"10 seats, 10k clickers?" (that's the waiting room / fairness answer, not a locking answer).
 
 ---
 

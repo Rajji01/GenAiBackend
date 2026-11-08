@@ -101,3 +101,19 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
 - **Repo echoes:** `rate_limiter.py` IS variant A + a refusal check; Redis INCR+EXPIRE
   fixed-window limiters are variant B's granularity trade at scale; LLD.md Card 2's
   window-vs-bucket beat is this problem's design question wearing production clothes.
+
+### 4 · Consistent Hash Ring — design/hand-rolled (§3-14 walk 22) — `design/ConsistentHashRing.java`
+- **Pattern:** design-structure (TreeMap-as-ring; `ceilingEntry` = "first node clockwise", wrap to
+  `firstEntry`). The HLD staple implemented instead of hand-waved.
+- **The theorem the self-asserts PIN:** adding node D moves ONLY keys that now belong to D (not one
+  key traded between old nodes — asserted per key), and removing D re-homes ONLY D's keys. The
+  counter-example runs in the same main: `hash % 3 → % 4` remapped **74.8%** of 20k keys; the ring
+  moved 10.9%.
+- **Virtual nodes:** each physical node gets V ring positions; arcs even out ~1/√V and weighting =
+  more vnodes. **Honest caught-live lesson:** at V=200 with FNV-1a over short labels ("A#0"…)
+  ownership was still skewed (A=50.8%, inside the asserted 2× bound but ugly) — weak bit-mixing on
+  similar strings; real rings use MD5/Murmur exactly for this. The assert bound (2× fair share) is
+  itself the honest statement of what vnodes do and don't buy.
+- **Repo echoes:** HLD.md H11 §8 — shard ticketing inventory BY SHOW (a show's seat rows + their
+  `@Version` lock need ONE home; the ring is how shard #4 joins without remapping shows 1–3), and
+  client-sharded cache tiers (`avail:<showId>` → which Redis node).
