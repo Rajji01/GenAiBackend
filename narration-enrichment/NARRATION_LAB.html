@@ -367,6 +367,7 @@
       <a class="nav-link" href="#walk-w9"><span class="nav-tag">W9</span>Merchant normalization</a>
       <a class="nav-link" href="#walk-w10"><span class="nav-tag">W10</span>Faithfulness judge</a>
       <a class="nav-link" href="#walk-w11"><span class="nav-tag">W11</span>Customer runbook</a>
+      <a class="nav-link" href="#walk-w25"><span class="nav-tag">W25</span>Cache invalidation</a>
     </div>
 
     <div class="nav-group">
@@ -3564,6 +3565,39 @@ Job B deposit:             GENAI.md — RAGAS item CLOSED, both halves</div>
 Suite unchanged:           ~460 (doc walk — no code touched)
 Job B deposit:             FDE.md runbook backlog #1 STRUCK (the
                            operate-it chapter of the anchor scenario)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w25">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W25</span>
+        <span class="day-title">Semantic cache invalidation — TTL + policy-version bust</span>
+      </div>
+      <span class="day-files">semantic_cache.py (freshness guards) · schemas.py OpsCacheResponse +2 fields · GENAI.md card updated</span>
+
+      <p style="font-size:14.5px;"><strong>Walk-3 ki flagged limitation #2, band.</strong> Cache ka sabse
+      bada jhooth hota hai "stale answer, confidently served". Ab do guards: <strong>(1) TTL</strong> —
+      <code>SEMANTIC_CACHE_TTL_HOURS</code> (168 = 7 din) se purana stored answer kabhi reuse nahi
+      (drift bound); <strong>(2) policy-version bust</strong> — jo answer NAYI policy ingest se PEHLE bana
+      (<code>record.created_at &lt; max(policy_docs.ingested_at)</code>), woh ineligible: nayi policy sahi
+      jawab BADAL sakti hai, aur cache pre-policy duniya serve nahi kar sakta. Zero schema change — ek
+      timestamp compare; har ingest implicitly POORA cache bust karta hai (ground truth badla = sab
+      suspect, yahi chahiye bhi).</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — invalidation ki ladder</div>
+        <p>TTL (time-based, sasta, blunt) → <strong>version key</strong> (corpus-state-based — humara
+        max-ingested_at yahi hai, cheapest form mein) → per-entry dependency tracking (konsa answer konsi
+        policy pe depend karta tha — mehenga, is scale pe unjustified §3-7). <code>/ops/cache</code> ab
+        <code>stale_skips</code> alag ginta hai — freshness-caused miss vs genuinely-naya text: hit-rate
+        girne par pehla sawal "cache toota ya duniya badli?" ka data-backed jawab.</p>
+      </div>
+
+      <div class="terminal">verify (REAL module, stubbed boundary — system py):
+  fresh+no-policy HIT · &gt;TTL MISS+stale_skip · pre-policy BUSTED
+  post-policy HIT · embed-None miss · naive-datetime (SQLite) ok
+  stats expose ttl_hours + stale_skips     → ALL ASSERTS GREEN
+Honest: uv is shell se gayab tha — pytest suite is walk mein nahi
+chali; agle uv-wale session mein test_semantic_cache.py confirm.</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

@@ -146,10 +146,16 @@ any lookup error or an embed outage is a miss, never a 500. Hit-rate dashboard:
 
 ```bash
 curl -H "X-API-Key: $KEY" http://localhost:8000/ops/cache
-# → {"hits":0,"misses":0,"lookups":0,"hit_rate":null,"threshold":0.985}
+# → {"hits":0,"misses":0,"lookups":0,"hit_rate":null,"threshold":0.985,"ttl_hours":168.0,"stale_skips":0}
 ```
 
-Design + honest limits (no TTL; `policy_citations` skipped on a hit): `SEMANTIC_CACHE_DESIGN.md`.
+**Freshness guards (walk 25 — the flagged "no TTL / no bust" limitation, closed):** a stored answer
+older than `SEMANTIC_CACHE_TTL_HOURS` (168) is never reused, and an answer created **before the
+newest policy ingest** is ineligible (`created_at` vs `max(policy_docs.ingested_at)` — zero schema;
+every ingest implicitly busts the whole cache, deliberately over-invalidating because a false hit
+costs more than a re-compute). `stale_skips` on `/ops/cache` separates freshness-misses from
+novel-text-misses. Design + remaining honest limits (`policy_citations` skipped on a hit;
+in-process counters): `SEMANTIC_CACHE_DESIGN.md`.
 
 ## PII redaction (compliance guardrail)
 

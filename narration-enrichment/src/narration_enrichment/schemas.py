@@ -145,6 +145,11 @@ class OpsCacheResponse(BaseModel):
     lookups: int
     hit_rate: float | None
     threshold: float
+    # Walk 25 — freshness guards: reuse bounded by a TTL and busted by any
+    # newer policy ingest. stale_skips counts misses where at least one
+    # candidate was skipped as stale (freshness-caused, not novel-text).
+    ttl_hours: float
+    stale_skips: int
 
 
 class RecurringMerchant(BaseModel):

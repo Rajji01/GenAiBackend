@@ -1479,6 +1479,29 @@
     <p class="iq-hint">Hint: a demo shows the happy path; the runbook proves you've already lived the 3am path FOR them — "here's the screen, here's the action, here's what it'll never do" is operational honesty, the thing a fintech buys. NOT-do entries: the agent cannot approve a refund (no code path to mark_approved — AST-pinned), citations cannot be invented (ground-truth overwrite in code), budget never blocks (shout-only by design). Each is enforced in code, not promised in prose — and the section kills ghost-hunting, which is half of all on-call time.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w25">
+    <h3>§3-14 · W25 — Semantic cache invalidation (TTL + policy-version bust)</h3>
+    <span class="iq-anchor">files: <code>semantic_cache.py</code>, <code>schemas.py</code> (OpsCacheResponse), <code>interview-prep/GENAI.md</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> Ek narration ka near-duplicate 2 ghante pehle enrich hua tha, aur 1 ghanta pehle kisi ne nayi policy ingest ki. Agla lookup HIT hoga ya MISS? <code>lookup()</code> mein exact comparison trace karo — aur <code>stale_skips</code> counter kab badhta hai?</p>
+    <p class="iq-hint">Hint: MISS — record.created_at (2h purana) &lt; max(policy_docs.ingested_at) (1h purana) → candidate skip, stale_seen=True. Loop ke baad best None raha aur stale_seen tha → stale_skips += 1. Counter MISS pe hi badhta hai, aur sirf tab jab koi candidate freshness ki wajah se gira ho — novel text wala miss alag dikhta hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Python basics</span>
+    <p class="iq-question"><strong>Q2.</strong> Code mein <code>created.replace(tzinfo=timezone.utc)</code> wali guard kyun hai? SQLite + Python datetime ka kaunsa mismatch bina iske TypeError deta, aur woh error PROD mein 500 kyun nahi banata?</p>
+    <p class="iq-hint">Hint: SQLite tz-aware likha hua datetime NAIVE wapas deta hai; naive vs aware comparison TypeError phenkta hai. 500 isliye nahi — poora lookup except Exception mein wrapped hai (degrade-not-fail): error = miss + warning log, LLM path chalta hai. Cache kabhi 200 ko 500 nahi banata.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Cache invalidation is one of the two hard problems" — is module ne use kaise solve kiya aur kahan deliberately NAHI kiya? TTL vs version-key vs per-entry dependency tracking ki ladder explain karo, aur batao max(ingested_at) wala trick "cheapest correct" kyun hai (kya over-invalidate hota hai, aur woh acceptable kyun?).</p>
+    <p class="iq-hint">Hint: TTL = time-blunt (drift bound, par policy change same-day miss nahi karta); version key = corpus state badla to bust — max(ingested_at) compare har ingest pe POORA cache bust karta hai (over-invalidation: jo answers us policy se unrelated the woh bhi gire) — par false-hit ka cost (galat enrichment silently served) re-compute ke cost se bahut bada hai, isliye over-invalidate sahi direction hai; per-entry dependency (kaunsa answer kaunsi policy pe tika tha) exact hota par tracking infrastructure is volume pe unjustified (§3-7). Senior move = ladder bolkar apna rung defend karna.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

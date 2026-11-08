@@ -18,24 +18,36 @@ Guardrails that make this prod-safe, not a footgun:
     normal LLM path then runs. The cache can never turn a 200 into a 500.
   - Embed outage (query_embedding=None) → no semantic match possible → miss.
 
+Freshness guards (§3-14 walk 25 — the old limitation 2, closed):
+  - TTL: a stored answer older than SEMANTIC_CACHE_TTL_HOURS (default 168 =
+    7 days) is never reused. Taxonomy/world drift bound: however stable
+    merchant/category mappings are, an answer can't outlive a week unexamined.
+  - POLICY-VERSION BUST: a stored answer created BEFORE the newest policy
+    ingest is never reused — a new policy may change what the right answer IS,
+    and the cache must not keep serving the pre-policy world. Implemented as a
+    timestamp comparison (record.created_at vs max(policy_docs.ingested_at)):
+    zero schema change, and every ingest busts the whole cache implicitly —
+    the corpus-version key the original design sketched, in its cheapest form.
+    Cost honesty: one tiny MAX() query per lookup; eligible-candidate filtering
+    happens in the same loop the similarity scan already runs.
+
 Known limitations (flagged, not hidden):
   1. A hit does NOT reproduce `policy_citations` (retrieval is skipped). Near-
      identical narrations get the stored base classification; a policy-override
      case with materially different text won't clear the 0.985 bar anyway.
-  2. No TTL / no bust on new policy ingest — a freshly ingested policy that
-     would change an answer won't invalidate an already-cached near-duplicate.
-     Acceptable at this volume; at-scale fix = a cache version keyed on the
-     policy-corpus checksum (future).
-  3. Counters are in-process (reset on restart, single process) — same scope
+  2. Counters are in-process (reset on restart, single process) — same scope
      choice as the rate limiter.
 """
 
 import json
 import logging
+import os
+from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from narration_enrichment.db import EnrichmentRecord, list_records_with_embeddings
+from narration_enrichment.db import EnrichmentRecord, PolicyDoc, list_records_with_embeddings
 from narration_enrichment.models import TransactionEnrichment
 from narration_enrichment.rag import cosine_similarity
 
@@ -44,7 +56,12 @@ logger = logging.getLogger(__name__)
 # Near-identical only. Tunable; revisit once there's real hit/miss data.
 CACHE_SIMILARITY_THRESHOLD = 0.985
 
-_stats = {"hits": 0, "misses": 0}
+# Freshness bound for reusing a stored answer (hours). 0 or negative disables
+# the TTL (useful in tests / offline analysis), mirroring the "knob with an
+# honest default" pattern used across the module constants.
+CACHE_TTL_HOURS = float(os.getenv("SEMANTIC_CACHE_TTL_HOURS", "168"))
+
+_stats = {"hits": 0, "misses": 0, "stale_skips": 0}
 
 
 def _reconstruct(record: EnrichmentRecord) -> TransactionEnrichment:
@@ -70,15 +87,41 @@ def lookup(
         _stats["misses"] += 1
         return None
     try:
+        now = datetime.now(timezone.utc)
+        ttl_floor = now - timedelta(hours=CACHE_TTL_HOURS) if CACHE_TTL_HOURS > 0 else None
+        # Policy-version bust: anything stored before the newest policy
+        # ingest reflects the PRE-policy world — ineligible for reuse.
+        latest_policy_at = db.query(func.max(PolicyDoc.ingested_at)).scalar()
+
         best_score = -1.0
         best: EnrichmentRecord | None = None
+        stale_seen = False
         for record in list_records_with_embeddings(db):
+            created = record.created_at
+            if created is not None and created.tzinfo is None:
+                # SQLite hands back naive datetimes for tz-aware writes.
+                created = created.replace(tzinfo=timezone.utc)
+            if created is not None:
+                if ttl_floor is not None and created < ttl_floor:
+                    stale_seen = True
+                    continue
+                if latest_policy_at is not None:
+                    policy_at = latest_policy_at
+                    if policy_at.tzinfo is None:
+                        policy_at = policy_at.replace(tzinfo=timezone.utc)
+                    if created < policy_at:
+                        stale_seen = True
+                        continue
             score = cosine_similarity(query_embedding, json.loads(record.embedding))
             if score > best_score:
                 best_score, best = score, record
         if best is not None and best_score >= threshold:
             _stats["hits"] += 1
             return _reconstruct(best), best_score
+        if stale_seen:
+            # Visibility for ops: misses caused (at least partly) by
+            # freshness guards, not by genuinely novel text.
+            _stats["stale_skips"] += 1
         _stats["misses"] += 1
         return None
     except Exception as exc:  # noqa: BLE001 - degrade, never fail the request
@@ -96,6 +139,8 @@ def get_stats() -> dict:
         "lookups": total,
         "hit_rate": (hits / total) if total else None,
         "threshold": CACHE_SIMILARITY_THRESHOLD,
+        "ttl_hours": CACHE_TTL_HOURS,
+        "stale_skips": _stats["stale_skips"],
     }
 
 
@@ -103,3 +148,4 @@ def reset_stats() -> None:
     """Test + ops reset (mirrors the circuit breaker's test reset)."""
     _stats["hits"] = 0
     _stats["misses"] = 0
+    _stats["stale_skips"] = 0
