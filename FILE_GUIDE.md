@@ -154,6 +154,7 @@ Python/FastAPI/Gemini/Instructor/RAG track. **P1–P7 + Hardening arc P5.5 (code
 | `infra/` | ⚙️ IaC | SQS queue + DLQ Terraform for P4 — authored [Claude], **applied [Rajat]** (rule 3-2); NOT applied/validated yet, flagged in `infra/README.md` |
 | `LEARNING_NOTES.md` | 📖 Prose revision | Self-check Qs, no answers |
 | `RUNBOOK.md` | 📝 Ops one-pager | The customer on-call runbook (§3-14 Walk 11, the FDE hand-off artifact): first-5-minutes triage + 10-row symptom→check→action over the SHIPPED ops endpoints (`/health`, `/stats`, `/ops/llm`, `/ops/ingest`, `/ops/cache`, correlation ids, eval gates) + the "will NOT do" list |
+| `DEMO.md` | 📝 Demo script | The 5-minute customer-room click-path (§3-14 Walk 19): exact curls + talk track per step, cheapest-wow-first, ≤4 LLM calls, "if it breaks in the room" pivots a 429/open-circuit into the ops story. Completes the FDE embed trilogy (demo / runbook / cost model) |
 | `NARRATION_LAB.html` | 🔨 Showcase HTML | Deep concept HTML — **Narration Lab design (mint/teal)**, distinct from Java-track's Corner Notes |
 | `NARRATION_STUDY.html` | 📘 Personal learning | **Rajat's Q&A journal** for the narration track. 6 concept sections (structured output / RAG / retry / rate limiter / correlation IDs / degrade-not-fail) + "Daily interview questions" blocks for P2 Days 2–6 and P3 Days 2–6 (3 Qs per day, per rule 3-11). Teaching-mode Q&A still to come. Narration Lab mint/teal base + amber Q&A accent (parallel to TICKET_STUDY's teal-on-cream) |
 | `Dockerfile`, `docker-compose.yml` | Config | Local run |

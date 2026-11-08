@@ -219,6 +219,15 @@ rate limits, load shed, stuck ingest, token-spend spikes, cache cold, a flooding
 deploy gates, PII questions, idempotent replays — each check a SHIPPED endpoint or log line. Plus the
 "what this platform will NOT do" list, so nobody hunts ghosts at 3am.
 
+## Demoing it — the 5-minute script
+
+**[`DEMO.md`](DEMO.md)** is the customer-room click-path (§3-14 walk 19): every step a shipped
+endpoint with the exact curl + the sentence to say, ordered cheapest-wow-first and capped at ~4 LLM
+calls so the free tier survives the meeting — health/stats → one real enrichment (PII visibly
+redacted) → the two free retries (idempotent replay + semantic-cache hit) → the zero-LLM insights →
+MCP discovery + a refused hostile tool → `/ops/llm` as the bill. Ends with "if it breaks in the
+room": a 429 or open circuit pivots INTO the ops story instead of killing the demo.
+
 ## Faithfulness judge — the model-graded half of eval (`faithfulness.py`)
 
 Retrieval eval proves the right rows reached the prompt; it cannot prove the **answer stuck to

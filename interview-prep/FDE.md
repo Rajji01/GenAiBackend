@@ -166,6 +166,19 @@ per-surface token rollup from THEIR pilot week, multiply honestly, name the unde
 scales with calls that reach the model, and here are the four shipped things that keep calls from
 reaching the model."
 
+## The demo script (shipped — `narration-enrichment/DEMO.md`) · [2026-11-08]
+The last FDE artifact: **the literal 5-minute click-path** that shows value in a customer room —
+every step a shipped endpoint with the curl to type and the sentence to say. Ordered cheapest-wow
+first (health/stats → one real enrichment with visible PII redaction → the two FREE retries:
+idempotent replay + semantic-cache hit with the counter moving → the zero-LLM insights "the charge
+that silently stopped" → MCP discovery + the refused hostile tool → `/ops/llm` as the bill), with
+LLM spend capped at ~4 calls so the free tier survives the meeting. Includes the two honest
+appendices that make it FDE-grade: "if the room asks for more" (each extra costs quota — judge the
+moment) and **"if it breaks in the room"** — a 429 or an open circuit is pivoted INTO the ops story
+("this is degrade-not-die"), because the demo failing into its own runbook is a stronger demo than
+the happy path. **FDE framing:** the demo script + runbook + cost model are the embed trilogy —
+sell it, run it, bill it.
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
-- The **demo script** — the literal click-path that shows value in 5 minutes.
+- ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**
