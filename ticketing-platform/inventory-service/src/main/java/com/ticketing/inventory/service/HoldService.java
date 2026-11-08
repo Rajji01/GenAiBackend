@@ -42,6 +42,9 @@ public class HoldService {
     private final StringRedisTemplate redisTemplate;
     private final SeatRepository seatRepository;
     private final InventoryProperties properties;
+    // Walk 21 — every seat-state mutation drops the show's cached
+    // availability grid (delete-on-write, registered after commit).
+    private final AvailabilityCache availabilityCache;
 
     @Transactional
     public HoldResponse hold(Long showId, Long seatId, String holderId) {
@@ -85,6 +88,7 @@ public class HoldService {
 
             seat.setStatus(SeatStatus.HELD);
             seatRepository.save(seat); // may throw OptimisticLockingFailureException
+            availabilityCache.invalidateAfterCommit(showId);
 
             log.info("hold_granted seatId={} holderId={}", seatId, holderId);
             return new HoldResponse(seatId, holderId, properties.hold().ttlSeconds());
@@ -133,6 +137,7 @@ public class HoldService {
         if (seat.getStatus() == SeatStatus.HELD) {
             seat.setStatus(SeatStatus.AVAILABLE);
             seatRepository.save(seat);
+            availabilityCache.invalidateAfterCommit(showId);
         }
 
         log.info("release_granted seatId={} holderId={}", seatId, holderId);
@@ -174,6 +179,7 @@ public class HoldService {
         seat.setStatus(SeatStatus.BOOKED);
         seat.setBookedByHolderId(holderId);
         seatRepository.saveAndFlush(seat); // catches OptimisticLockingFailure early
+        availabilityCache.invalidateAfterCommit(showId);
 
         // Delete the Redis hold key ONLY after the surrounding transaction
         // actually commits. Deleting it eagerly (before commit) opens a real

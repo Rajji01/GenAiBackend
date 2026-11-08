@@ -90,7 +90,7 @@
       <a class="nav-link" href="#c3"><span class="nav-tag">C3</span> Lua = atomicity</a>
       <a class="nav-link" href="#c4"><span class="nav-tag">C4</span> The shipped rate limiter</a>
       <a class="nav-link" href="#c5"><span class="nav-tag">C5</span> Key + TTL hygiene</a>
-      <a class="nav-link" href="#c6"><span class="nav-tag">C6</span> Cache-aside (next)</a>
+      <a class="nav-link" href="#c6"><span class="nav-tag">C6</span> Cache-aside (shipped)</a>
       <a class="nav-link" href="#c7"><span class="nav-tag">C7</span> Streams EventBus (shipped)</a>
     </div>
     <div class="nav-group">
@@ -113,7 +113,7 @@
         <tr><th>Scenario</th><th>Redis technique</th><th>Where</th><th>Status</th></tr>
         <tr><td>Seat hold with auto-expiry (oversell tier-1)</td><td><code>SET key val NX EX ttl</code> — atomic lock + TTL</td><td>inventory <code>HoldService</code> (Week 1)</td><td>✅ shipped</td></tr>
         <tr><td>Per-client booking rate limit, shared across replicas</td><td>Token bucket as ONE <b>Lua</b> script (EVAL)</td><td>booking <code>RedisRateLimiter</code> + <code>rate_limit_token_bucket.lua</code></td><td>✅ shipped (this walk)</td></tr>
-        <tr><td>Hot seat-availability reads off Postgres</td><td>Cache-aside + TTL + stampede defense</td><td>inventory (planned)</td><td>⏳ queued walk</td></tr>
+        <tr><td>Hot seat-availability reads off Postgres</td><td>Cache-aside + TTL+jitter + single-flight fill lock</td><td>inventory <code>AvailabilityCache</code></td><td>✅ shipped (walk 21)</td></tr>
         <tr><td>Kafka-shaped event delivery (consumer groups, ack, replay)</td><td>Redis <b>Streams</b> XADD/XREADGROUP/XACK</td><td>booking <code>RedisStreamEventBus</code> + notification <code>StreamEventConsumer</code></td><td>✅ shipped (walk 20)</td></tr>
       </table></div>
       <p style="margin-top:12px"><span class="pill">start it: docker compose up -d redis</span>
@@ -211,14 +211,26 @@
     </section>
 
     <section id="c6" class="card concept">
-      <div class="concept-head"><span class="concept-stamp">C6</span><span class="concept-title">Cache-aside on seat availability — QUEUED (honest)</span></div>
-      <p>The read path (<code>GET /shows/1/seats/availability</code>) hits Postgres every poll; under the React
-      UI's 5s refresh × thousands of viewers, that's the §9 review's "DB pool exhausts" risk. The fix shape:
-      <b>cache-aside</b> — read Redis first, miss → read DB → <code>SETEX</code> short TTL (2-5s), and
-      <b>delete-on-write</b> from hold/confirm/release. The hard parts worth rehearsing: the stampede (ten
-      thousand misses at the same ms → jittered TTL / singleflight lock), and delete-vs-update on invalidation
-      (delete wins: an update can race an older read and entomb stale data).</p>
-      <p class="mono" style="color:var(--ink-soft)">Status: deliberately NOT faked today — it deserves its own walk with the stampede test. (§3-7)</p>
+      <div class="concept-head"><span class="concept-stamp">C6</span><span class="concept-title">Cache-aside on seat availability — SHIPPED (walk 21)</span></div>
+      <span class="day-files">inventory AvailabilityCache (avail:&lt;showId&gt;, TTL 3s+jitter ≤500ms, fill lock avail:fill:&lt;showId&gt; PX 2000) · SeatService wires it · hold/confirm/release/reconciliation delete-on-commit</span>
+      <p>The read path (<code>GET /shows/1/seats/availability</code>) hit Postgres every poll; under the React
+      UI's 5s refresh × thousands of viewers, that's the §9 review's "DB pool exhausts" risk. Now: read Redis
+      first → miss → read DB → <code>SET … PX ttl+jitter</code>. The DB sees <b>~1 query per show per 3s, no
+      matter how many viewers</b> — and the cache can never oversell a seat: truth is enforced at
+      hold/confirm time (SETNX + @Version); staleness only turns a click into a clean 409.</p>
+      <p><b>Stampede (the part interviewers actually probe):</b> a TTL expiring under 10k pollers = 10k
+      simultaneous misses = the cache made the spike WORSE. Defense = <b>single-flight</b>: losers of a
+      <code>SETNX avail:fill:&lt;showId&gt;</code> race wait ≤3×50ms for the winner's fill, then fall through
+      to the DB (bounded wait — protection for the DB, never a convoy for the user). The fill lock has its own
+      2s TTL — a crashed winner frees the job (lease, not lock — the Week-1 instinct again). <b>Jitter</b> on
+      the value TTL staggers many shows' expiries. <b>Invalidation = DELETE after COMMIT</b>, never
+      update-in-place (an update can race an older read and entomb pre-commit data; delete-before-commit lets
+      a reader re-fill from PRE-commit rows). <b>Degrade-not-fail:</b> any Redis error →
+      <code>availability_cache_degraded</code> → straight to the DB — slower, never wronger.</p>
+      <div class="bug-box"><div class="bug-label">The honest residue (flagged, not faked)</div>
+      The classic cache-aside race survives: reader loads old rows → write commits + deletes → reader SETs
+      stale. Window ≈ one SELECT; bounded by the 3s TTL. The real fix (versioned values / CAS on write) isn't
+      worth its complexity at this staleness budget — say that out loud in the interview, it's the senior move.</div>
     </section>
 
     <section id="c7" class="card concept">
@@ -301,6 +313,23 @@ $ $R XREADGROUP GROUP analytics a1 COUNT 10 STREAMS drill.events '&gt;'
 $ docker exec ticketing-platform-redis-1 redis-cli XLEN ticketing.events
 $ docker exec ticketing-platform-redis-1 redis-cli XPENDING ticketing.events notification-service
 <span class="dim"># booking log: event_published transport=stream · notification log: stream_event_consumed</span></div></div>
+      <div class="field" style="margin-top:14px"><div class="field-label">5 · Cache-aside + single-flight, raw (walk 21 — ran 2026-11-08, real output)</div>
+      <div class="terminal"><span class="dim"># TTL expire hua, 2 replicas EK saath miss — fill-lock race:</span>
+$ $R SET avail:fill:1 1 NX PX 2000
+<span class="ok">OK</span>           <span class="dim">← replica A jeeta: WOH akela DB padhega</span>
+$ $R SET avail:fill:1 1 NX PX 2000
+<span class="bad">(nil)</span>        <span class="dim">← replica B haara: 50ms × 3 wait karega, DB ko haath nahi lagayega</span>
+<span class="dim"># winner fills (TTL 3000 + jitter):</span>
+$ $R SET avail:1 '[{"id":1,"seatNumber":"A1","status":"AVAILABLE"}]' PX 3400
+$ $R DEL avail:fill:1
+<span class="dim"># loser ka retry — ab HIT:</span>
+$ $R GET avail:1
+<span class="ok">[{"id":1,"seatNumber":"A1","status":"AVAILABLE"}]</span>
+$ $R PTTL avail:1      <span class="dim">→ 2276 (self-clean)</span>
+<span class="dim"># hold/confirm commit hua → delete-on-write:</span>
+$ $R DEL avail:1 ; $R EXISTS avail:1   <span class="dim">→ 0 (agla read fresh truth bharega)</span>
+<span class="dim"># crashed winner? fill lock ki APNI TTL (2s) use free kar deti hai — lease, lock nahi:</span>
+$ $R SET avail:fill:9 1 NX PX 2000 ; $R PTTL avail:fill:9   <span class="dim">→ 1538</span></div></div>
     </section>
 
     <section id="iq" class="card concept">
@@ -342,6 +371,25 @@ $ docker exec ticketing-platform-redis-1 redis-cli XPENDING ticketing.events not
       to teesra impl likhenge, outbox/consumer/dedup ek line nahi badlenge. Bonus beat: at-least-once end-to-end
       kaise hold karta hai (outbox retry × stream redelivery × dedup-by-event_id).
       <span class="mono">(anchors: EventBus.java header, RedisStreamEventBus.java, HLD.md H11)</span></p></div>
+
+      <div class="concept-head" style="margin-top:22px"><span class="concept-stamp">IQ</span><span class="concept-title">Walk 21 — cache-aside ke 3 Qs</span></div>
+      <div class="two-col">
+        <div class="mini-card"><h4>Q7 · easy</h4><p>Availability cache 3s stale ho sakta hai — to kya do log
+        same seat book kar sakte hain? Trace karo: stale grid → click → kaunsi layer pakdegi, aur user ko
+        kya dikhega (500 ya clean 409)? Cache OVERSELL kyun nahi kar sakta?
+        <span class="mono">(anchor: AvailabilityCache header — "truth is enforced at hold/confirm time")</span></p></div>
+        <div class="mini-card"><h4>Q8 · easy</h4><p>Invalidation par DELETE kyun, cache UPDATE kyun nahi? Aur
+        delete COMMIT ke BAAD kyun (pehle karne se kaunsa race pre-commit data ko poore TTL ke liye entomb
+        kar deta hai)? <span class="mono">(anchor: invalidateAfterCommit() javadoc)</span></p></div>
+      </div>
+      <div class="mini-card" style="margin-top:14px"><h4>Q9 · conceptual (the separator)</h4><p>"Flash sale:
+      10k viewers ek show pe, cache TTL expire hota hai — kya hota hai?" Expected beats: thundering herd naam
+      lo (10k misses = 10k identical SELECTs — cache ne spike WORSE banaya) → single-flight fill lock (SETNX,
+      apni TTL = lease) → losers ka BOUNDED wait + DB fallthrough (user ko kabhi convoy mein mat baithao) →
+      TTL jitter (synchronized expiry across shows) → degrade posture (Redis down = DB se serve, slower never
+      wronger) → aur honest residue: classic cache-aside stale-SET race, TTL-bounded, versioned-CAS fix
+      deliberately skip (staleness budget mein complexity ka cost justify nahi). <span class="mono">(anchors:
+      AvailabilityCache.java, LLD.md Card 4, drill §5)</span></p></div>
     </section>
   </main>
 </div>

@@ -12,8 +12,24 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 // this class would just be a second, unused way to read the same
 // property — indirection with no reader.
 @ConfigurationProperties(prefix = "inventory")
-public record InventoryProperties(Hold hold) {
+public record InventoryProperties(Hold hold, Cache cache) {
+
+    public InventoryProperties {
+        // A missing `inventory.cache` block binds the record to null —
+        // default it (the booking-service BookingProperties pattern).
+        if (cache == null) cache = new Cache(0);
+    }
 
     public record Hold(long ttlSeconds) {
+    }
+
+    // §3-14 walk 21 — availability cache-aside TTL. Short on purpose: the
+    // grid may be stale up to this long (plus the classic refill race),
+    // and 3s is invisible next to the UI's 5s poll. Bigger TTL = fewer DB
+    // hits but a grid that lies longer after a flash-sale burst.
+    public record Cache(long availabilityTtlMs) {
+        public Cache {
+            if (availabilityTtlMs <= 0) availabilityTtlMs = 3000;
+        }
     }
 }

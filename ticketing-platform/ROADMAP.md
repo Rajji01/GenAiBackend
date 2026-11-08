@@ -378,6 +378,11 @@ Service selection → Implementation → Deployment → Failure test → Optimiz
 1. **Thread-pool exhaustion on booking under a spike** (sync saga + slow inventory/payment = every
    Tomcat thread parked → the whole service 503s, including GETs). The metastable-overload class.
 2. **DB connection pool on inventory** — every hold is a row-lock dance; pool exhausts before CPU.
+   **→ READ half ✅ SHIPPED (walk 21): availability cache-aside** — `AvailabilityCache` (3s TTL +
+   jitter, single-flight SETNX fill-lock so an expiry under 10k pollers costs the DB ONE SELECT,
+   delete-on-COMMIT from hold/confirm/release/reconciliation, degrade-to-DB on any Redis error).
+   The UI's 5s poll × N viewers now costs the DB ~1 query/show/3s. The WRITE half (hold row-locks)
+   remains the true pool risk — that's change-#1's queue, not a cache's job.
 3. **Double-firing schedulers at the first scale-out** — duplicate outbox sends amplify downstream load
    exactly when the system is already hot.
 4. **Redis eviction/down during a drop** — holds fail; does the user see a clean "try again" or a 500?

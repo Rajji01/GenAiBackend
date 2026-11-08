@@ -19,8 +19,8 @@ public class SeatController {
 
     @GetMapping("/availability")
     public List<SeatResponse> availability(@PathVariable Long showId) {
-        return seatService.getAvailability(showId).stream()
-                .map(SeatResponse::from)
-                .toList();
+        // Mapping moved into SeatService (walk 21) — the cached unit is the
+        // DTO list; the wire shape is unchanged.
+        return seatService.getAvailability(showId);
     }
 }

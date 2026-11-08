@@ -1,6 +1,6 @@
 package com.ticketing.inventory.controller;
 
-import com.ticketing.inventory.entity.Seat;
+import com.ticketing.inventory.dto.SeatResponse;
 import com.ticketing.inventory.entity.SeatStatus;
 import com.ticketing.inventory.service.SeatService;
 import org.junit.jupiter.api.Test;
@@ -31,7 +31,9 @@ class SeatControllerTest {
 
     @Test
     void availability_returnsSeatsAsJson_withoutLeakingVersion() throws Exception {
-        Seat seat = new Seat(1L, "A1");
+        // Walk 21 adaptation: SeatService now returns the DTO (the cached
+        // unit) — same wire shape, so the assertions below are untouched.
+        SeatResponse seat = new SeatResponse(1L, "A1", SeatStatus.AVAILABLE);
         when(seatService.getAvailability(1L)).thenReturn(List.of(seat));
 
         mockMvc.perform(get("/shows/1/seats/availability"))

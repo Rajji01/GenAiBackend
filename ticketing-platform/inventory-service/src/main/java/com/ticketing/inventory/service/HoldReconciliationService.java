@@ -50,6 +50,7 @@ public class HoldReconciliationService {
     private final SeatRepository seatRepository;
     private final StringRedisTemplate redisTemplate;
     private final SweepLease sweepLease;
+    private final AvailabilityCache availabilityCache;
 
     @Scheduled(fixedDelayString = "${inventory.reconciliation.interval-ms:30000}")
     public void reconcileExpiredHolds() {
@@ -74,15 +75,22 @@ public class HoldReconciliationService {
     @Transactional
     public int reconcileOnce() {
         int freedCount = 0;
+        java.util.Set<Long> touchedShows = new java.util.HashSet<>();
         for (Seat seat : seatRepository.findByStatus(SeatStatus.HELD)) {
             String key = "hold:" + seat.getId();
             if (Boolean.FALSE.equals(redisTemplate.hasKey(key))) {
                 seat.setStatus(SeatStatus.AVAILABLE);
                 seatRepository.save(seat);
                 freedCount++;
+                touchedShows.add(seat.getShowId());
                 log.info("reconciliation_freed_seat seatId={}", seat.getId());
             }
         }
+        // Walk 21 — a freed seat changes the availability grid: drop the
+        // cache per touched show (once each, not per seat). After-commit on
+        // the proxied path; immediate on the self-invoked scheduled path
+        // (no tx there — see the NOTE above), which is also correct.
+        touchedShows.forEach(availabilityCache::invalidateAfterCommit);
         return freedCount;
     }
 }

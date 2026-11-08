@@ -32,6 +32,11 @@ inventory:
     # not read as a raw ${...} placeholder in HoldService — this is the
     # config value business logic actually consumes.
     ttl-seconds: ${HOLD_TTL_SECONDS:300}
+  cache:
+    # §3-14 walk 21 — availability grid cache-aside TTL (ms). Staleness is
+    # bounded by this; the write paths also delete-on-commit, so the common
+    # case is fresher than the bound. 3s is invisible under the UI's 5s poll.
+    availability-ttl-ms: ${AVAILABILITY_CACHE_TTL_MS:3000}
   reconciliation:
     enabled: ${RECONCILIATION_ENABLED:true}
     # How often HoldReconciliationService sweeps for HELD seats whose

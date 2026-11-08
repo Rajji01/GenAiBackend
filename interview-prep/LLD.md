@@ -162,6 +162,42 @@ job"): "you scale to 3 pods — now your @Scheduled sweep fires 3× per tick. Fi
 
 ---
 
+### Card 4 — "Design a cache for a read-heavy endpoint" (§3-14 walk 21; shipped twice in this repo)
+
+**Anchors:** ticketing `AvailabilityCache.java` (cache-aside + single-flight, Redis) · narration
+`semantic_cache.py` (semantic reuse, zero new infra) · `REDIS_LAB.html` C6 + drill §5.
+
+**The pattern menu (know all four, defend one):**
+- **Cache-aside (lazy)** — app reads cache → miss → reads DB → fills. App owns the logic; cache can
+  vanish anytime. ← what we shipped, and the default answer for read-heavy + tolerant-of-staleness.
+- **Read-through** — the cache itself loads on miss (library/sidecar owns it). Same shape, moved
+  responsibility; needs a smarter cache component.
+- **Write-through** — writes go cache+DB synchronously: fresh reads, slower writes, cache is now on
+  the write path's availability budget.
+- **Write-behind** — writes land in cache, flush async: fastest writes, and a cache crash LOSES
+  committed-looking data — almost never right for money/seats.
+
+**The five beats interviewers actually probe (each shipped, each one sentence):**
+1. **Staleness budget first** — name it before naming a TTL ("grid may lie 3s; truth re-enforced at
+   hold-time → a stale click = clean 409, never an oversell"). A cache without a stated staleness
+   budget is a bug with good latency.
+2. **Stampede** — TTL expiry under 10k pollers = 10k misses = the cache amplified the spike.
+   Single-flight fill lock (`SETNX` + its OWN ttl = lease); losers wait bounded (3×50ms) then fall
+   through to the DB — protect the DB, never convoy the user.
+3. **Invalidation** — DELETE, never update-in-place (update races an older read and entombs stale
+   data); delete AFTER commit (before-commit lets a reader re-fill from pre-commit rows). Honest
+   residue: the classic load-old→delete→SET-stale race survives, TTL-bounded — say it, don't hide it.
+4. **Failure posture** — degrade-to-source on any cache error (slower, never wronger); never let a
+   Redis outage 500 a read. Same family as fail-open rate limiter: posture follows what's protected.
+5. **What NOT to cache** — anything whose truth the cache would have to co-own (seat state at
+   confirm time, payment status). Cache projections, never decisions.
+
+**Cross-track twin:** the narration semantic cache is the same card with a different key function
+(cosine ≥ 0.985 instead of showId) and a different invalidation hard-part (no TTL yet — flagged).
+One concept, two shipped variants = the interview flex.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - SOLID with a repo example per letter (e.g. OCP = Strategy in payments; DIP = `JobQueue` protocol).
 - Composition-over-inheritance example from the repo.

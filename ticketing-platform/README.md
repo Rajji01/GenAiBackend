@@ -288,6 +288,20 @@ easily hide the exact race condition this project exists to prevent.
   transcript in `REDIS_LAB.html` drill §3); booking Docker-free suite 16/16 + notification compile clean.
   Flip locally: `OUTBOX_TRANSPORT=stream` + `NOTIFICATION_STREAM_ENABLED=true`.
 
+- **Walk 21 — availability cache-aside + stampede defense (shipped).** `AvailabilityCache`
+  (inventory): `GET /shows/{id}/seats/availability` now reads `avail:<showId>` first (TTL 3s + ≤500ms
+  jitter, `inventory.cache.availability-ttl-ms`) — the UI's 5s poll × N viewers costs the DB
+  **~1 query/show/3s**. Stampede = single-flight: a `SETNX avail:fill:<showId>` (own 2s TTL = lease)
+  elects ONE rebuilder; losers wait ≤3×50ms for its fill, then fall through to the DB (bounded — never
+  a convoy). Invalidation = **DELETE after COMMIT** from every seat-state mutation
+  (hold/confirm/release/reconciliation free; update-in-place races an older read, delete-before-commit
+  lets a reader cache pre-commit rows). Degrade-not-fail: any Redis error →
+  `availability_cache_degraded` → straight to the DB. The cache can never oversell — truth stays at
+  hold/confirm (SETNX + @Version); staleness only turns a click into a clean 409. Honest residue
+  (flagged): the classic load-old→delete→SET-stale race, TTL-bounded. SeatService now returns the DTO
+  (the cached unit); one controller test adapted. Verified: inventory `test-compile` clean (suite is
+  Testcontainers-gated) + fill-lock/TTL mechanics live-drilled on the container (REDIS_LAB drill §5).
+
 ## Post-review hardening (2026-11-08, §3-14 walks) — the §9 review's own top fixes, shipped
 
 The Phase-1 Architecture Review (`ROADMAP.md` §9) ranked what breaks first under a flash sale and
