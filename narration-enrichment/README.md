@@ -161,6 +161,25 @@ classification is unaffected. Composes with `normalize_narration` (normalize →
 **best-effort regex** (common Indian-fintech shapes), *not* a compliance guarantee — a real
 deployment layers a vetted DLP library (e.g. Microsoft Presidio) and tunes per locale.
 
+## Recurring-payee insights (business feature) — `GET /insights/recurring`
+
+The product question the moment a customer has a few months of statement data: *"which payees are
+**recurring** — the rent, the salary, the SIP, the Netflix — so we can surface subscriptions and flag
+one that suddenly stopped?"* `GET /insights/recurring` answers it with **zero new schema and zero LLM
+spend**: a pure read over the rows the pipeline already persisted. `db.get_recurring_merchants` groups
+by merchant in the DB (`GROUP BY` + `HAVING count >= N`, `group_concat(DISTINCT category)`), and
+`insights.py` derives per payee: `occurrences`, `first_seen`/`last_seen`, `span_days`, the mean
+`avg_interval_days`, its categories, and a `likely_subscription` **hint** (fires when the mean cadence
+lands in a weekly / fortnightly / monthly band). Query params: `min_occurrences` (default 3, floored at
+2) and `window_days` (restrict to recent rows). Auth-gated — it's the customer's own history (P3
+invariant #1), unlike the open `/stats` aggregate.
+
+**Deliberately a frequency/cadence signal, not a spend signal** — this table has no amount column by
+design ("no tool sums money", P5). **Honest limits (rule 3-6):** the cadence is the *mean* interval, so
+a bursty merchant and a cleanly-monthly one with the same span read alike — true periodicity needs the
+per-gap variance; and merchant identity is the raw `merchant` string, so two spellings read as two
+payees (merchant normalization is its own backlog item). Both flagged, neither hidden.
+
 ## MCP server (§3H) — the platform speaks Model Context Protocol
 
 Exposes the platform's tools (P5 registry) + policy corpus (P2) to any

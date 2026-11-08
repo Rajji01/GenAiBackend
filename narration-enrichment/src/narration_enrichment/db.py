@@ -208,6 +208,46 @@ def get_total_and_average_confidence(db: Session) -> tuple[int, float | None]:
     return total, average_confidence
 
 
+def get_recurring_merchants(
+    db: Session, *, min_count: int, since: datetime | None = None
+) -> list[tuple[str, int, datetime, datetime, str | None]]:
+    """Recurring-payee signal (business feature, §3-14): merchants seen
+    >= min_count times, optionally within a `since` window, newest-active
+    first. Returns (merchant, occurrences, first_seen, last_seen,
+    categories_csv) per merchant.
+
+    GROUP BY + HAVING in the database, not fetch-all-and-count in Python
+    — the same rule as get_category_counts. The aggregation belongs where
+    the data lives, and this stays correct at any row count.
+
+    `func.group_concat(... .distinct())` is SQLite's DISTINCT aggregate —
+    comma-separated distinct categories for this merchant. SQLite-specific
+    by design (this project's DB, same deliberate scope as the JSON
+    embedding column — rule 3-7); Postgres would use string_agg(DISTINCT).
+
+    The `since` filter is a SQL-side `created_at >= <aware datetime>`
+    comparison — the same shape list_llm_calls_today already relies on
+    (SQLAlchemy binds the datetime, no string-typed-cutoff ambiguity that
+    the ingest_jobs sweep had to sidestep, because these rows are written
+    only through SQLAlchemy's DateTime binding, never raw).
+    """
+    query = db.query(
+        EnrichmentRecord.merchant,
+        func.count(EnrichmentRecord.id),
+        func.min(EnrichmentRecord.created_at),
+        func.max(EnrichmentRecord.created_at),
+        func.group_concat(EnrichmentRecord.category.distinct()),
+    )
+    if since is not None:
+        query = query.filter(EnrichmentRecord.created_at >= since)
+    return (
+        query.group_by(EnrichmentRecord.merchant)
+        .having(func.count(EnrichmentRecord.id) >= min_count)
+        .order_by(func.max(EnrichmentRecord.created_at).desc())
+        .all()
+    )
+
+
 # ---------------------------------------------------------------------------
 # P2 — policy docs + chunks
 # ---------------------------------------------------------------------------

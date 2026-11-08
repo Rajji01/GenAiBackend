@@ -15,7 +15,7 @@ A **self-directed multi-week mentorship-style engineering project** by **Rajat A
 | Track | Folder | Language / Stack | Purpose |
 |---|---|---|---|
 | **A — Java baseline** | `backend/` | Spring Boot 3, JPA, MySQL, Flyway | UFC/betting backend — production-grade Java baseline (mostly complete) |
-| **B — GenAI (Python)** | `narration-enrichment/` | FastAPI + Pydantic + Instructor + Gemini + SQLite | Transaction narration → structured JSON → RAG → policy RAG → knowledge assistant → async pipeline → tool-calling → agentic disputes → prod-hardening → multi-model platform → MCP → semantic cache. **P1–P7 + Hardening (P5.5) + MCP (§3H) + §3-12 self-walks (intake hardening, semantic cache, PII redaction) code-side done (~411 tests); P8 (capstone) next** |
+| **B — GenAI (Python)** | `narration-enrichment/` | FastAPI + Pydantic + Instructor + Gemini + SQLite | Transaction narration → structured JSON → RAG → policy RAG → knowledge assistant → async pipeline → tool-calling → agentic disputes → prod-hardening → multi-model platform → MCP → semantic cache → recurring-payee insights. **P1–P7 + Hardening (P5.5) + MCP (§3H) + §3-12/§3-14 self-walks (intake hardening, semantic cache, PII redaction, recurring-payee insights) code-side done (~421 tests); P8 (capstone) next** |
 | **C — Ticketing microservices (Java)** | `ticketing-platform/` | Spring Boot, Postgres, Redis, docker-compose, Resilience4j | District/BookMyShow-style ticketing. **Weeks 1–3 done (inventory/booking/payment/notification, 124 tests); Week 4 (AWS) = design + Terraform skeleton done, real `apply` = Rajat** |
 
 The user runs Tracks B and C in parallel — alternate work weeks, side-by-side.
@@ -106,7 +106,7 @@ These have been established across many sessions. Break them and the user will c
 - Week 4 (AWS foundation) — Day-1 design paper + Terraform skeleton is Claude-solo-doable; real AWS resources are Rajat's (§3-2).
 - User answers 7 interview questions in `WEEK3_DESIGN.md §9` (Rajat's own — writing is the learning).
 
-### Narration (Track B) — P1–P7 + Hardening (P5.5) + MCP arc (§3H) + §3-12 self-walks (intake hardening + semantic cache) code-side done, P8 up next
+### Narration (Track B) — P1–P7 + Hardening (P5.5) + MCP arc (§3H) + §3-12/§3-14 self-walks (intake hardening + semantic cache + PII + recurring-payee insights) code-side done, P8 up next
 
 **Status:** P1 (Transaction Enrichment API) ✅ **DONE + committed + pushed** through narration commit `20cb3c6` (Week 4 `/stats`). 68 tests green, no network in the suite. P2 + P3 also **DONE + committed + pushed** (last narration commit `fab8f9e`); **168 tests green** at P3 close.
 
@@ -222,6 +222,12 @@ These have been established across many sessions. Break them and the user will c
 - **Job B (interview deposit — FDE pillar):** `interview-prep/FDE.md` data-residency/compliance scenario — "does the customer's card/account data reach the third-party model or the vector store?" → no.
 - Suite **~411** (405 + 6). Rule 3-11: NARRATION_LAB card + inline-SVG + STUDY 3 Qs.
 
+**§3-14 Walk 5 — Recurring-payee / subscription insights — code-side DONE 2026-11-08** (owner-walk, first business-value feature under §3-14's ownership clause — not infra, a product feature):
+- **Job A (business feature):** `GET /insights/recurring` + `insights.py` + `db.get_recurring_merchants` — "which payees are RECURRING (rent/salary/SIP/Netflix) so we can surface subscriptions?" answered with **zero new schema, zero LLM spend**: a pure READ over persisted rows. `GROUP BY merchant HAVING count>=N` + `group_concat(DISTINCT category)` in the DB (verified on SQLite standalone); `insights.py` derives occurrences / first_seen / last_seen / span / mean `avg_interval_days` / categories + a conservative `likely_subscription` hint (mean cadence in a weekly/fortnightly/monthly band). Params `min_occurrences` (floored at 2) + `window_days`. Auth-gated (customer's own history, P3 invariant #1). **Honest §3-6:** frequency-not-spend (no amount column by design — "no tool sums money", P5); mean cadence can't see per-gap variance (flagged as the next build); raw-string merchant identity (normalization is backlog). Schemas `RecurringMerchant` + `RecurringInsightsResponse`. 10 tests (`tests/test_insights.py`, no network — pure DB read).
+- **Job B (interview deposit — HLD pillar, rotation due):** `interview-prep/HLD.md` **H9** — "design an analytics/insights read-path over operational data": aggregation-in-DB vs app, derived-signal honesty, read-path/write-path separation, and the compute-on-read → materialized-view/CQRS scale story.
+- Suite **~421** (411 + 10). Rule 3-11: NARRATION_LAB `walk-w5` card + inline-SVG + STUDY `iq-walk-w5` 3 Qs.
+- Next walk's Job-B rotation: GenAI / FDE due (DSA, LLD, HLD recently fed).
+
 **Cross-track parallels worth remembering** (these keep the two tracks reinforcing each other):
 - Ticketing's `CorrelationIdFilter` (Java thread-local MDC) ↔ narration's `correlation.py` (Python `ContextVar`).
 - Ticketing's Bug 5 rule (whitelist-only, no ignore-exceptions with parent classes on Resilience4j) ↔ narration's rule that retry only fires on 429/503/504 (whitelist), never on Instructor's `InstructorRetryException` blanket.
@@ -258,7 +264,7 @@ Active study companion `ticketing-platform/TICKET_STUDY.html` — captured so fa
 
 **Ticketing track:** `ticketing-platform/ROADMAP.md` — the master plan (10 phases, weeks 2 onward). This SUPERSEDES an older `codes Practice/Jarvis_Architect_Path.md` which had a different Phase 1 ordering. Follow `ROADMAP.md`.
 
-**GenAI track:** `Jarvis_GenAI_Path.md` (this dir) — P1 → P8 projects. Currently P1–P7 + Hardening (P5.5) + MCP (§3H) + §3-12 self-walks (intake hardening + semantic cache + PII redaction) code-side done (~411 tests); P8 (capstone) is next. Rajat's open legs: P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 live recall@k + 2nd vendor key + AWS half, Spring AI port.
+**GenAI track:** `Jarvis_GenAI_Path.md` (this dir) — P1 → P8 projects. Currently P1–P7 + Hardening (P5.5) + MCP (§3H) + §3-12/§3-14 self-walks (intake hardening + semantic cache + PII redaction + recurring-payee insights) code-side done (~421 tests); P8 (capstone) is next. Rajat's open legs: P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 live recall@k + 2nd vendor key + AWS half, Spring AI port.
 
 **Cross-track forward plan:** `NEXT_PATH.md` (this dir) — my synthesis of what's next on both tracks, with `[PLAN]` markers for what's in the roadmap files verbatim vs `[PROPOSAL]` for my forward-looking suggestions.
 

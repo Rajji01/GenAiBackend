@@ -19,6 +19,7 @@ file turns them into **rehearsable whiteboard walkthroughs** — the shape an in
 | H6 | **"Make an LLM app survive production."** (failure modes) | PROD_HARDENING | stub |
 | H7 | **"Design a URL shortener (TinyURL)."** | — (classic) · echoes P2 checksum-idempotency | stub — MobiKwik signal 2026-10-25 |
 | H8 | **"Service hit by 10× traffic and failing — stabilize + scale."** | **≈ the whole Hardening arc (P5.5)** + P4 async + P7 fallback | ✅ **drafted below** — MobiKwik signal 2026-10-25 |
+| H9 | **"Design an analytics / insights read-path over operational data."** (recurring-payee / subscription detection) | `insights.py` + `GET /insights/recurring` (§3-14 walk) | ✅ **drafted below** |
 
 > **H8 is the one to draft first** (MobiKwik Q4). It's the §3-12 Job A question in interview
 > form, and ~all of it is already built: **immediate** — load-shed, rate-limit, circuit-break,
@@ -108,6 +109,60 @@ senior signal.
 
 **FDE bridge:** this is verbatim the "it broke at the customer's 3am" story — same levers, plus
 "here's the dashboard and runbook I'd hand their on-call." See `FDE.md`.
+
+---
+
+## H9 — "Design an analytics / insights read-path over operational data" (drafted)
+
+Asked as *"we store transactions/events — now build a feature that tells the user which payees are
+**recurring** (subscriptions, rent, salary)."* It tests whether you can build a **read/analytics
+path** on top of an **operational (OLTP) store** without either overengineering it or lying about
+what the data can support. Mapped 1:1 to `insights.py` + `GET /insights/recurring`.
+
+**1. Clarify first.** What's "recurring" — a count threshold, or true periodicity? Window (all-time
+vs last 90d)? Freshness (live vs daily batch is fine)? **Do we even have the fields?** → here the
+enrichment table has `merchant` + `created_at` but **no amount column** (by design). So the honest
+answer is a **frequency/cadence** signal, *not* a spend signal. Naming that constraint up front is
+the senior move — juniors promise "spend insights" the schema can't back.
+
+**2. Where does the aggregation run?** `GROUP BY merchant HAVING count >= N` **in the database**, not
+"fetch every row and `Counter()` it in the app." The aggregation belongs where the data lives — it
+stays correct at any row count and ships only the grouped result over the wire. *(Same rule as
+`get_category_counts`.)* The derived math (mean cadence, the subscription band check) is cheap
+per-group Python on the already-small grouped output.
+
+**3. The derived signal, honestly.** `avg_interval_days = span / (n-1)` is the **mean** cadence; the
+`likely_subscription` flag fires only when it lands in a weekly/fortnightly/monthly band. **State the
+limit:** mean can't tell a clean-monthly payee from a bursty one with the same span — true
+periodicity needs the **per-gap vector + its coefficient of variation** (low CoV = regular). That's
+the "what I'd build next" beat interviewers wait for.
+
+**4. Read-path vs write-path separation.** This endpoint is **pure read**: no LLM, no rate-limiter,
+no breaker, no write. So it's cheap and always-available — it can't fail the way the generative path
+can, and it never competes for the write path's quota. Auth-gated because it exposes the customer's
+own per-payee history (unlike the anonymous `/stats` rollup).
+
+**5. Scale story (the part that signals seniority).**
+- **Reads 10×:** the query is `GROUP BY` on an indexed-able `merchant` + a `created_at` range —
+  **add the composite index**; cache the result per customer with a short TTL (insights tolerate
+  seconds of staleness).
+- **Rows 100×:** stop recomputing on every request — **precompute**. A nightly rollup / **materialized
+  view** of `(merchant, month) → count, first, last`, or an incremental counter updated on each
+  enrichment write (the ticketing **outbox / read-model** pattern). The API then reads the rollup,
+  not the raw events — classic **CQRS read model**.
+- **Correctness at scale:** `group_concat(DISTINCT …)` is SQLite-specific; Postgres →
+  `string_agg(DISTINCT …)` / `array_agg`. Flag the dialect coupling.
+- **Merchant identity:** two spellings = two payees today; real systems add a **merchant-normalization**
+  step (canonical-ID map) upstream — its own service, deliberately not bundled here (§3-7).
+
+**Trade-off to draw:** **compute-on-read** (simple, always fresh, cost grows with QPS) **vs
+precompute/materialized-view** (fast reads, stale-by-design, extra write-path machinery) — "I chose
+compute-on-read because at this row count it's correct and simplest; here's the exact signal
+(queue-depth of writes / QPS) that would make me precompute."
+
+**FDE bridge:** this is a "customer asked for X, here's the honest Y the data supports" story — they
+want *spend* insight; the schema backs *frequency* insight, and saying so (plus the roadmap to the
+richer version) is the trust-building move. See `FDE.md`.
 
 ---
 

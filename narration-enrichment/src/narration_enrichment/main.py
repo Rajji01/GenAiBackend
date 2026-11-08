@@ -19,7 +19,7 @@ from instructor.core.exceptions import InstructorRetryException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from narration_enrichment import pii, rag, semantic_cache
+from narration_enrichment import insights, pii, rag, semantic_cache
 from narration_enrichment.circuit_breaker import CircuitOpenError
 from narration_enrichment.config import get_settings
 from narration_enrichment.load_shed import LoadShedError, enrich_shed
@@ -98,6 +98,8 @@ from narration_enrichment.schemas import (
     PolicyDocSummary,
     PolicyIngestRequest,
     PolicyIngestResponse,
+    RecurringInsightsResponse,
+    RecurringMerchant,
     StatsResponse,
 )
 from narration_enrichment.service import enrich_narration, get_raw_client
@@ -539,6 +541,36 @@ def get_stats(db: Session = Depends(get_db)) -> StatsResponse:
         category_breakdown=category_breakdown,
         rate_limit_remaining_this_minute=minute_remaining,
         rate_limit_remaining_today=day_remaining,
+    )
+
+
+@app.get("/insights/recurring", response_model=RecurringInsightsResponse)
+def insights_recurring(
+    min_occurrences: int = 3,
+    window_days: int | None = None,
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> RecurringInsightsResponse:
+    # Business feature (§3-14): the recurring-payee / subscription view.
+    # Auth-gated — this is the customer's own transaction history, so it
+    # follows P3 invariant #1 (auth-first) like every other data route,
+    # unlike the open /stats aggregate which exposes no per-row detail.
+    #
+    # A pure read path: no LLM call, no rate-limiter slot, no breaker — it
+    # reads rows the pipeline already persisted and derives the signal in
+    # the DB (GROUP BY + HAVING). Cheap and always-available by
+    # construction; the hard part (invalidation, periodicity variance) is
+    # named honestly in insights.py, not hidden.
+    merchants = [
+        RecurringMerchant(**row)
+        for row in insights.recurring_merchants(
+            db, min_occurrences=min_occurrences, window_days=window_days
+        )
+    ]
+    return RecurringInsightsResponse(
+        min_occurrences=max(2, min_occurrences),
+        window_days=window_days,
+        merchants=merchants,
     )
 
 

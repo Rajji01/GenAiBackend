@@ -147,6 +147,34 @@ class OpsCacheResponse(BaseModel):
     threshold: float
 
 
+class RecurringMerchant(BaseModel):
+    """One recurring payee (business feature, §3-14). A frequency/cadence
+    signal, NOT a spend signal — this platform's enrichment table has no
+    amount column by design ("no tool sums money", P5)."""
+
+    merchant: str
+    occurrences: int
+    first_seen: datetime
+    last_seen: datetime
+    span_days: float
+    # None only for a single sighting (can't occur under the >=2 floor).
+    avg_interval_days: float | None = None
+    categories: list[str] = Field(default_factory=list)
+    # A HINT, not a claim: enough sightings + a mean cadence in a weekly/
+    # fortnightly/monthly band. True periodicity needs the gap-variance
+    # (flagged in insights.py) — surfaced honestly rather than oversold.
+    likely_subscription: bool
+
+
+class RecurringInsightsResponse(BaseModel):
+    """GET /insights/recurring — the recurring-payee / subscription view.
+    `window_days` is None when the whole history was scanned."""
+
+    min_occurrences: int
+    window_days: int | None = None
+    merchants: list[RecurringMerchant]
+
+
 class OpsIngestResponse(BaseModel):
     """P4 Day 5 — GET /ops/ingest. The backpressure dashboard:
     queue_depth is visible+in-flight on the work queue; dlq_depth is

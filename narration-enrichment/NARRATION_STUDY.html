@@ -1318,6 +1318,29 @@
     <p class="iq-hint">Hint: it's best-effort defence-in-depth, not a guarantee; production = a vetted DLP (Presidio) + per-locale tuning + a DPA, on top of the PII-at-DEBUG log rule. Side effect: two statements differing only by account number redact to the SAME text → they also collapse to one semantic-cache key.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w5">
+    <h3>§3-14 · W5 — Recurring-payee / subscription insights</h3>
+    <span class="iq-anchor">files: <code>insights.py</code>, <code>db.get_recurring_merchants</code>, <code>GET /insights/recurring</code>, <code>tests/test_insights.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> A merchant appears 4 times, 90 days apart to 0. What are <code>span_days</code> and <code>avg_interval_days</code>, and does <code>likely_subscription</code> fire? Now the same 4 rows land on days 100, 2, 1, 0 — what changes and why?</p>
+    <p class="iq-hint">Hint: span = 90, avg = span/(n-1) = 90/3 = 30 → monthly band (27–32) → True. The bursty set: span = 100, avg = 100/3 ≈ 33.3 → just outside every band → recurring payee, but <code>likely_subscription</code> False. Same n, same span-ish, different shape — which is exactly the mean-can't-see-variance limit.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · SQL / Python basics</span>
+    <p class="iq-question"><strong>Q2.</strong> Why is the grouping done as <code>GROUP BY merchant HAVING count &ge; N</code> in the database instead of <code>list_all(...)</code> then a Python <code>Counter</code>? And what does <code>func.group_concat(col.distinct())</code> return — what's its Postgres equivalent?</p>
+    <p class="iq-hint">Hint: aggregation belongs where the data lives — the DB ships only the grouped result, correct at any row count (same rule as <code>get_category_counts</code>). <code>group_concat(DISTINCT category)</code> → a comma-joined distinct-category string (SQLite-specific); Postgres = <code>string_agg(DISTINCT category, ',')</code>.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · product sense + scale</span>
+    <p class="iq-question"><strong>Q3.</strong> A PM asks for "spend insights — how much on each subscription." You ship <em>recurring-payee</em> insights instead. Why is that the honest answer here, how do you say it to the customer, and at 100× rows how does this read-path change?</p>
+    <p class="iq-hint">Hint: the table has no amount column by design ("no tool sums money", P5) — so the data backs a frequency/cadence signal, not a spend one; say that + give the upgrade path (add amount capture + gap-variance for true periodicity). At 100× you stop computing on read: a nightly rollup / materialized view / incremental read-model (CQRS), API reads the rollup not the raw events. Anchor: HLD.md H9.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

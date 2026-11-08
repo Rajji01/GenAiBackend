@@ -360,6 +360,7 @@
       <a class="nav-link" href="#walk-w2"><span class="nav-tag">W2</span>The batch length-contract loophole</a>
       <a class="nav-link" href="#walk-w3"><span class="nav-tag">W3</span>Semantic cache (skip the LLM)</a>
       <a class="nav-link" href="#walk-w4"><span class="nav-tag">W4</span>PII redaction guardrail</a>
+      <a class="nav-link" href="#walk-w5"><span class="nav-tag">W5</span>Recurring-payee insights</a>
     </div>
 
     <div class="nav-group">
@@ -3241,6 +3242,54 @@ Job B deposit:             GENAI.md semantic-cache card (cost lever)</div>
   · /enrich: the model AND the DB row see only redacted text
 Full suite:                ~411 (run uv run pytest to confirm)
 Job B deposit:             FDE.md data-residency / compliance scenario</div>
+    </article>
+
+    <article class="card day-card" id="walk-w5">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W5</span>
+        <span class="day-title">Recurring-payee insights — a business feature on data we already have</span>
+      </div>
+      <span class="day-files">insights.py · db.get_recurring_merchants · GET /insights/recurring · schemas.py · tests/test_insights.py (+10)</span>
+
+      <p style="font-size:14.5px;"><strong>Owner-walk: ship product value, not just infra.</strong> The question a statement product gets the moment it has a few months of data — <em>"which payees are RECURRING — rent, salary, SIP, Netflix?"</em> — answered with <strong>zero new schema and zero LLM spend</strong>. A pure read over rows the pipeline already persisted: <code>GROUP BY merchant HAVING count &ge; N</code> in the DB, then a cadence signal in Python.</p>
+
+      <figure>
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 680 150" role="img" aria-label="Enrichment rows are grouped by merchant in the database with a count threshold; each surviving group yields occurrences, first and last seen, mean interval, categories, and a likely-subscription hint.">
+            <defs><marker id="lab-arrow-ins" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+            <g font-family="IBM Plex Mono, monospace" font-size="11">
+              <rect x="10" y="50" width="120" height="48" rx="7" fill="none" stroke="currentColor"/><text x="70" y="70" text-anchor="middle" font-size="10">enrichment_records</text><text x="70" y="85" text-anchor="middle" font-size="9" opacity=".65">merchant · created_at</text>
+              <rect x="176" y="46" width="150" height="56" rx="7" class="svg-accent" fill-opacity=".1" stroke="currentColor"/><text x="251" y="66" text-anchor="middle" font-size="10">GROUP BY merchant</text><text x="251" y="81" text-anchor="middle" font-size="9" opacity=".8">HAVING count &ge; N</text><text x="251" y="94" text-anchor="middle" font-size="9" opacity=".65">(in the DB)</text>
+              <rect x="372" y="46" width="150" height="56" rx="7" fill="none" stroke="currentColor"/><text x="447" y="64" text-anchor="middle" font-size="10">cadence math</text><text x="447" y="79" text-anchor="middle" font-size="9" opacity=".65">span / (n-1)</text><text x="447" y="92" text-anchor="middle" font-size="9" opacity=".65">(Python)</text>
+              <rect x="560" y="22" width="110" height="46" rx="7" fill="none" stroke="currentColor" opacity=".85"/><text x="615" y="41" text-anchor="middle" font-size="9.5">recurring payee</text><text x="615" y="55" text-anchor="middle" font-size="9" opacity=".65">n · first · last</text>
+              <rect x="560" y="80" width="110" height="46" rx="7" fill="none" stroke="currentColor" opacity=".85"/><text x="615" y="99" text-anchor="middle" font-size="9.5">likely_sub?</text><text x="615" y="113" text-anchor="middle" font-size="9" opacity=".65">cadence band</text>
+            </g>
+            <g stroke="currentColor" fill="none" stroke-width="1.3">
+              <line x1="130" y1="74" x2="174" y2="74" marker-end="url(#lab-arrow-ins)"/>
+              <line x1="326" y1="74" x2="370" y2="74" marker-end="url(#lab-arrow-ins)"/>
+              <line x1="522" y1="70" x2="558" y2="46" marker-end="url(#lab-arrow-ins)"/>
+              <line x1="522" y1="78" x2="558" y2="100" marker-end="url(#lab-arrow-ins)"/>
+            </g>
+          </svg>
+        </div>
+      </figure>
+
+      <div class="why-box">
+        <div class="why-label">Honest scope (§3-6)</div>
+        <p><strong>Frequency, not spend</strong> — this table has no amount column by design ("no tool sums money", P5), so the signal is deliberately how-often / how-regularly, never how-much. Saying that out loud is the point. And the cadence is the <em>mean</em> interval: a bursty merchant and a cleanly-monthly one with the same span read alike — true periodicity needs the per-gap variance (the "what I'd build next"). Merchant identity is the raw string, so two spellings = two payees; normalization is its own backlog item.</p>
+      </div>
+
+      <div class="terminal">tests/test_insights.py — 10, green
+  · recurrence floor includes 3x, excludes the one-off (and clamps min to 2)
+  · occurrences / span / mean-cadence / category de-dup all correct
+  · subscription HINT fires on weekly + monthly, NOT on a burst
+  · window_days excludes old rows; empty data → empty (no crash)
+  · GET /insights/recurring is auth-gated (401 without a key)
+Why it matters:            pure READ path — no LLM, no limiter, no breaker;
+                           cheap + always-available, can't fail like the
+                           generative path can
+Full suite:                ~421 (run uv run pytest to confirm)
+Job B deposit:             HLD.md H9 — analytics read-path over OLTP data</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

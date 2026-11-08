@@ -1,0 +1,216 @@
+"""
+Recurring-payee / subscription insight (business feature, §3-14).
+
+Prod/product question: "which payees are recurring, so we can surface
+subscriptions and flag a recurring charge that stopped?" These tests pin the
+signal directly on seeded rows (no HTTP, no network) plus one end-to-end check
+of the auth-gated GET /insights/recurring:
+- the recurrence floor (>=N sightings) includes/excludes correctly
+- occurrences, span, mean cadence, and category de-dup are right
+- the subscription HINT fires on a monthly/weekly cadence, not on a burst
+- the window_days filter excludes old rows
+- empty data → empty result (never a crash)
+
+No network: this whole feature is a pure DB read — nothing to mock.
+"""
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from narration_enrichment import auth, insights
+from narration_enrichment.db import Base, EnrichmentRecord, get_db
+from narration_enrichment.main import app
+
+_engine = create_engine(
+    "sqlite:///:memory:",
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
+_Session = sessionmaker(bind=_engine, autoflush=False, autocommit=False)
+Base.metadata.create_all(_engine)
+
+_NOW = datetime(2026, 11, 8, 12, 0, 0, tzinfo=timezone.utc)
+
+
+def _override_get_db():
+    db = _Session()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+client = TestClient(app)
+
+
+def _add(db, merchant, created_at, *, category="food_delivery",
+         narration=None, transaction_type="UPI", confidence=0.9):
+    db.add(EnrichmentRecord(
+        narration=narration or f"UPI/{merchant}/Payment",
+        merchant=merchant, category=category,
+        transaction_type=transaction_type, confidence=confidence,
+        created_at=created_at,
+    ))
+
+
+@pytest.fixture(autouse=True)
+def _harness():
+    with _engine.begin() as conn:
+        conn.execute(Base.metadata.tables["enrichment_records"].delete())
+    previous = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        yield
+    finally:
+        if previous is not None:
+            app.dependency_overrides[get_db] = previous
+        else:
+            app.dependency_overrides.pop(get_db, None)
+
+
+# --- unit: insights.recurring_merchants --------------------------------------
+
+
+def test_floor_includes_recurring_and_excludes_one_offs():
+    db = _Session()
+    # Netflix: 3 sightings → recurring. Amazon: 1 → one-off, excluded.
+    for i in range(3):
+        _add(db, "Netflix", _NOW - timedelta(days=30 * i), category="entertainment")
+    _add(db, "Amazon", _NOW - timedelta(days=5), category="shopping")
+    db.commit()
+
+    out = insights.recurring_merchants(db, min_occurrences=3)
+    db.close()
+
+    merchants = {m["merchant"] for m in out}
+    assert "Netflix" in merchants
+    assert "Amazon" not in merchants
+
+
+def test_counts_span_and_mean_cadence():
+    db = _Session()
+    # 4 monthly sightings: first 90 days ago, last today → span 90, mean 30.
+    for days_ago in (90, 60, 30, 0):
+        _add(db, "Netflix", _NOW - timedelta(days=days_ago), category="entertainment")
+    db.commit()
+
+    out = insights.recurring_merchants(db, min_occurrences=3)
+    db.close()
+
+    netflix = next(m for m in out if m["merchant"] == "Netflix")
+    assert netflix["occurrences"] == 4
+    assert netflix["span_days"] == pytest.approx(90.0, abs=0.01)
+    assert netflix["avg_interval_days"] == pytest.approx(30.0, abs=0.01)
+    assert netflix["likely_subscription"] is True  # monthly band
+
+
+def test_weekly_cadence_also_flags_subscription():
+    db = _Session()
+    for days_ago in (21, 14, 7, 0):
+        _add(db, "DailyCoffee", _NOW - timedelta(days=days_ago), category="food_delivery")
+    db.commit()
+
+    out = insights.recurring_merchants(db, min_occurrences=3)
+    db.close()
+
+    coffee = next(m for m in out if m["merchant"] == "DailyCoffee")
+    assert coffee["avg_interval_days"] == pytest.approx(7.0, abs=0.01)
+    assert coffee["likely_subscription"] is True  # weekly band
+
+
+def test_irregular_cadence_does_not_flag_subscription():
+    db = _Session()
+    # 3 sightings clustered then a long gap: mean cadence ~ (0..100)/2 = 50,
+    # outside every band → recurring payee, but NOT a subscription hint.
+    for days_ago in (100, 2, 0):
+        _add(db, "RandomShop", _NOW - timedelta(days=days_ago), category="shopping")
+    db.commit()
+
+    out = insights.recurring_merchants(db, min_occurrences=3)
+    db.close()
+
+    shop = next(m for m in out if m["merchant"] == "RandomShop")
+    assert shop["occurrences"] == 3
+    assert shop["likely_subscription"] is False
+
+
+def test_window_days_excludes_old_rows():
+    db = _Session()
+    # 2 recent + 2 old. With a 40-day window only the 2 recent survive, so
+    # at min_occurrences=3 the merchant drops out entirely.
+    for days_ago in (10, 5):
+        _add(db, "Gym", _NOW - timedelta(days=days_ago), category="fitness")
+    for days_ago in (300, 330):
+        _add(db, "Gym", _NOW - timedelta(days=days_ago), category="fitness")
+    db.commit()
+
+    windowed = insights.recurring_merchants(db, min_occurrences=3, window_days=40)
+    all_time = insights.recurring_merchants(db, min_occurrences=3)
+    db.close()
+
+    assert all(m["merchant"] != "Gym" for m in windowed)  # only 2 in window < 3
+    assert any(m["merchant"] == "Gym" for m in all_time)   # 4 all-time >= 3
+
+
+def test_categories_are_deduped_and_sorted():
+    db = _Session()
+    for days_ago, cat in ((30, "food_delivery"), (15, "food_delivery"), (0, "groceries")):
+        _add(db, "Swiggy", _NOW - timedelta(days=days_ago), category=cat)
+    db.commit()
+
+    out = insights.recurring_merchants(db, min_occurrences=3)
+    db.close()
+
+    swiggy = next(m for m in out if m["merchant"] == "Swiggy")
+    assert swiggy["categories"] == ["food_delivery", "groceries"]
+
+
+def test_empty_data_returns_empty():
+    db = _Session()
+    assert insights.recurring_merchants(db, min_occurrences=3) == []
+    db.close()
+
+
+def test_floor_is_clamped_to_two():
+    db = _Session()
+    _add(db, "Solo", _NOW, category="shopping")  # a single sighting
+    db.commit()
+    # Even asking for min_occurrences=1, one sighting is never "recurring".
+    out = insights.recurring_merchants(db, min_occurrences=1)
+    db.close()
+    assert out == []
+
+
+# --- integration: GET /insights/recurring (auth-gated) -----------------------
+
+
+def test_endpoint_returns_recurring_payees():
+    app.dependency_overrides[auth.require_api_key] = lambda: "test-hash"
+    try:
+        db = _Session()
+        for days_ago in (60, 30, 0):
+            _add(db, "Netflix", _NOW - timedelta(days=days_ago), category="entertainment")
+        db.commit()
+        db.close()
+
+        resp = client.get("/insights/recurring?min_occurrences=3")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["min_occurrences"] == 3
+        assert body["window_days"] is None
+        netflix = next(m for m in body["merchants"] if m["merchant"] == "Netflix")
+        assert netflix["occurrences"] == 3
+        assert netflix["likely_subscription"] is True
+    finally:
+        app.dependency_overrides.pop(auth.require_api_key, None)
+
+
+def test_endpoint_requires_auth():
+    # No key override → the real require_api_key runs → 401.
+    resp = client.get("/insights/recurring")
+    assert resp.status_code == 401
