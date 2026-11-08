@@ -252,6 +252,30 @@ easily hide the exact race condition this project exists to prevent.
   booking, so this is a lost booking, not an oversell. The clean fix is
   to delete the key in an `afterCommit` callback.
 
+## Post-review hardening (2026-11-08, §3-14 walks) — the §9 review's own top fixes, shipped
+
+The Phase-1 Architecture Review (`ROADMAP.md` §9) ranked what breaks first under a flash sale and
+what a Staff Engineer changes first — then the same walks shipped the top items instead of leaving a
+review as advice:
+
+- **`Payment.markFailed()` money-bug (walk 12).** Guard order fixed (CAPTURED now gets the actionable
+  "use the refund path" message — was unreachable dead code) AND a latent hole closed: REFUND_PENDING
+  (neither terminal nor CAPTURED) could be silently flipped to FAILED, erasing a captured payment's
+  refund obligation — the literal "lost money" the system exists to prevent. Only exit now:
+  `markRefunded()`. payment-service 38/38 green.
+- **Front door bouncer (walk 14).** `LoadShedFilter` on POST /bookings — Semaphore in-flight cap
+  (default 16, `booking.shed.inflight-cap`), microsecond RFC-7807 503 + Retry-After at the filter
+  layer, slot finally-released. Write path only: during an incident users should POLL status (GET
+  stays open), not re-submit. Kills the review's #1 breaks-first (thread-pool exhaustion on a sync
+  saga under spike) — the narration track's H4 lesson, ported.
+- **Replica-safe outbox (walk 15).** `claimUnpublished` = `FOR UPDATE SKIP LOCKED` (PESSIMISTIC_WRITE
+  + Hibernate `lock.timeout=-2`), poller redesigned around `TransactionTemplate`: claim→publish→stamp
+  in one tx per small batch (10, ≤10 batches/tick) — two replicas drain disjoint rows, the DB row
+  lock IS the lease, no leader election needed. Also fixed en route: the old self-invoked
+  `protected @Transactional` methods were proxy-bypassed (decorative). Failure semantics unchanged
+  (un-stamped row retries next tick; at-least-once + consumer dedup still the backstop). Booking
+  Docker-free tests 16/16 green. Recovery/auth-expiry sweeps still single-instance — flagged next.
+
 ## Post-Week-3 hardening (2026-09-20) — Flyway across all 4 services
 
 Bugs 7 (Hibernate silent skip of NOT-NULL column without DEFAULT on

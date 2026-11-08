@@ -388,8 +388,18 @@ sequencing survives this review, which is the best thing you can say about a roa
    pace (→ **Week 5**, and the narration P4 shape already proves the pattern in this repo).
 2. **Front-door guards on POST /bookings** — bounded in-flight + per-client rate limit, microsecond
    503/429 + Retry-After (→ **Week 8**; the exact H4/token-bucket lesson, already built once here).
+   **→ in-flight half ✅ SHIPPED same-day (walk 14): `LoadShedFilter`** — Semaphore cap (default 16,
+   `booking.shed.inflight-cap`), write-path only (GETs stay open so users poll instead of re-submit),
+   RFC-7807 503 + Retry-After written at the filter layer, slot finally-released. Per-client rate
+   limit stays a Week-8 leg.
 3. **Make schedulers replica-safe** — `FOR UPDATE SKIP LOCKED` on outbox/sweep queries (or leader
    election) BEFORE the first scale-out, not after the first double-fire incident.
+   **→ outbox half ✅ SHIPPED same-day (walk 15):** `claimUnpublished` (PESSIMISTIC_WRITE +
+   `lock.timeout=-2` = Postgres SKIP LOCKED) + the poller redesigned around `TransactionTemplate` —
+   claim→publish→stamp in ONE tx per small batch (10, max 10 batches/tick), so two replicas drain
+   DISJOINT rows with zero coordination. Bonus latent fix: the old `protected @Transactional`
+   self-invoked methods were proxy-bypassed (decorative annotations) — now explicit. Recovery/expiry
+   sweeps still single-instance: flagged, next.
 4. **Real gateway shape** — webhook endpoint + signature verify + async confirm + daily reconciliation
    against the gateway ledger (the "no lost money" soul needs an external-truth check).
 5. **p99 + saga-step metrics before scale** (→ **Week 11**) — you cannot tune what you can't see;

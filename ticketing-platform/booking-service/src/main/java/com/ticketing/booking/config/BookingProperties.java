@@ -13,8 +13,29 @@ public record BookingProperties(
         Payment payment,
         Notification notification,
         Outbox outbox,
-        Recovery recovery
+        Recovery recovery,
+        Shed shed
 ) {
+
+    public BookingProperties {
+        // The existing YAML has no `booking.shed` block — Spring binds the
+        // whole nested record to null in that case, and the inner compact
+        // constructor never runs. Default it here so the filter can trust
+        // `shed().inflightCap()` unconditionally.
+        if (shed == null) shed = new Shed(0);
+    }
+
+    // §3-14 ticketing walk 14 — the front-door in-flight cap (the Phase-1
+    // Architecture Review's Staff-Engineer change #2). Sized like the
+    // narration track's H4 cap: small enough that a saturated saga path
+    // refuses in microseconds instead of parking every Tomcat thread on a
+    // slow downstream. Null-safe like every record here: a missing
+    // `booking.shed.*` block means defaults, never an NPE at startup.
+    public record Shed(int inflightCap) {
+        public Shed {
+            if (inflightCap <= 0) inflightCap = 16;
+        }
+    }
 
     public record Inventory(String baseUrl, Duration timeout) {
         public Inventory {
