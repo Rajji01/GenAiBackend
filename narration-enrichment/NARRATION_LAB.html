@@ -366,6 +366,7 @@
       <a class="nav-link" href="#walk-w8"><span class="nav-tag">W8</span>MCP token-bucket budget</a>
       <a class="nav-link" href="#walk-w9"><span class="nav-tag">W9</span>Merchant normalization</a>
       <a class="nav-link" href="#walk-w10"><span class="nav-tag">W10</span>Faithfulness judge</a>
+      <a class="nav-link" href="#walk-w11"><span class="nav-tag">W11</span>Customer runbook</a>
     </div>
 
     <div class="nav-group">
@@ -3540,6 +3541,29 @@ Verified for real:         the ACTUAL faithfulness.py executed standalone —
                            every assertion green (divergence logs observed)
 Full suite:                ~460 (run uv run pytest to confirm)
 Job B deposit:             GENAI.md — RAGAS item CLOSED, both halves</div>
+    </article>
+
+    <article class="card day-card" id="walk-w11">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W11</span>
+        <span class="day-title">Customer runbook — 3am pe kaunsi screen, kaunsa action</span>
+      </div>
+      <span class="day-files">RUNBOOK.md (new) · README §Operating-it · FDE.md backlog #1 struck</span>
+
+      <p style="font-size:14.5px;"><strong>FDE ka trust artifact.</strong> Platform degrade-not-die promise karta hai — to zyadaatar "outages" asal mein platform ka <em>batana</em> hai ki kaunsa upstream bimar hai. Runbook ka kaam: on-call ko 60 second mein sahi dashboard pe pahunchana. "First 5 minutes" triage (health → stats → /ops/llm → correlation-id grep) + <strong>10-row symptom→check→action table</strong> jisme har check ek SHIPPED endpoint ya log line hai — kuch bhi aspirational nahi.</p>
+
+      <div class="why-box">
+        <div class="why-label">Jo table se zyada important hai (§3-6)</div>
+        <p><strong>"What this platform will NOT do"</strong> section — budget shout karta hai block nahi, human gate structural hai (agent approve kar hi nahi sakta), citations invent nahi ho sakti, in-process state restart pe reset hota hai (multi-replica = Redis pehle). Ye ghost-hunting rokta hai: aadhi 3am debugging un cheezon ki hoti hai jo system kabhi karta hi nahi tha. Aur honest escalation path: correlation id + do ops screens + 50 log lines → FDE.</p>
+      </div>
+
+      <div class="terminal">RUNBOOK.md — 10 symptom rows, each check shipped
+  · circuit-open / 429 / load-shed / stuck-ingest / spend-spike
+  · cache-cold / MCP-flood / deploy-gates / PII / idempotent-replay
+  · "first 5 minutes" + NOT-do list + escalation packet
+Suite unchanged:           ~460 (doc walk — no code touched)
+Job B deposit:             FDE.md runbook backlog #1 STRUCK (the
+                           operate-it chapter of the anchor scenario)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

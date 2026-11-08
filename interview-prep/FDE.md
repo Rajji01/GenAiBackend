@@ -117,7 +117,16 @@ capture → spend rollups; gap-variance → true periodicity; merchant normaliza
 "we found the charge that silently stopped" demo win the room. Saying *what the data can't support* is
 the trust move; shipping the adjacent higher-value thing is the product-sense move. *(Anchor: HLD.md H9.)*
 
+## The customer runbook (shipped — `narration-enrichment/RUNBOOK.md`)
+The FDE hand-off artifact: **what the customer's on-call sees at 3am and does about it** — a
+"first 5 minutes" triage + a 10-row symptom→check→action table where every check is a SHIPPED
+endpoint or log line (`/health`, `/stats`, `/ops/llm`, `/ops/ingest`, `/ops/cache`, correlation ids,
+the eval gates), plus the "what this platform will NOT do" section (no ghost-hunting: budget shouts
+never blocks, the human gate is structural, citations can't be invented) and the honest in-process
+limits. **FDE framing:** the runbook is the trust artifact of the embed — "when it breaks at your
+3am, here is the screen and the action, and here is what it will never do to you." Walk it in the
+interview as the operate-it chapter of the anchor scenario (§5).
+
 ## Open FDE angles to build (backlog)
-- A one-page **"customer runbook"** artifact (what the customer's on-call sees + does).
 - A **cost model**: "10k enrichments/day → token cost → which model routes where" (ties to P7 routing + `/ops/llm`).
 - The **demo script** — the literal click-path that shows value in 5 minutes.

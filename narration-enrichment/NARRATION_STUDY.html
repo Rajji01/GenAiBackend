@@ -1456,6 +1456,29 @@
     <p class="iq-hint">Hint: an uncalibrated judge gating prod = measuring with an unverified ruler — labeled cases (incl. a hallucination + an injection) measure judge-human agreement FIRST; only a calibrated judge earns gating rights (and the rubric version pins WHICH judge was calibrated). Floor: mean 0.81 can hide a 0.25 fully-hallucinated answer — availability-of-the-average vs every-answer-safe. Split: retrieval = rank math (code, free, CI); enrichment fields = exact match (code); "did the answer stick to context" = judgment (model) — grade with code wherever code CAN grade, spend the judge only where it can't.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w11">
+    <h3>§3-14 · W11 — Customer runbook (the operate-it chapter)</h3>
+    <span class="iq-anchor">files: <code>RUNBOOK.md</code>, <code>interview-prep/FDE.md</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the triage</span>
+    <p class="iq-question"><strong>Q1.</strong> A client reports "enrichment is failing." Walk the runbook's first 5 minutes: which four checks, in order, and what does each one rule out? Why does ONE correlation id usually end the hunt?</p>
+    <p class="iq-hint">Hint: /health (process up?), /stats (volume + rate headroom), /ops/llm (provider_down / error / p95 / budget — names the sick layer), then grep the failing request's X-Correlation-Id — every log line of that one request carries it, so one id = the whole story end-to-end (the P1-W4 ContextVar investment paying out at 3am).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The counter-intuitive row</span>
+    <p class="iq-question"><strong>Q2.</strong> Row 3 (load shed): sustained 503s, and the runbook says do NOT raise the in-flight cap first. Why — what melts if you raise the cap under a slow upstream, and what should you look at instead?</p>
+    <p class="iq-hint">Hint: the cap is protecting LATENCY, not refusing for fun — under a slow provider, more in-flight = more threads parked on a dead upstream = memory/latency spiral (metastable overload, the Hardening catalog's class 4). Look at /ops/llm p95 and provider_down first: the shed is almost always a SYMPTOM of row 1. Fix the upstream, the shed clears itself.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the FDE separator</span>
+    <p class="iq-question"><strong>Q3.</strong> Why does a runbook earn customer trust in an FDE embed more than a feature demo does, and why is the "what this platform will NOT do" section arguably its most valuable part? Name two entries from that section and the structural guarantee behind each.</p>
+    <p class="iq-hint">Hint: a demo shows the happy path; the runbook proves you've already lived the 3am path FOR them — "here's the screen, here's the action, here's what it'll never do" is operational honesty, the thing a fintech buys. NOT-do entries: the agent cannot approve a refund (no code path to mark_approved — AST-pinned), citations cannot be invented (ground-truth overwrite in code), budget never blocks (shout-only by design). Each is enforced in code, not promised in prose — and the section kills ghost-hunting, which is half of all on-call time.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

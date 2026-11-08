@@ -211,6 +211,14 @@ an unmatchable case fails loudly). Runner: `uv run python eval/run_eval_retrieva
 (quota — Rajat's call, rule 3-6). The P7 thesis is pinned in numbers in `tests/test_retrieval_eval.py`:
 dense and lexical each score 0.5 on the exact-token/semantic pair; hybrid covers both → 1.0.
 
+## Operating it — the runbook
+
+**[`RUNBOOK.md`](RUNBOOK.md)** is the on-call one-pager (the FDE hand-off artifact): a "first 5
+minutes" triage + symptom→check→action for every failure class this platform can show — circuit-open,
+rate limits, load shed, stuck ingest, token-spend spikes, cache cold, a flooding MCP client, the
+deploy gates, PII questions, idempotent replays — each check a SHIPPED endpoint or log line. Plus the
+"what this platform will NOT do" list, so nobody hunts ghosts at 3am.
+
 ## Faithfulness judge — the model-graded half of eval (`faithfulness.py`)
 
 Retrieval eval proves the right rows reached the prompt; it cannot prove the **answer stuck to
