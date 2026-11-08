@@ -1,0 +1,111 @@
+"""
+Retrieval eval runner — dense vs BM25 vs hybrid on the LIVE enrichment DB
+(§3-14 Walk 7). Usage:
+
+    uv run python eval/run_eval_retrieval.py                 # lexical only (FREE — no API call)
+    uv run python eval/run_eval_retrieval.py --channels all  # + dense + hybrid (one embed call per case — quota!)
+
+The lexical (BM25) channel costs NOTHING to evaluate — it needs no embedding,
+so it runs in CI/anywhere. The dense and hybrid channels need one REAL
+embedding call per golden case (rule 3-6: that's live quota, so running them
+is Rajat's call — this script is the offline half of P7's "live recall@k"
+open leg, and `--channels all` is the live half).
+
+Golden cases name RELEVANT ROWS BY CONTENT (narration substrings), resolved
+to row ids at start against the live DB — portable across databases, and a
+substring matching zero rows fails LOUDLY (a golden case pointing at absent
+data is a dataset bug, not a retriever miss).
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from narration_enrichment import rag  # noqa: E402
+from narration_enrichment.db import SessionLocal, list_all_enrichment_records  # noqa: E402
+from narration_enrichment.retrieval_eval import compare_retrievers  # noqa: E402
+from narration_enrichment.service import get_raw_client  # noqa: E402
+
+GOLDEN = Path(__file__).parent / "golden_retrieval.json"
+K = 3  # matches rag.TOP_K — judge the retriever at the depth the prompt actually uses
+
+
+def resolve_relevant_ids(db, cases: list[dict]) -> list[dict]:
+    rows = list_all_enrichment_records(db)
+    resolved = []
+    for case in cases:
+        ids = {
+            r.id
+            for r in rows
+            if any(sub.lower() in r.narration.lower() for sub in case["relevant_narration_contains"])
+        }
+        if not ids:
+            raise SystemExit(
+                f"golden case {case['id']!r}: no DB row matches "
+                f"{case['relevant_narration_contains']} — seed the data or fix the case"
+            )
+        resolved.append({"id": case["id"], "query": case["query"], "relevant": ids})
+    return resolved
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--channels",
+        default="bm25",
+        help="'bm25' (free, default) or 'all' (adds dense + hybrid — one live embed call per case)",
+    )
+    args = parser.parse_args()
+
+    db = SessionLocal()
+    try:
+        golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
+        cases = resolve_relevant_ids(db, golden["cases"])
+
+        def bm25_retrieve(query: str) -> list[int]:
+            # query_embedding=None IS the lexical-only path (the embed-outage
+            # degrade) — reusing the production code path, not a test double.
+            return [r.id for r in rag.hybrid_find_similar_examples(db, query, None, top_k=K)]
+
+        retrievers = {"bm25": bm25_retrieve}
+
+        if args.channels == "all":
+            raw_client = get_raw_client()
+            embeddings: dict[str, list[float]] = {}
+
+            def _embed_once(query: str) -> list[float]:
+                # ONE live embed per unique query, shared by dense AND hybrid —
+                # same one-embedding-two-searches economy as the request path.
+                if query not in embeddings:
+                    embeddings[query] = rag.embed_text(raw_client, query, task_type="RETRIEVAL_QUERY")
+                return embeddings[query]
+
+            retrievers["dense"] = lambda q: [
+                r.id for r in rag.find_similar_examples(db, _embed_once(q), top_k=K)
+            ]
+            retrievers["hybrid"] = lambda q: [
+                r.id for r in rag.hybrid_find_similar_examples(db, q, _embed_once(q), top_k=K)
+            ]
+
+        table = compare_retrievers(cases, retrievers, k=K)
+    finally:
+        db.close()
+
+    print(f"\nretrieval eval @ k={K} over {len(cases)} golden cases\n")
+    print(f"{'channel':10} {'recall@k':>9} {'MRR':>7}")
+    for name, row in table.items():
+        print(f"{name:10} {row['recall_at_k']:>9.3f} {row['mrr']:>7.3f}")
+    print("\nper-case (the number that moved is a QUERY, not an average):")
+    for name, row in table.items():
+        for c in row["per_case"]:
+            print(f"  [{name}] {c['id']:28} recall={c['recall_at_k']:.2f} rr={c['reciprocal_rank']:.2f}")
+    if "dense" not in table:
+        print("\n(dense + hybrid skipped — free lexical-only run; add --channels all to spend quota)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

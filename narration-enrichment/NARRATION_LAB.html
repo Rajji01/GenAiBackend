@@ -362,6 +362,7 @@
       <a class="nav-link" href="#walk-w4"><span class="nav-tag">W4</span>PII redaction guardrail</a>
       <a class="nav-link" href="#walk-w5"><span class="nav-tag">W5</span>Recurring-payee insights</a>
       <a class="nav-link" href="#walk-w6"><span class="nav-tag">W6</span>Stopped-charge alert (churn)</a>
+      <a class="nav-link" href="#walk-w7"><span class="nav-tag">W7</span>Retrieval eval (recall@k/MRR)</a>
     </div>
 
     <div class="nav-group">
@@ -3339,6 +3340,51 @@ Verified for real:         the ACTUAL insights.py executed standalone
                            (db-import stubbed) — all walk-5+6 assertions green
 Full suite:                ~426 (run uv run pytest to confirm)
 Job B deposit:             FDE.md "customer asked for X but needs Y" (shipped)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w7">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W7</span>
+        <span class="day-title">Retrieval eval — recall@k + MRR, code-graded, no model in the loop</span>
+      </div>
+      <span class="day-files">retrieval_eval.py · eval/golden_retrieval.json · eval/run_eval_retrieval.py · tests/test_retrieval_eval.py (+9)</span>
+
+      <p style="font-size:14.5px;"><strong>"Hybrid ne dense ko sach mein haraya?" — ab ye ek NUMBER hai, vibe nahi.</strong> Generation quality retrieval pe capped hai (sahi chunk prompt mein nahi aaya to earned-citations use cite hi nahi hone deta) — isliye retrieval ka apna eval, LLM-judge se UPSTREAM, pura <strong>code-graded</strong>: rank arithmetic, deterministic, free, CI-able. <code>recall@k</code> = relevant rows top-k (prompt) mein aaye? <code>MRR</code> = pehla hit kitna UNCHA tha (k ke paar bhi padhta hai — "right doc, ranked too low" diagnosable rehta hai). Macro-average — ek easy query hard waali ko chhupa nahi sakti.</p>
+
+      <figure>
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 680 150" role="img" aria-label="A comparison table: on the exact-token query dense scores zero and BM25 one; on the semantic query the reverse; hybrid RRF fusion scores one on both.">
+            <g font-family="IBM Plex Mono, monospace" font-size="11">
+              <text x="30" y="30" font-size="10" opacity=".7">recall@k per case →</text>
+              <text x="250" y="30" text-anchor="middle" font-size="10">exact-token (UPI ref)</text>
+              <text x="430" y="30" text-anchor="middle" font-size="10">semantic (dinner app)</text>
+              <text x="590" y="30" text-anchor="middle" font-size="10">macro avg</text>
+              <g>
+                <text x="30" y="62">dense</text><text x="250" y="62" text-anchor="middle">0.0 ✗</text><text x="430" y="62" text-anchor="middle">1.0 ✓</text><text x="590" y="62" text-anchor="middle">0.5</text>
+                <text x="30" y="92">bm25</text><text x="250" y="92" text-anchor="middle">1.0 ✓</text><text x="430" y="92" text-anchor="middle">0.0 ✗</text><text x="590" y="92" text-anchor="middle">0.5</text>
+              </g>
+              <rect x="18" y="104" width="648" height="30" rx="7" class="svg-accent" fill-opacity=".1" stroke="currentColor"/>
+              <text x="30" y="124">hybrid (RRF)</text><text x="250" y="124" text-anchor="middle">1.0 ✓</text><text x="430" y="124" text-anchor="middle">1.0 ✓</text><text x="590" y="124" text-anchor="middle" font-weight="bold">1.0</text>
+            </g>
+            <g stroke="currentColor" opacity=".3"><line x1="18" y1="40" x2="666" y2="40"/><line x1="18" y1="72" x2="666" y2="72"/></g>
+          </svg>
+        </div>
+      </figure>
+
+      <div class="why-box">
+        <div class="why-label">Golden-set hygiene + cost honesty (§3-6)</div>
+        <p>Cases relevant rows ko <strong>content se</strong> naam dete hain (substrings → ids run-time pe resolve; unmatchable case LOUDLY fail — warna har retriever us case pe perfect score karta). Runner ka default <strong>FREE</strong> hai (BM25 ko embedding nahi chahiye); <code>--channels all</code> dense+hybrid jodta hai @ 1 live embed per case — quota, Rajat ka call. Ye P7 ke "live recall@k" open leg ka offline-free half hai.</p>
+      </div>
+
+      <div class="terminal">tests/test_retrieval_eval.py — 9, green
+  · recall full/partial/zero + the @k cutoff + dupes don't double-count
+  · golden-set bugs (empty relevant, k&lt;1, empty set) raise loudly
+  · MRR positions; MRR reads past k while recall@k doesn't
+  · macro-average + per-case rows; the P7 table: 0.5 / 0.5 / 1.0
+Verified for real:         the ACTUAL retrieval_eval.py executed standalone —
+                           every test assertion green on system Python
+Full suite:                ~435 (run uv run pytest to confirm)
+Job B deposit:             GENAI.md retrieval-eval card (code-graded vs model-graded)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

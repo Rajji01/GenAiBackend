@@ -188,6 +188,19 @@ cadence (≤45 days — a quarterly payee can't be declared churned after a mont
 carries `days_since_last` + `overdue_ratio` (3.0 = three of its own cycles passed in silence — the
 ratio IS the severity). Same pure-read, auth-gated posture.
 
+## Retrieval eval — recall@k + MRR, code-graded (`retrieval_eval.py`)
+
+Generation quality is capped by retrieval quality — if the right row never enters the prompt, the
+earned-citations rule guarantees it can't be cited. So retrieval gets **its own eval, upstream of the
+LLM-judged one, fully code-graded** (rank arithmetic, no model, deterministic, free): `recall@k` (did
+the relevant rows make the top-k — i.e. the prompt?) + `MRR` (how high was the first hit? — reads past
+k, so "right doc, ranked too low" stays diagnosable), macro-averaged over a golden set
+(`eval/golden_retrieval.json` — cases name relevant rows **by content**, resolved to ids at run time;
+an unmatchable case fails loudly). Runner: `uv run python eval/run_eval_retrieval.py` is **FREE**
+(BM25 channel needs no embedding); `--channels all` adds dense + hybrid at one live embed per case
+(quota — Rajat's call, rule 3-6). The P7 thesis is pinned in numbers in `tests/test_retrieval_eval.py`:
+dense and lexical each score 0.5 on the exact-token/semantic pair; hybrid covers both → 1.0.
+
 ## MCP server (§3H) — the platform speaks Model Context Protocol
 
 Exposes the platform's tools (P5 registry) + policy corpus (P2) to any

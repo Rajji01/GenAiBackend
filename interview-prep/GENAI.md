@@ -151,6 +151,32 @@ shipped counterpart here — this table lets you answer a LangChain question in 
 named vector stores (Pinecone/Chroma/FAISS/Qdrant). Close-if-needed (Rajat's call): port the RAG
 Q&A slice to LangChain+LangGraph for a "hands-on" line — see JARVIS_CHAIN §2. Backlog, not urgent.
 
+## Retrieval evaluation — recall@k + MRR (shipped — `retrieval_eval.py`, Walk 7)
+
+**The question:** *"how do you know your RAG retriever works — and that hybrid actually beat dense?"*
+The answer must be a **number from a harness**, not a vibe. Shipped: `retrieval_eval.py` (pure,
+code-graded — rank arithmetic, no model in the loop, deterministic, free, CI-able) + a 5-case golden
+set + `eval/run_eval_retrieval.py` binding it to the real channels.
+
+**The beats interviewers probe:**
+- **Why eval retrieval separately from generation?** Generation quality is CAPPED by retrieval — if
+  the right chunk never enters the prompt, nothing downstream can recover it (earned-citations makes
+  that structural). So retrieval gets its own upstream, cheaper eval; the LLM-judge eval (P6) sits
+  downstream. **Code-graded vs model-graded is itself the interview distinction:** rank math needs no
+  judge; faithfulness does.
+- **recall@k vs MRR** — recall@k = "did the relevant docs make the top-k (the prompt)?"; MRR = "how
+  HIGH was the first hit?" Position-blind vs position-sensitive; MRR reads past k, so "right doc,
+  ranked too low" stays diagnosable. **Macro-average** so one easy query can't paper over a hard one.
+- **Golden-set hygiene** — cases name relevant rows **by content** (substrings → ids resolved at run
+  time, portable across DBs); an empty/unmatchable relevant set **raises** (a dataset bug must fail
+  loudly, or every retriever scores perfectly on it).
+- **The P7 thesis in numbers** — the exact-token case (long UPI digit run): dense blurs it, BM25
+  nails it; the semantic case reverses; **hybrid (RRF) covers both blind spots** → recall 1.0 where
+  each single channel scores 0.5 (pinned in `test_retrieval_eval.py`).
+- **Cost honesty** — the BM25 channel evals for FREE (no embedding); dense/hybrid cost one live embed
+  per case (`--channels all` = Rajat's quota call, rule 3-6). Offline-free + live-gated split is the
+  prod-shaped answer.
+
 ## The "tell me about a hard bug" bank (real, live-caught — gold in GenAI interviews)
 1. **`InstructorRetryException` masked an exhausted 503 as a 422** — fix inspects `exc.__cause__`. (P1-W3)
 2. **`.env`-at-import broke a fresh clone** — 12 test files died collecting; `conftest` placeholder fix. (portability)
@@ -160,7 +186,7 @@ Q&A slice to LangChain+LangGraph for a "hands-on" line — see JARVIS_CHAIN §2.
 → Each deserves a full STAR write-up. Backlog: expand one per GenAI walk.
 
 ## Open GenAI angles to build (backlog)
-- **RAGAS / faithfulness metrics** — read + wire one eval case (named in the §2 derived topic-map).
+- **RAGAS / faithfulness metrics** — read + wire one eval case (named in the §2 derived topic-map). *(Retrieval half ✅ shipped Walk 7 — recall@k/MRR above; the faithfulness/model-graded half remains.)*
 - ~~Semantic caching~~ ✅ **SHIPPED** (`narration-enrichment/semantic_cache.py` + `/ops/cache`): cosine ≥ 0.985 vs past enrichments → skip the LLM, limiter, breaker; reuses the RAG embedding (no new table); degrade-not-fail. Interview beats: exact-vs-semantic cache, the false-hit risk, where the cache check sits in the pipeline, invalidation (the hard part). Full note: `narration-enrichment/SEMANTIC_CACHE_DESIGN.md`.
 - **Streaming (SSE)** responses — latency-perceived win; where it'd slot in `/chat`.
 - A crisp **"embeddings: why 256-dim, why cosine, why task_type asymmetry"** card (P1-W3 detail).

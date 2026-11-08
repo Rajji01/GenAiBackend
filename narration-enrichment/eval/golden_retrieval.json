@@ -1,0 +1,35 @@
+{
+  "_comment": "Retrieval golden set (Walk 7). Each case: a query a user/enrich call would actually issue, plus substrings that identify the KNOWN-relevant past-narration rows in the live DB. The runner resolves substrings -> row ids at start and fails loudly if one matches nothing (a golden case pointing at absent data is a dataset bug, not a retriever miss). Portable across DBs because it names content, not autoincrement ids.",
+  "cases": [
+    {
+      "id": "exact-token-upi-ref",
+      "query": "UPI/P2M/509912345678/PAYTM",
+      "relevant_narration_contains": ["509912345678"],
+      "why": "The exact-token blind spot (P7 thesis): dense embeddings blur long digit runs; BM25 nails them."
+    },
+    {
+      "id": "semantic-food-delivery",
+      "query": "ordered dinner online from a food app",
+      "relevant_narration_contains": ["SWIGGY"],
+      "why": "The reverse case: zero token overlap, pure semantic match — dense should win, BM25 should miss."
+    },
+    {
+      "id": "merchant-name-exact",
+      "query": "SWIGGY BANGALORE payment",
+      "relevant_narration_contains": ["SWIGGY"],
+      "why": "Both channels should find this — a fused rank-1 sanity case."
+    },
+    {
+      "id": "salary-credit",
+      "query": "monthly salary credited by employer",
+      "relevant_narration_contains": ["SALARY"],
+      "why": "Category-level semantic query over a NEFT/IMPS-style narration."
+    },
+    {
+      "id": "atm-withdrawal",
+      "query": "cash withdrawn from ATM",
+      "relevant_narration_contains": ["ATM"],
+      "why": "Token + semantic agree; tests that fusion does not DEMOTE an easy case (RRF k=60 property)."
+    }
+  ]
+}
