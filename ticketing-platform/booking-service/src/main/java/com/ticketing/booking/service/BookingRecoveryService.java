@@ -37,6 +37,14 @@ public class BookingRecoveryService {
 
     private static final Logger log = LoggerFactory.getLogger(BookingRecoveryService.class);
     private static final Duration MIN_AGE = Duration.ofMinutes(2);
+    // Lease name + duration for the one-replica-per-tick lock (§3-14 walk
+    // 16). Lease sits just under the 60s default interval, so a holder
+    // that crashed mid-sweep frees the job before anyone's next tick. If a
+    // sweep ever runs LONGER than the lease, a second replica may overlap
+    // — absorbed, every recovery operation is idempotent by design; the
+    // lease suppresses duplicate work, it is not a correctness guard.
+    private static final String SWEEP_JOB = "booking-recovery-sweep";
+    private static final Duration SWEEP_LEASE = Duration.ofSeconds(55);
 
     private final BookingRepository bookingRepository;
     private final BookingSeatRepository seatRepository;
@@ -44,9 +52,13 @@ public class BookingRecoveryService {
     private final PaymentClient paymentClient;
     private final OutboxService outboxService;
     private final PlatformTransactionManager txManager;
+    private final SweepLease sweepLease;
 
     @Scheduled(fixedDelayString = "${booking.recovery.sweep-interval-ms:60000}")
     public void sweep() {
+        if (!sweepLease.tryAcquire(SWEEP_JOB, SWEEP_LEASE)) {
+            return; // another replica owns this tick
+        }
         Instant olderThan = Instant.now().minus(MIN_AGE);
         List<Booking> dangling = bookingRepository.findDangling(
                 List.of(BookingStatus.PENDING, BookingStatus.SEATS_HELD, BookingStatus.PAYMENT_INITIATED),

@@ -367,9 +367,11 @@ Service selection → Implementation → Deployment → Failure test → Optimiz
   narration track shipped both (H4, token bucket); ticketing's write path is naked to a spike.
 - **Payment gateway is a stub** (UPIAdapter simulation). Real money = webhooks, async confirmation,
   reconciliation against the gateway's ledger — none of that shape exists yet.
-- **Smaller debts:** `markFailed(reason)` still drops `reason` (no failure_reason column — Flyway
-  migration, flagged); secrets live in compose env (Secrets Manager is the Week-4 leg); Redis-down
-  degrade story on the hold path is untested as an experiment.
+- **Smaller debts:** ~~`markFailed(reason)` still drops `reason`~~ ✅ SHIPPED (walk 17): `failure_reason`
+  column via `V3__payment_failure_reason.sql`, written by `markFailed` (clamped to column width),
+  exposed on `PaymentResponse` — the 3am "WHY did payment 4711 fail?" now has a DB answer, not a
+  rotated-away log line. Still open: secrets live in compose env (Secrets Manager is the Week-4 leg);
+  Redis-down degrade story on the hold path is untested as an experiment.
 
 ### What breaks in production FIRST (ranked, flash-sale lens)
 
@@ -398,8 +400,15 @@ sequencing survives this review, which is the best thing you can say about a roa
    `lock.timeout=-2` = Postgres SKIP LOCKED) + the poller redesigned around `TransactionTemplate` —
    claim→publish→stamp in ONE tx per small batch (10, max 10 batches/tick), so two replicas drain
    DISJOINT rows with zero coordination. Bonus latent fix: the old `protected @Transactional`
-   self-invoked methods were proxy-bypassed (decorative annotations) — now explicit. Recovery/expiry
-   sweeps still single-instance: flagged, next.
+   self-invoked methods were proxy-bypassed (decorative annotations) — now explicit.
+   **→ sweep half ✅ SHIPPED (walk 16):** recovery + auth-expiry sweeps now gate each tick on a
+   hand-rolled ShedLock — a `scheduler_locks` lease table (V2 in booking AND payment) won by ONE
+   atomic upsert (`ON CONFLICT … DO UPDATE … WHERE locked_until <= now()`, DB clock both sides, so
+   replica clock skew is irrelevant). Deliberately a LEASE, not SKIP LOCKED row-claims: the recovery
+   sweep makes HTTP calls per row, and holding row locks across network I/O invites lock-timeout
+   storms — the outbox (in-process publish) keeps row-claims, the janitors take a per-tick lease.
+   Fail-closed: lock table unreachable → skip the tick (a redundant janitor self-heals next minute).
+   Idempotency remains the correctness story; the lease only suppresses duplicate work.
 4. **Real gateway shape** — webhook endpoint + signature verify + async confirm + daily reconciliation
    against the gateway ledger (the "no lost money" soul needs an external-truth check).
 5. **p99 + saga-step metrics before scale** (→ **Week 11**) — you cannot tune what you can't see;

@@ -124,6 +124,44 @@ core (a refused call costs zero work — proven by a monkeypatched-core test).
 
 ---
 
+### Card 3 — Distributed scheduled jobs: who runs the cron when there are N replicas? · [2026-11-08]
+
+**The question** (every microservices interview, usually as a follow-up to "you have a background
+job"): "you scale to 3 pods — now your @Scheduled sweep fires 3× per tick. Fix it."
+
+**The menu, cheapest-first (know all four, justify ONE):**
+1. **Do nothing — make the job idempotent.** Correct but wasteful: N replicas each re-do the work
+   and each hammer downstream (the ticketing recovery sweep makes HTTP calls per row — 3 replicas =
+   3× calls to inventory/payment at the worst moment). Idempotency is the FLOOR, not the fix.
+2. **DB lease lock (hand-rolled ShedLock)** — *shipped, §3-14 walk 16*: one `scheduler_locks` row
+   per job name; a replica wins the tick via ONE atomic upsert —
+   `INSERT … ON CONFLICT (name) DO UPDATE SET locked_until = now() + lease WHERE locked_until <= now()`
+   — affected-rows 1 = you own it, 0 = skip the tick. No SELECT-then-UPDATE race window exists:
+   Postgres resolves concurrent PK upserts internally. (`SchedulerLockRepository.tryAcquire` +
+   `SweepLease`, copied per service deliberately.)
+3. **Row-level claims (`FOR UPDATE SKIP LOCKED`)** — *shipped for the outbox, walk 15*: replicas
+   PARTITION the work instead of electing a leader. Right when per-row work is in-process and
+   bounded; **wrong when the loop leaves the process** — holding row locks across HTTP calls
+   invites lock timeouts + connection-pool starvation. This boundary (lease for the recovery sweep,
+   SKIP LOCKED for the outbox) is the senior beat of the answer.
+4. **Real coordination (ZooKeeper/etcd leader election, K8s CronJob, Quartz clustered).** Name
+   them; at this scale they're a new failure domain for a janitor that runs once a minute.
+
+**The details interviewers probe:**
+- **Whose clock?** The DB's (`now()` in both branches) — replica wall clocks skew; one shared clock
+  or the lease math lies.
+- **Lease, not lock:** a crashed holder must FREE the job — `locked_until` expires on its own
+  (55s lease < 60s tick), no unlock call to forget. Flip side: a sweep slower than its lease
+  overlaps with the next winner → the lease *suppresses duplicates*, idempotency still owns
+  correctness (answer #1 never goes away).
+- **Failure posture:** lock table unreachable → **skip the tick** (fail-closed) — for a redundant
+  janitor a missed minute self-heals, and if the DB is down the job's real work was doomed anyway.
+  (Contrast: the rate limiter card's abuse-guard fails OPEN — posture follows what the guard protects.)
+- **Why not Redis SETNX + TTL?** Works (it's the Week-1 seat lock!), but these jobs' state of
+  record is Postgres — a second coordination store adds a second failure domain for zero gain here.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - SOLID with a repo example per letter (e.g. OCP = Strategy in payments; DIP = `JobQueue` protocol).
 - Composition-over-inheritance example from the repo.

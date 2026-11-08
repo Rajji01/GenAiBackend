@@ -71,6 +71,12 @@ public class Payment {
     @Column(name = "refunded_at")
     private Instant refundedAt;
 
+    // WHY the payment failed (gateway decline text, "voided by caller",
+    // auth-expiry sweep note). Written only by markFailed; null on every
+    // non-FAILED row and on FAILED rows older than the V3 migration.
+    @Column(name = "failure_reason", length = 256)
+    private String failureReason;
+
     @Version
     private Long version;
 
@@ -123,8 +129,9 @@ public class Payment {
     // a captured payment's pending refund obligation ("no lost money" is
     // the system's soul; a voided refund is exactly lost money). Its only
     // legal exit remains markRefunded().
-    // NOTE (flagged, not built): `reason` is still not persisted anywhere —
-    // a failure_reason column is a Flyway migration for a future walk.
+    // §3-14 walk 17: `reason` is now PERSISTED (failure_reason, V3
+    // migration) — clamped to the column width so a chatty gateway's
+    // decline text can never turn a legal transition into a DB error.
     public void markFailed(String reason) {
         if (status == PaymentStatus.CAPTURED || status == PaymentStatus.REFUND_PENDING) {
             throw new IllegalStateException(
@@ -136,6 +143,9 @@ public class Payment {
                     "Cannot fail a payment already " + status + " (id=" + id + ")");
         }
         this.status = PaymentStatus.FAILED;
+        this.failureReason = reason == null || reason.length() <= 256
+                ? reason
+                : reason.substring(0, 256);
     }
 
     public void markRefundPending() {
@@ -172,5 +182,6 @@ public class Payment {
     public Instant getAuthorizedAt() { return authorizedAt; }
     public Instant getCapturedAt() { return capturedAt; }
     public Instant getRefundedAt() { return refundedAt; }
+    public String getFailureReason() { return failureReason; }
     public Long getVersion() { return version; }
 }

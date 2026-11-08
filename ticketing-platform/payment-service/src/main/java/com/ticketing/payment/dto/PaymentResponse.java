@@ -21,13 +21,15 @@ public record PaymentResponse(
         Instant createdAt,
         Instant authorizedAt,
         Instant capturedAt,
-        Instant refundedAt
+        Instant refundedAt,
+        String failureReason
 ) {
     public static PaymentResponse from(Payment p) {
         return new PaymentResponse(
                 p.getId(), p.getBookingId(), p.getHolderId(),
                 p.getAmount(), p.getCurrency(), p.getMethod(),
                 p.getStatus(), p.getGatewayRef(),
-                p.getCreatedAt(), p.getAuthorizedAt(), p.getCapturedAt(), p.getRefundedAt());
+                p.getCreatedAt(), p.getAuthorizedAt(), p.getCapturedAt(), p.getRefundedAt(),
+                p.getFailureReason());
     }
 }

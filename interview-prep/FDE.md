@@ -127,6 +127,45 @@ limits. **FDE framing:** the runbook is the trust artifact of the embed — "whe
 3am, here is the screen and the action, and here is what it will never do to you." Walk it in the
 interview as the operate-it chapter of the anchor scenario (§5).
 
+## The cost model (shipped — the "what will this cost us?" answer) · [2026-11-08]
+
+**The customer's CFO question:** *"10k enrichments/day — what's our monthly AI bill, and what makes
+it go up?"* An FDE who answers with a shrug loses the room; one who answers with a FORMULA whose
+every variable is already measured by the platform wins it.
+
+**The formula (per surface, per day):**
+
+```
+daily cost = calls_that_reach_the_model × (tokens_in × rate_in + tokens_out × rate_out)
+
+calls_that_reach_the_model = requests
+    − idempotent replays        (H3 — stored bytes, zero spend)
+    − batch dupes               (walk-1 dedup counter: `batch_dedup saved_calls=`)
+    − semantic-cache hits       (walk-3, `/ops/cache` hit-rate — each hit = one FULL call saved)
+    − refusals                  (429/shed/breaker — refused in microseconds, zero spend)
+```
+
+**Where every variable comes from (nothing hand-waved):** `llm_calls` telemetry (P7 D3) records
+every wire attempt with REAL usage tokens on enrich; `/ops/llm` rolls up calls + tokens + estimated
+spend per surface per day; `/ops/cache` gives the hit rate; the dedup/replay counters are logged.
+Rates are the provider's price sheet — a plug-in constant, never memorized in an interview ("I take
+today's price sheet and your real token histogram, not an average I invented").
+
+**The levers, ranked by what they cost US to pull:**
+1. **Free wins first:** retrieval's BM25 channel costs zero embeds (hybrid survives quota cuts);
+   insights endpoints are pure DB reads — the "AI features" that cost nothing are the demo openers.
+2. **Cache + dedup:** statement data is repetitive by nature (same UPI shells daily) — the semantic
+   cache turns the SECOND "SWIGGY*ORDER…" into a free hit; measured, not promised (`/ops/cache`).
+3. **Routing (P7):** cheap/fast model on high-volume enrich, bigger model only where evals justify
+   it (`model_for` per surface); the fallback chain is an availability lever, priced separately.
+4. **Budget posture:** `LLM_DAILY_BUDGET_USD` **shouts, never blocks** — tell the customer that
+   honestly: the estimate undercounts by construction, so it's an alarm, not a meter.
+
+**FDE framing:** the cost conversation IS a trust conversation — show the measured hit-rate and the
+per-surface token rollup from THEIR pilot week, multiply honestly, name the undercount. "Your bill
+scales with calls that reach the model, and here are the four shipped things that keep calls from
+reaching the model."
+
 ## Open FDE angles to build (backlog)
-- A **cost model**: "10k enrichments/day → token cost → which model routes where" (ties to P7 routing + `/ops/llm`).
+- ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - The **demo script** — the literal click-path that shows value in 5 minutes.

@@ -44,8 +44,12 @@ class BookingRecoveryServiceTest {
         paymentClient = mock(PaymentClient.class);
         outboxService = mock(OutboxService.class);
         PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+        // Walk-16 seam: sweep() now gates on a SweepLease (one replica per
+        // tick). These tests drive recover(b) directly, so the lease mock
+        // only satisfies the constructor.
+        SweepLease sweepLease = mock(SweepLease.class);
         service = new BookingRecoveryService(bookingRepository, seatRepository,
-                inventoryClient, paymentClient, outboxService, txManager);
+                inventoryClient, paymentClient, outboxService, txManager, sweepLease);
     }
 
     // ---- helpers ----

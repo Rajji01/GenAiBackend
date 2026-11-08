@@ -274,7 +274,20 @@ review as advice:
   lock IS the lease, no leader election needed. Also fixed en route: the old self-invoked
   `protected @Transactional` methods were proxy-bypassed (decorative). Failure semantics unchanged
   (un-stamped row retries next tick; at-least-once + consumer dedup still the backstop). Booking
-  Docker-free tests 16/16 green. Recovery/auth-expiry sweeps still single-instance — flagged next.
+  Docker-free tests 16/16 green.
+- **Replica-safe sweeps (walk 16).** Recovery + auth-expiry sweeps now run on ONE replica per tick via
+  a hand-rolled ShedLock: a `scheduler_locks` lease table (V2 migration in booking AND payment — copied
+  per service deliberately) won by one atomic upsert whose WHERE only matches an expired lease; both
+  branches use the DB's `now()`, so replica clock skew is irrelevant. A lease (55s, under the 60s tick)
+  and NOT SKIP LOCKED row-claims, because the recovery sweep makes HTTP calls per row — row locks held
+  across network I/O are a lock-timeout storm waiting to happen; the outbox keeps row-claims, janitors
+  take the lease. Fail-closed on lock-table errors (skip the tick — a redundant janitor self-heals).
+  §9's breaks-first #3 (double-firing schedulers) closed end-to-end.
+- **`failure_reason` persisted (walk 17).** The Week-3 flag finally cleared: `markFailed(reason)` now
+  WRITES the reason (`V3__payment_failure_reason.sql`, nullable VARCHAR(256), clamped in the entity so
+  a chatty gateway decline can't turn a legal transition into a DB error) and `PaymentResponse` exposes
+  it — "WHY did payment 4711 fail?" is now a DB query, not a hunt through rotated logs. Old FAILED rows
+  stay honestly null (we never knew). payment 38/38 + booking subset 16/16 green after both walks.
 
 ## Post-Week-3 hardening (2026-09-20) — Flyway across all 4 services
 
