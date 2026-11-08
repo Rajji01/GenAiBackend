@@ -1410,6 +1410,29 @@
     <p class="iq-hint">Hint: /enrich mirrors a hard EXTERNAL quota (window = the provider's own accounting); /mcp protects OUR cheap capacity from a tool-looping agent (bucket = honest burst + bounded sustain) — the algorithm follows the abuse shape. JSON-RPC refusal keeps the client's wire layer coherent (same precedent as the auth error), id-correlated, exact Retry-After. 3 replicas = 3 private buckets = 3× the budget → state into Redis with refill+spend as ONE Lua script (atomicity); trade = a network hop per call + the fail-open (abuse guard) vs fail-closed (billing quota) decision when Redis dies. Anchor: LLD.md Card 2.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w9">
+    <h3>§3-14 · W9 — Merchant normalization (one payee, one identity)</h3>
+    <span class="iq-anchor">files: <code>merchant_norm.py</code>, <code>insights.py</code> (merge), <code>tests/test_merchant_norm.py</code>, <code>dsa/design/TopKFrequent.java</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> Trace <code>canonicalize("  Swiggy, PVT. LTD ")</code> step by step. Then: why does <code>"Coffee Co Roasters"</code> keep its "co", and what does <code>canonicalize("Co.")</code> return — and why NOT the empty string?</p>
+    <p class="iq-hint">Hint: casefold → punctuation to spaces → split → pop TRAILING suffixes only (ltd, then pvt) → "swiggy". Mid-name "co" isn't trailing, survives. "Co." → all tokens are suffix-shaped → fallback to the pre-strip tokens ("co") — an empty key would merge every suffix-named merchant into one phantom payee.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · the floor-placement trap</span>
+    <p class="iq-question"><strong>Q2.</strong> Walk 5 did <code>HAVING count &ge; N</code> in SQL; Walk 9 moved the floor to Python. Why is that move FORCED by normalization, and what still runs in the DB? Give the concrete failure if the floor had stayed in SQL.</p>
+    <p class="iq-hint">Hint: the grouping key is now COMPUTED (canonicalize), which SQL can't apply — "Swiggy" (2) and "SWIGGY Ltd" (2) would each die at HAVING ≥ 3 before uniting into the real 4-sighting payee: the subscription stays invisible, the exact bug the walk fixes. The DB still collapses rows → per-spelling groups (the heavy part); Python merges a handful of groups and THEN applies the floor.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · product + DSA bridge</span>
+    <p class="iq-question"><strong>Q3.</strong> Why return BOTH <code>merchant</code> (display) and <code>merchant_key</code>, why is fuzzy matching deliberately NOT used, and — the DSA bridge — when the same "top merchants by count" question is asked over a STREAM instead of a table, what structure answers it and at what complexity?</p>
+    <p class="iq-hint">Hint: keys are for grouping, never for showing (a mangled lowercase key in the UI reads as a bug; display = most-frequent real spelling, deterministic tie-break). Fuzzy matching would silently merge distinct payees ("HDFC"/"IDFC") — a false merge corrupts the data, a missed merge just under-counts; the honest upgrade is a curated canonical map (MDM). Stream version: MIN-heap of size k, O(n log k) — root is the weakest of the best-k; see <code>dsa/design/TopKFrequent.java</code> for the three-way ladder (sort / heap / bucket).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

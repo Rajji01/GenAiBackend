@@ -175,10 +175,20 @@ lands in a weekly / fortnightly / monthly band). Query params: `min_occurrences`
 invariant #1), unlike the open `/stats` aggregate.
 
 **Deliberately a frequency/cadence signal, not a spend signal** — this table has no amount column by
-design ("no tool sums money", P5). **Honest limits (rule 3-6):** the cadence is the *mean* interval, so
+design ("no tool sums money", P5). **Honest limit (rule 3-6):** the cadence is the *mean* interval, so
 a bursty merchant and a cleanly-monthly one with the same span read alike — true periodicity needs the
-per-gap variance; and merchant identity is the raw `merchant` string, so two spellings read as two
-payees (merchant normalization is its own backlog item). Both flagged, neither hidden.
+per-gap variance. Flagged, not hidden.
+
+**Merchant normalization (Walk 9 — the walk-5 flagged gap, closed).** "Swiggy" (2 charges) +
+"SWIGGY Ltd" (2 charges) is ONE monthly payee at 4 occurrences — raw-string grouping showed two
+sub-threshold payees and missed the subscription entirely. `merchant_norm.canonicalize()` (casefold →
+punctuation → trailing legal suffixes stripped, with an only-a-suffix fallback) now merges the DB's
+per-spelling groups at read time, zero schema change; the recurrence floor is judged **after** the
+merge (in SQL `HAVING`, both halves would die before uniting). Responses carry both: `merchant` = a
+real spelling the user has seen (most frequent variant, deterministic tie-break) and `merchant_key` =
+the grouping key. **Honest limit:** token-level normalization, NOT entity resolution — "Netflix India"
+≠ "Netflix", aliases stay apart; the production upgrade is a curated canonical-merchant map (its own
+system, not faked here with fuzzy matching).
 
 **`GET /insights/stopped` — the proactive sibling (churned-subscription signal).** A recurring payee
 whose silence exceeds `overdue_factor` × its OWN mean cadence (default 2× — one missed cycle is a late

@@ -36,6 +36,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from narration_enrichment import db as db_module
+from narration_enrichment import merchant_norm
 
 # The smallest count we are willing to call "recurring" at all — two hits is a
 # coincidence, three is a pattern. Callers may raise min_occurrences, but the
@@ -92,22 +93,56 @@ def recurring_merchants(
     if window_days is not None:
         since = datetime.now(timezone.utc) - timedelta(days=window_days)
 
-    rows = db_module.get_recurring_merchants(db, min_count=min_occurrences, since=since)
+    # Walk 9 — fetch EVERY per-raw-string group (min_count=1) and merge by
+    # canonical merchant key here. The recurrence floor is judged AFTER the
+    # merge, deliberately: with HAVING >= N in SQL, "Swiggy" (2) and
+    # "SWIGGY Ltd" (2) would both be dropped before they could unite into
+    # the one 4-sighting payee they really are. The DB still does the heavy
+    # lifting (rows -> groups); Python merges the few groups normalization
+    # unites (groups ≤ distinct raw spellings, small by construction).
+    rows = db_module.get_recurring_merchants(db, min_count=1, since=since)
 
-    insights: list[dict] = []
+    merged: dict[str, dict] = {}
     for merchant, occurrences, first_seen, last_seen, categories_csv in rows:
+        key = merchant_norm.canonicalize(merchant)
         first_seen = _as_aware(first_seen)
         last_seen = _as_aware(last_seen)
+        categories = {c for c in (categories_csv or "").split(",") if c}
+        group = merged.get(key)
+        if group is None:
+            merged[key] = {
+                "variants": {merchant: occurrences},
+                "occurrences": occurrences,
+                "first_seen": first_seen,
+                "last_seen": last_seen,
+                "categories": set(categories),
+            }
+        else:
+            group["variants"][merchant] = group["variants"].get(merchant, 0) + occurrences
+            group["occurrences"] += occurrences
+            group["first_seen"] = min(group["first_seen"], first_seen)
+            group["last_seen"] = max(group["last_seen"], last_seen)
+            group["categories"] |= categories
+
+    insights: list[dict] = []
+    for key, group in merged.items():
+        occurrences = group["occurrences"]
+        if occurrences < min_occurrences:
+            continue  # the floor, applied post-merge (see note above)
+        first_seen, last_seen = group["first_seen"], group["last_seen"]
         span_days = max(0.0, (last_seen - first_seen).total_seconds() / _SECONDS_PER_DAY)
         # Mean gap between consecutive sightings. None for a single sighting
         # (can't happen under min_occurrences>=2, but the guard keeps the
         # arithmetic honest if the floor ever changes).
         avg_interval_days = span_days / (occurrences - 1) if occurrences > 1 else None
-        categories = sorted({c for c in (categories_csv or "").split(",") if c})
 
         insights.append(
             {
-                "merchant": merchant,
+                # SHOW a real spelling the user has seen (most frequent raw
+                # variant, deterministic tie-break) — the canonical key is
+                # for GROUPING, exposed separately for API consumers.
+                "merchant": merchant_norm.display_name(group["variants"]),
+                "merchant_key": key,
                 "occurrences": occurrences,
                 "first_seen": first_seen,
                 "last_seen": last_seen,
@@ -115,7 +150,7 @@ def recurring_merchants(
                 "avg_interval_days": (
                     round(avg_interval_days, 2) if avg_interval_days is not None else None
                 ),
-                "categories": categories,
+                "categories": sorted(group["categories"]),
                 # The soft hint: enough sightings AND a mean cadence that lands
                 # in a human-schedule band. Deliberately conservative — a false
                 # "subscription" label is worse than a missed one here.
@@ -125,6 +160,8 @@ def recurring_merchants(
                 ),
             }
         )
+    # Same contract as before the merge: newest-active first.
+    insights.sort(key=lambda m: m["last_seen"], reverse=True)
     return insights
 
 
@@ -172,6 +209,7 @@ def stopped_recurring(
         stopped.append(
             {
                 "merchant": payee["merchant"],
+                "merchant_key": payee["merchant_key"],
                 "occurrences": payee["occurrences"],
                 "last_seen": payee["last_seen"],
                 "avg_interval_days": cadence,

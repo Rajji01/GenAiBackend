@@ -153,6 +153,9 @@ class RecurringMerchant(BaseModel):
     amount column by design ("no tool sums money", P5)."""
 
     merchant: str
+    # Walk 9 — the canonical grouping key ("swiggy" unites "Swiggy" +
+    # "SWIGGY Ltd"); `merchant` stays a real spelling the user has seen.
+    merchant_key: str
     occurrences: int
     first_seen: datetime
     last_seen: datetime
@@ -181,6 +184,7 @@ class StoppedRecurringMerchant(BaseModel):
     cadence — 3.0 reads "three of its cycles have passed in silence"."""
 
     merchant: str
+    merchant_key: str
     occurrences: int
     last_seen: datetime
     avg_interval_days: float

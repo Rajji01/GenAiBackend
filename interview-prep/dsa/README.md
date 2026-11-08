@@ -69,3 +69,18 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
   `LinkedHashMap(cap, 0.75f, true)` + `removeEldestEntry`.
 
 Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note inline at top.
+
+**#2 · [2026-11-08] Top-K Frequent Elements (LC347)** — [`design/TopKFrequent.java`](design/TopKFrequent.java)
+(compiled + self-asserting `main` run green — heap AND bucket variants)
+- **Pattern:** top-k ⇒ **MIN-heap of size k** (the root is the weakest of the best-k; a
+  newcomer only has to beat the root). O(n log k) — the answer when k << n or data streams.
+- **The three-way ladder to recite:** sort-all O(n log n) → min-heap O(n log k) → bucket-sort
+  by count O(n) (counts bounded by n). Name all three, then justify the heap for streaming /
+  bounded memory.
+- **Gotchas pinned by the self-asserts:** (1) MIN-heap not max (max-of-all is the complexity
+  you were asked to beat), (2) evict only when size > k (off-by-one drops a winner — pinned by
+  the late-arriving heavy-hitter case), (3) ties: LC accepts any; determinism needs a secondary
+  key — say it unprompted.
+- **Repo echoes:** THE insights question — "top merchants by count" (`/stats` category
+  breakdown, walk-5 recurring view: SQL GROUP BY does the counting, this is its in-memory
+  twin); walk-9 `display_name` is the tie-break rule made explicit ((count, alpha)).
