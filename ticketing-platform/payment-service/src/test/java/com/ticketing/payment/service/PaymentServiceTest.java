@@ -53,7 +53,7 @@ class PaymentServiceTest {
         gateway = mock(PaymentGateway.class);
         txManager = mock(PlatformTransactionManager.class);
         PaymentProperties properties = new PaymentProperties(
-                new PaymentProperties.Auth(1), new PaymentProperties.Simulate(false, false));
+                new PaymentProperties.Auth(1), new PaymentProperties.Simulate(false, false), null);
         service = new PaymentService(repo, factory, properties, txManager);
         // Default: repo.save echoes its argument back (the state machine has
         // already mutated the entity in place before save is called).

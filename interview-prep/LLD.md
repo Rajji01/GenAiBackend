@@ -196,8 +196,43 @@ job"): "you scale to 3 pods — now your @Scheduled sweep fires 3× per tick. Fi
    confirm time, payment status). Cache projections, never decisions.
 
 **Cross-track twin:** the narration semantic cache is the same card with a different key function
-(cosine ≥ 0.985 instead of showId) and a different invalidation hard-part (no TTL yet — flagged).
-One concept, two shipped variants = the interview flex.
+(cosine ≥ 0.985 instead of showId) and a different invalidation hard-part (TTL + policy-version
+bust shipped walk 25). One concept, two shipped variants = the interview flex.
+
+---
+
+### Card 5 — "Design a webhook receiver" (§3-14 walk 26; shipped in `payment-service/webhook/`)
+
+**Anchors:** `WebhookSignatureVerifier.java` (Stripe scheme, openssl-parity-drilled) ·
+`WebhookController.java` (POST /webhooks/gateway) · `PaymentService.applyGatewayEvent`.
+
+**The threat model first (three attacks, three one-line defenses):**
+- **Forgery** — HMAC-SHA256 over `"<ts>.<raw body>"` with a shared secret; the body can't be swapped
+  under a valid signature because the signature covers the exact wire bytes.
+- **Replay** — the timestamp lives INSIDE the signed payload (can't be bumped without the secret) +
+  a tolerance window (300s); inside the window, replays die in the idempotent state machine.
+- **Timing probe** — `MessageDigest.isEqual`, never `String.equals`, on the signature compare.
+
+**The five receiver rules interviewers probe:**
+1. **Verify the RAW body.** Bind-to-DTO-then-reserialize verifies YOUR formatting, not theirs —
+   the classic broken implementation. `@RequestBody String`, parse only after the HMAC passes.
+2. **401 before parsing** — unauthenticated bytes never reach the JSON parser or the domain. One
+   uniform refusal body for missing/stale/forged (probing learns nothing — the auth-401 lesson).
+3. **ACK fast, 2xx generously.** Gateways redeliver non-2xx forever: an authentic-but-malformed
+   body or an unhandled event type gets logged + 200 (a 400 = infinite redelivery of a permanently
+   broken message). Heavy work goes async after the ack (here it's a fast state write; at scale,
+   enqueue).
+4. **Idempotent core, conflicts logged not forced.** Redelivery is a feature; absorbing it is your
+   job (state machine no-ops here; a real receiver also stores event ids — flagged §3-7). A webhook
+   that contradicts local state (`captured` vs our REFUNDED) is a RECONCILIATION item logged as
+   `webhook_state_conflict`, never force-applied — the two ledgers diverged and a human owns that.
+5. **Unknown `gatewayRef` is not an error** — the webhook can RACE your own commit (real gateways
+   fire fast); ack + log, the redelivery finds the committed row.
+
+**The question behind the question:** "why webhooks at all?" — polling the gateway for capture
+status burns rate limits and adds latency; the webhook is the gateway's outbox. Pair beats:
+delivery is at-least-once (hence idempotency), ordering is NOT guaranteed (hence state-machine
+guards, not sequence assumptions), and your availability becomes part of THEIR retry budget.
 
 ---
 

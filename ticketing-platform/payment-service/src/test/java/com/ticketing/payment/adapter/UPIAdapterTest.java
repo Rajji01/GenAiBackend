@@ -20,7 +20,7 @@ class UPIAdapterTest {
     private UPIAdapter adapter(boolean authFail, boolean captureFail) {
         return new UPIAdapter(new PaymentProperties(
                 new PaymentProperties.Auth(1),
-                new PaymentProperties.Simulate(authFail, captureFail)));
+                new PaymentProperties.Simulate(authFail, captureFail), null));
     }
 
     @Test

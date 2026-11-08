@@ -163,6 +163,79 @@ public class PaymentService {
         return PaymentResponse.from(final_);
     }
 
+    // §3-14 walk 26 — the webhook's landing pad. The GATEWAY tells us what
+    // happened to the money (async confirm, the real-gateway shape §9 #4);
+    // we move our state machine to match. No gateway call here — the event
+    // IS the gateway speaking.
+    //
+    // Idempotent by the state machine, not by an event table (§3-7 honesty:
+    // a real receiver also stores webhook event ids; here every transition
+    // is already an absorbing no-op on replay, so the table would add a
+    // second dedup layer with no new guarantee at this scale — flagged).
+    // CONFLICTS (webhook says captured, we say REFUNDED?) are never force-
+    // fixed: the gateway's ledger vs ours diverging is a reconciliation
+    // item for a human, logged loudly as webhook_state_conflict. Returning
+    // normally still ACKs the webhook — re-delivering it forever would not
+    // un-diverge the ledgers.
+    public String applyGatewayEvent(String type, String gatewayRef, String reason) {
+        Payment p = repo.findByGatewayRef(gatewayRef).orElse(null);
+        if (p == null) {
+            // Not ours (or not yet committed — the auth tx races the
+            // gateway's webhook in real life). Log + ack; the gateway's
+            // retry (next delivery) finds the committed row.
+            log.warn("webhook_unknown_gateway_ref type={} gatewayRef={}", type, gatewayRef);
+            return "unknown_ref";
+        }
+        final Long id = p.getId();
+        return switch (type) {
+            case "payment.captured" -> writeTx().execute(status -> {
+                Payment cur = repo.findById(id).orElseThrow();
+                if (cur.getStatus() == PaymentStatus.CAPTURED) {
+                    log.info("webhook_capture_idempotent paymentId={}", id);
+                    return "idempotent";
+                }
+                if (cur.getStatus() != PaymentStatus.AUTHORIZED) {
+                    log.warn("webhook_state_conflict type={} paymentId={} ourStatus={}",
+                            type, id, cur.getStatus());
+                    return "conflict";
+                }
+                cur.markCaptured();
+                repo.save(cur);
+                log.info("webhook_capture_confirmed paymentId={} gatewayRef={}", id, gatewayRef);
+                return "applied";
+            });
+            case "payment.capture_failed" -> writeTx().execute(status -> {
+                Payment cur = repo.findById(id).orElseThrow();
+                if (cur.getStatus() == PaymentStatus.FAILED) {
+                    log.info("webhook_fail_idempotent paymentId={}", id);
+                    return "idempotent";
+                }
+                if (cur.getStatus() != PaymentStatus.AUTHORIZED) {
+                    log.warn("webhook_state_conflict type={} paymentId={} ourStatus={}",
+                            type, id, cur.getStatus());
+                    return "conflict";
+                }
+                try {
+                    cur.markFailed(reason == null ? "gateway capture_failed" : reason);
+                } catch (IllegalStateException state) {
+                    log.warn("webhook_state_conflict type={} paymentId={} reason={}",
+                            type, id, state.getMessage());
+                    return "conflict";
+                }
+                repo.save(cur);
+                log.info("webhook_capture_failed_applied paymentId={} reason={}", id, reason);
+                return "applied";
+            });
+            default -> {
+                // Unknown event types get ACKED, not 400'd: gateways retry
+                // non-2xx responses forever, including for types you simply
+                // don't handle yet. Log it, move on, add the handler later.
+                log.info("webhook_type_ignored type={} gatewayRef={}", type, gatewayRef);
+                yield "ignored";
+            }
+        };
+    }
+
     // POST /payments/{id}/void — auth reversal for an unused authorization
     public PaymentResponse voidAuth(Long id) {
         Payment p = getRequired(id);

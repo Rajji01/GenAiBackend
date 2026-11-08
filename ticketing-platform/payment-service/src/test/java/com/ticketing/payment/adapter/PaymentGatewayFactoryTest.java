@@ -17,7 +17,7 @@ class PaymentGatewayFactoryTest {
 
     private static final PaymentProperties PROPS =
             new PaymentProperties(new PaymentProperties.Auth(1),
-                    new PaymentProperties.Simulate(false, false));
+                    new PaymentProperties.Simulate(false, false), null);
 
     @Test
     void forMethod_resolvesEachMethodToTheAdapterThatSupportsIt() {

@@ -17,4 +17,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     // Used by the auth-expiry sweep to void authorizations older than the
     // configured window (payment.auth.window-hours).
     List<Payment> findByStatusAndAuthorizedAtBefore(PaymentStatus status, Instant before);
+
+    // §3-14 walk 26 — webhook landing pad: the gateway speaks in ITS
+    // reference, not our payment id.
+    Optional<Payment> findByGatewayRef(String gatewayRef);
 }

@@ -43,6 +43,13 @@ payment:
     # gateways use 7 days; local dev uses 1 hour so the void path is
     # exercisable in a session. Set via env in real deployment.
     window-hours: ${PAYMENT_AUTH_WINDOW_HOURS:1}
+  webhook:
+    # §3-14 walk 26 — POST /webhooks/gateway signature verification
+    # (Stripe scheme: HMAC-SHA256 over "<ts>.<raw body>"). The local
+    # default secret is for the curl/openssl drill; real deployments
+    # inject WEBHOOK_SECRET (Secrets Manager, Week-4 pattern).
+    secret: ${WEBHOOK_SECRET:whsec_local_demo}
+    tolerance-seconds: ${WEBHOOK_TOLERANCE_SECONDS:300}
   simulate:
     # Failure-injection knobs, exercised by the Day 5 failure experiments.
     # None enabled in normal dev.

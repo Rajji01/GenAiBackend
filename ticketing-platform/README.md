@@ -296,6 +296,28 @@ easily hide the exact race condition this project exists to prevent.
   stops eating ticks, stays XLEN-visible, never silently dropped. DLQ growth is the one thing that
   pages a human; everything else self-heals (FDE.md S4 is this as the customer-ops story).
 
+- **Walk 26 — gateway webhook shape (§9 change #4, the receiver half).** `POST /webhooks/gateway`
+  (payment-service): Stripe-scheme signature — `X-Gateway-Signature = hex(HMAC-SHA256(secret,
+  "<X-Gateway-Timestamp>.<raw body>"))`, secret `payment.webhook.secret` (env `WEBHOOK_SECRET`,
+  local default `whsec_local_demo`), ±300s replay window, constant-time compare
+  (`MessageDigest.isEqual`), **verified on the RAW body before any parsing** (bind-then-reserialize
+  verifies your formatting, not theirs — the classic broken receiver). Events
+  `payment.captured` / `payment.capture_failed` land in `PaymentService.applyGatewayEvent`:
+  AUTHORIZED moves, replays absorb idempotently, contradictions log `webhook_state_conflict` (a
+  reconciliation item, never force-applied), unknown types/refs ACK + log (non-2xx = the gateway
+  redelivers forever). **Verified:** payment suite 38/38 green; the shipped verifier run standalone —
+  7 asserts + **byte-for-byte openssl parity** (`bccf2f39…` both sides). Postman folder 4 gained a
+  signed webhook request (pre-request script computes the HMAC live via CryptoJS). curl twin:
+
+  ```bash
+  TS=$(date +%s); BODY='{"type":"payment.captured","gatewayRef":"<from GET /payments/{id}>"}'
+  SIG=$(printf '%s' "$TS.$BODY" | openssl dgst -sha256 -hmac whsec_local_demo -r | cut -d' ' -f1)
+  curl -i -X POST localhost:8083/webhooks/gateway -H "Content-Type: application/json" \
+       -H "X-Gateway-Timestamp: $TS" -H "X-Gateway-Signature: $SIG" -d "$BODY"
+  ```
+
+  Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.
+
 - **Walk 21 — availability cache-aside + stampede defense (shipped).** `AvailabilityCache`
   (inventory): `GET /shows/{id}/seats/availability` now reads `avail:<showId>` first (TTL 3s + ≤500ms
   jitter, `inventory.cache.availability-ttl-ms`) — the UI's 5s poll × N viewers costs the DB

@@ -133,6 +133,48 @@
             "body": { "mode": "raw", "raw": "{\n  \"reason\": \"postman demo refund\"\n}" },
             "description": "Try refunding then capturing again — the state machine refuses. Try marking a CAPTURED payment failed — 'money has moved — use the refund path' (walks 12/17)."
           }
+        },
+        {
+          "name": "POST gateway webhook (signed — walk 26)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Stripe-scheme signature, computed live (CryptoJS ships with Postman):",
+                  "// sig = hex(HMAC-SHA256(secret, '<ts>.<raw body>'))",
+                  "const secret = 'whsec_local_demo';",
+                  "const ts = Math.floor(Date.now() / 1000).toString();",
+                  "const gatewayRef = pm.environment.get('gatewayRef') || 'UPI-REF-1';",
+                  "const body = JSON.stringify({ type: 'payment.captured', gatewayRef: gatewayRef });",
+                  "const sig = CryptoJS.HmacSHA256(ts + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "pm.variables.set('whTs', ts);",
+                  "pm.variables.set('whSig', sig);",
+                  "pm.variables.set('whBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('webhook accepted (2xx)', () => pm.response.to.be.success);",
+                  "// Now tamper: change one char in the body WITHOUT recomputing — expect 401."
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Gateway-Timestamp", "value": "{{whTs}}" },
+              { "key": "X-Gateway-Signature", "value": "{{whSig}}" }
+            ],
+            "url": "{{paymentUrl}}/webhooks/gateway",
+            "body": { "mode": "raw", "raw": "{{whBody}}" },
+            "description": "The async-confirm half of the real-gateway shape (§9 #4). Pre-request script signs the EXACT raw body with HMAC-SHA256 over '<ts>.<body>' (secret whsec_local_demo). Set env `gatewayRef` from a GET payment's gatewayRef, authorize first, then fire this: AUTHORIZED → CAPTURED via webhook. Fire again: result=idempotent. Tamper the signature header: 401. Wait 6+ minutes and resend the SAME ts/sig (set them as plain values): 401 replay-window refusal. curl twin: see ticketing README walk-26."
+          }
         }
       ]
     },

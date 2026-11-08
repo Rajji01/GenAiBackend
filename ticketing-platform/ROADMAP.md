@@ -430,6 +430,13 @@ sequencing survives this review, which is the best thing you can say about a roa
    (proxy-bypassed, documented at the call site). §9 breaks-first #3 fully closed.
 4. **Real gateway shape** — webhook endpoint + signature verify + async confirm + daily reconciliation
    against the gateway ledger (the "no lost money" soul needs an external-truth check).
+   **→ receiver half ✅ SHIPPED (walk 26):** `POST /webhooks/gateway` — Stripe-scheme HMAC over the
+   RAW body (`"<ts>.<body>"`), ±300s replay window, constant-time compare, 401-before-parse,
+   ack-generously (unknown types/refs logged + 200 — non-2xx means infinite redelivery), state
+   changes through `applyGatewayEvent` (idempotent; contradictions = `webhook_state_conflict`
+   reconciliation items, never force-applied). openssl-parity drilled + Postman signed request.
+   **Still open:** the daily reconciliation job against the gateway ledger (the external-truth
+   check) — a future walk.
 5. **p99 + saga-step metrics before scale** (→ **Week 11**) — you cannot tune what you can't see;
    the narration `/ops/llm` pattern is the template.
 
