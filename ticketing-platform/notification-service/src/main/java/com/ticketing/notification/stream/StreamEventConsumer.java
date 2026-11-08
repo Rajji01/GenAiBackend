@@ -7,8 +7,12 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.connection.stream.PendingMessage;
+import org.springframework.data.redis.connection.stream.PendingMessages;
 import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.ReadOffset;
@@ -21,6 +25,7 @@ import org.springframework.stereotype.Component;
 
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -52,18 +57,25 @@ import java.util.Map;
 // consumer stays the correctness story — exactly the lesson from the
 // HTTP era, unchanged.
 //
-// Honest limits (flagged, not faked — §3-7):
-//   - A consumer that dies PERMANENTLY strands its PEL (we re-read only
-//     our OWN pending). Real fix = XAUTOCLAIM sweep stealing entries idle
-//     > N ms — a future walk; locally, restarting with the same consumer
-//     name recovers (name = host:pid, stable per process lifetime only).
-//   - A record that FAILS persistently (DB down) retries every tick
-//     forever — correct for outages, unbounded for true poison. Real fix
-//     = park-after-N-deliveries using XPENDING's delivery counter.
-//   - MALFORMED records (missing eventId/type/payload) are the one case
-//     we do NOT retry: retrying can't fix a shape problem. They're copied
-//     to `ticketing.events.dlq` (a stream as its own dead-letter queue)
-//     and acked — visible via XLEN/XRANGE, never poisoning the tick.
+// Walk 24 closed the two limits walk 20 flagged:
+//   - DEAD-CONSUMER TAKEOVER: a consumer that dies permanently no longer
+//     strands its PEL. Each tick starts with an XPENDING scan; entries
+//     owned by ANOTHER consumer and idle > takeover-idle-ms are XCLAIMed
+//     to this consumer and processed. (XPENDING+XCLAIM is the canonical
+//     pre-6.2 pattern; Redis 6.2's XAUTOCLAIM fuses the two — the Spring
+//     Data API exposes pending()+claim(), so we compose them.) minIdleTime
+//     on the claim makes the steal RACY-SAFE: two replicas scanning the
+//     same entry — only one claim succeeds, the other gets an empty list.
+//   - PARK-AFTER-N (poison): the same XPENDING scan reads each entry's
+//     delivery COUNTER; past max-deliveries it is claimed, copied to
+//     `ticketing.events.dlq` with its count, and ACKed — a record that
+//     fails forever (bad FK, poison payload) stops eating every tick.
+//     Transient outages still retry: an outage's retries are SLOW (one
+//     per tick), so 5 deliveries ≈ 5+ seconds of failure, and the DLQ is
+//     visible (XLEN/XRANGE), never silent loss.
+// Still-honest limit: MALFORMED records (missing eventId/type/payload)
+// skip the counter and park immediately — retrying can't fix a shape
+// problem.
 @Component
 @ConditionalOnProperty(name = "notification.stream.enabled", havingValue = "true")
 public class StreamEventConsumer {
@@ -79,13 +91,25 @@ public class StreamEventConsumer {
 
     private final StringRedisTemplate redis;
     private final NotificationService service;
+    // Walk 24 — reliability knobs. Takeover idle must be comfortably above
+    // one poll interval (a HEALTHY consumer's in-flight work is "pending"
+    // too — stealing it early would double-process; dedup absorbs it, but
+    // the idle floor keeps the steal for actual corpses). Max deliveries:
+    // an outage retries once per tick, so 5 ≈ 5s of persistent failure
+    // before a record is declared poison and parked where XLEN can see it.
+    private final long takeoverIdleMs;
+    private final long maxDeliveries;
     // host:pid — unique per process, stable across ticks, so a restart of
     // the SAME process identity re-reads its own PEL.
     private final String consumerName = ManagementFactory.getRuntimeMXBean().getName();
 
-    public StreamEventConsumer(StringRedisTemplate redis, NotificationService service) {
+    public StreamEventConsumer(StringRedisTemplate redis, NotificationService service,
+                               @Value("${notification.stream.takeover-idle-ms:30000}") long takeoverIdleMs,
+                               @Value("${notification.stream.max-deliveries:5}") long maxDeliveries) {
         this.redis = redis;
         this.service = service;
+        this.takeoverIdleMs = takeoverIdleMs;
+        this.maxDeliveries = maxDeliveries;
     }
 
     @PostConstruct
@@ -114,6 +138,10 @@ public class StreamEventConsumer {
     @Scheduled(fixedDelayString = "${notification.stream.poll-interval-ms:1000}")
     public void poll() {
         try {
+            // Pass 0 (walk 24) — the group's pending ledger: park poison
+            // (delivery count past budget) and steal abandoned entries
+            // (another consumer's, idle past the takeover floor).
+            recoverPending();
             // Pass 1 — OUR unfinished business: entries delivered to this
             // consumer before a crash/failure and never acked.
             process(read(ReadOffset.from("0")));
@@ -123,6 +151,53 @@ public class StreamEventConsumer {
             // Redis unreachable. Nothing is lost — the stream holds the
             // backlog; next tick reads it. Degrade loudly, don't die.
             log.warn("stream_poll_failed group={} reason={}", GROUP, ex.getMessage());
+        }
+    }
+
+    /**
+     * One XPENDING scan per tick over the whole GROUP (every consumer's
+     * un-acked entries), two verdicts per entry:
+     *   poison  — deliveryCount > maxDeliveries → claim + DLQ + ack.
+     *   corpse  — someone ELSE's entry, idle > takeoverIdleMs → claim to
+     *             this consumer + process it right now.
+     * claim() carries minIdleTime, so two replicas racing for the same
+     * entry can't both win: the loser's claim returns empty and it simply
+     * moves on. Our OWN young pending is left alone — pass 1 handles it.
+     */
+    private void recoverPending() {
+        PendingMessages pending = redis.opsForStream()
+                .pending(STREAM_KEY, GROUP, Range.unbounded(), BATCH);
+        if (pending == null) {
+            return;
+        }
+        for (PendingMessage msg : pending) {
+            boolean mine = consumerName.equals(msg.getConsumerName());
+            long idleMs = msg.getElapsedTimeSinceLastDelivery().toMillis();
+
+            if (msg.getTotalDeliveryCount() > maxDeliveries) {
+                // Poison: claim it (even from ourselves — claim returns the
+                // record's VALUE, which the pending summary doesn't carry),
+                // park a copy in the DLQ stream, ack the original.
+                List<MapRecord<String, Object, Object>> claimed = redis.opsForStream()
+                        .claim(STREAM_KEY, GROUP, consumerName, Duration.ZERO, msg.getId());
+                for (MapRecord<String, Object, Object> record : claimed) {
+                    deadLetter(record, "max_deliveries_exceeded deliveries=" + msg.getTotalDeliveryCount());
+                }
+                continue;
+            }
+
+            if (!mine && idleMs >= takeoverIdleMs) {
+                // Corpse: its consumer hasn't touched it for the whole
+                // takeover window — most likely dead. Steal and process.
+                List<MapRecord<String, Object, Object>> claimed = redis.opsForStream()
+                        .claim(STREAM_KEY, GROUP, consumerName,
+                                Duration.ofMillis(takeoverIdleMs), msg.getId());
+                if (!claimed.isEmpty()) {
+                    log.info("stream_takeover recordId={} from={} idleMs={}",
+                            msg.getId(), msg.getConsumerName(), idleMs);
+                    process(claimed);
+                }
+            }
         }
     }
 
@@ -145,7 +220,7 @@ public class StreamEventConsumer {
             if (isBlank(eventId) || isBlank(eventType) || isBlank(payload)) {
                 // Shape problem — retrying can't fix it. Park in the DLQ
                 // stream + ack, so one bad record never wedges the tick.
-                deadLetter(record);
+                deadLetter(record, "malformed");
                 continue;
             }
 
@@ -170,15 +245,15 @@ public class StreamEventConsumer {
         }
     }
 
-    private void deadLetter(MapRecord<String, Object, Object> record) {
+    private void deadLetter(MapRecord<String, Object, Object> record, String reason) {
         try {
             java.util.LinkedHashMap<String, String> copy = new java.util.LinkedHashMap<>();
             record.getValue().forEach((k, v) -> copy.put(String.valueOf(k), String.valueOf(v)));
-            copy.put("dlqReason", "malformed");
+            copy.put("dlqReason", reason);
             copy.put("srcRecordId", record.getId().getValue());
             redis.opsForStream().add(DLQ_KEY, copy);
             redis.opsForStream().acknowledge(STREAM_KEY, GROUP, record.getId());
-            log.warn("stream_event_dead_lettered recordId={} dlq={}", record.getId(), DLQ_KEY);
+            log.warn("stream_event_dead_lettered recordId={} reason={} dlq={}", record.getId(), reason, DLQ_KEY);
         } catch (RuntimeException ex) {
             // DLQ write failed → do NOT ack; the record stays pending and
             // we try the park again next tick. Never drop silently.

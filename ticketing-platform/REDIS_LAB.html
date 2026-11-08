@@ -250,12 +250,17 @@
       idempotent <code>receive()</code> commits; malformed entries go to <code>ticketing.events.dlq</code>
       (a stream as its own dead-letter queue) instead of wedging the tick. Dedup-by-event_id stays THE
       correctness story — the transport changed, the idempotent consumer didn't.</p>
-      <div class="why-box"><div class="why-label">Honest limits (flagged, not faked — §3-7)</div>
-      A permanently-dead consumer strands its PEL (we re-read only our own; real fix = XAUTOCLAIM sweep —
-      future walk). Persistent processing failure retries forever (real fix = park-after-N via XPENDING's
-      delivery counter). And Redis Streams ≠ Kafka: MAXLEN trims history (replay is RECENT replay), durability
-      is RDB/AOF not a distributed commit log — right trade at this scale; at real scale the same SHAPE moves
-      to Kafka with the EventBus interface unchanged.</div>
+      <div class="why-box"><div class="why-label">Walk 24 closed walk 20's two flagged limits</div>
+      <b>Dead-consumer takeover:</b> har tick ek XPENDING scan — doosre consumer ki entry idle &gt; 30s
+      (takeover-idle-ms) → XCLAIM to self → process. minIdleTime claim ko race-safe banata hai: do replicas
+      ek hi corpse pe jhapte to sirf EK jeet-ta hai, loser ko khaali list (drill §6 mein live proof).
+      <b>Park-after-N (poison):</b> wahi scan delivery COUNTER padhta hai — max-deliveries (5) ke baad entry
+      claim + <code>ticketing.events.dlq</code> mein copy (reason + count ke saath) + ACK; hamesha-fail hone
+      wala record har tick khana band. Outage retries phir bhi chalte hain (1/tick → 5 deliveries ≈ 5s ki
+      sustained failure). <b>Ab bhi honest:</b> Redis Streams ≠ Kafka — MAXLEN history trim karta hai (replay =
+      RECENT replay), durability RDB/AOF hai, commit log nahi; asli scale pe wahi SHAPE Kafka mein jata hai,
+      EventBus interface unchanged. (XAUTOCLAIM = XPENDING+XCLAIM ka fused 6.2 command; Spring Data
+      pending()+claim() deta hai, isliye compose kiya.)</div>
     </section>
 
     <section id="drill" class="card concept">
@@ -330,6 +335,23 @@ $ $R PTTL avail:1      <span class="dim">→ 2276 (self-clean)</span>
 $ $R DEL avail:1 ; $R EXISTS avail:1   <span class="dim">→ 0 (agla read fresh truth bharega)</span>
 <span class="dim"># crashed winner? fill lock ki APNI TTL (2s) use free kar deti hai — lease, lock nahi:</span>
 $ $R SET avail:fill:9 1 NX PX 2000 ; $R PTTL avail:fill:9   <span class="dim">→ 1538</span></div></div>
+      <div class="field" style="margin-top:14px"><div class="field-label">6 · Takeover + poison parking, raw (walk 24 — ran 2026-11-08, real output)</div>
+      <div class="terminal"><span class="dim"># consumer-X ne 2 events padhe, ACK nahi kiya, phir "mar gaya":</span>
+$ $R XPENDING drill.events notification-service - + 10
+<span class="ok">…650-0 consumer-X idle=352 deliveries=1</span>
+<span class="ok">…988-0 consumer-X idle=352 deliveries=1</span>
+<span class="dim"># 1.2s baad consumer-Y corpse-steal karta hai (minIdleTime=1000):</span>
+$ $R XCLAIM drill.events notification-service consumer-Y 1000 …650-0
+<span class="ok">ev-A {"bookingId":7}</span>   <span class="dim">← claim VALUE ke saath lauta — seedha process karo</span>
+$ $R XPENDING … <span class="dim">→ …650-0 ab <b>consumer-Y</b>, deliveries=<b>2</b> (counter badha — park-after-N isi ko ginta hai)</span>
+<span class="dim"># race-safety: X zinda lauta, USI id pe minIdle=1000 ka claim — idle reset ho chuka:</span>
+$ $R XCLAIM drill.events notification-service consumer-X 1000 …650-0
+<span class="bad">(empty)</span>      <span class="dim">← loser ko kuch nahi — double-process impossible</span>
+<span class="dim"># poison parking (jo consumer deliveries&gt;5 pe karta hai): DLQ copy + ACK:</span>
+$ $R XADD drill.events.dlq '*' eventId ev-A dlqReason max_deliveries_exceeded srcRecordId …650-0
+$ $R XACK drill.events notification-service …650-0
+$ $R XPENDING drill.events notification-service   <span class="dim">→ 1 (sirf ev-B bacha)</span>
+$ $R XLEN drill.events.dlq                        <span class="dim">→ 1 (poison VISIBLE, silent loss nahi)</span></div></div>
     </section>
 
     <section id="iq" class="card concept">
@@ -390,6 +412,24 @@ $ $R SET avail:fill:9 1 NX PX 2000 ; $R PTTL avail:fill:9   <span class="dim">�
       wronger) → aur honest residue: classic cache-aside stale-SET race, TTL-bounded, versioned-CAS fix
       deliberately skip (staleness budget mein complexity ka cost justify nahi). <span class="mono">(anchors:
       AvailabilityCache.java, LLD.md Card 4, drill §5)</span></p></div>
+
+      <div class="concept-head" style="margin-top:22px"><span class="concept-stamp">IQ</span><span class="concept-title">Walk 24 — takeover + poison ke 3 Qs</span></div>
+      <div class="two-col">
+        <div class="mini-card"><h4>Q10 · easy</h4><p>takeover-idle-ms (30s) poll interval (1s) se itna
+        UPAR kyun hai? Agar 2s rakh dein to kaunsa healthy-consumer scenario galat "corpse" ban jata hai,
+        aur system phir bhi correct kyun rehta (kaun absorb karta hai)?
+        <span class="mono">(anchor: StreamEventConsumer ctor comment — "steal corpses, not coworkers")</span></p></div>
+        <div class="mini-card"><h4>Q11 · easy</h4><p>Do replicas ek hi abandoned entry pe ek saath XCLAIM
+        maarte hain — double-processing kyun nahi hoti? minIdleTime kya mechanism deta hai, aur loser ko
+        kya milta hai? <span class="mono">(anchor: recoverPending() javadoc + drill §6 ki empty-claim line)</span></p></div>
+      </div>
+      <div class="mini-card" style="margin-top:14px"><h4>Q12 · conceptual (the separator)</h4><p>"Tumhare
+      queue consumer mein ek message hamesha fail hota hai — kya hota hai?" Expected beats: poison vs outage
+      alag karo (outage = sab fail, poison = EK fail) → retry budget delivery COUNTER se (XPENDING), time se
+      nahi → park visible DLQ mein reason+count ke saath (silent drop kabhi nahi) → DLQ growth hi woh cheez
+      hai jo HUMAN ko page karti hai (baaki sab self-heals — ghost-hunting killer) → aur SQS/Kafka twin
+      batao: SQS redrive-policy maxReceiveCount = yahi park-after-N, managed; Kafka mein khud banana padta
+      hai. <span class="mono">(anchors: recoverPending(), FDE.md S4, narration P4 ka DB-DEAD vs SQS-DLQ)</span></p></div>
     </section>
   </main>
 </div>

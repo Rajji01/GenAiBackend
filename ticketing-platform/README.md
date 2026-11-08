@@ -287,6 +287,14 @@ easily hide the exact race condition this project exists to prevent.
   **Live-drilled on the real container** (work-split / XPENDING / PEL re-read / second-group fan-out —
   transcript in `REDIS_LAB.html` drill §3); booking Docker-free suite 16/16 + notification compile clean.
   Flip locally: `OUTBOX_TRANSPORT=stream` + `NOTIFICATION_STREAM_ENABLED=true`.
+  **Walk 24 closed both flags:** each tick now opens with an **XPENDING scan** over the whole group —
+  (a) **dead-consumer takeover**: another consumer's entry idle > `takeover-idle-ms` (30s ≫ the 1s
+  poll, so we steal corpses, not coworkers) is XCLAIMed to this consumer and processed; `minIdleTime`
+  makes racing replicas safe (one wins, the loser's claim returns empty — live-proven, drill §6);
+  (b) **park-after-N**: past `max-deliveries` (5 ≈ 5s of persistent failure at one retry/tick) the
+  entry is claimed, copied to `ticketing.events.dlq` with reason + delivery count, and ACKed — poison
+  stops eating ticks, stays XLEN-visible, never silently dropped. DLQ growth is the one thing that
+  pages a human; everything else self-heals (FDE.md S4 is this as the customer-ops story).
 
 - **Walk 21 — availability cache-aside + stampede defense (shipped).** `AvailabilityCache`
   (inventory): `GET /shows/{id}/seats/availability` now reads `avail:<showId>` first (TTL 3s + ≤500ms

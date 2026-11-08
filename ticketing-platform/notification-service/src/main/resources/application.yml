@@ -41,6 +41,13 @@ notification:
     # matter which door an event (or its duplicate) comes through.
     enabled: ${NOTIFICATION_STREAM_ENABLED:false}
     poll-interval-ms: ${NOTIFICATION_STREAM_POLL_MS:1000}
+    # Walk 24 — pending-ledger recovery. takeover-idle must sit well above
+    # the poll interval (a healthy consumer's in-flight entry is "pending"
+    # too; steal corpses, not coworkers). max-deliveries: retries are one
+    # per tick, so 5 ≈ 5s of persistent failure before the record is
+    # declared poison and parked in ticketing.events.dlq (XLEN-visible).
+    takeover-idle-ms: ${NOTIFICATION_STREAM_TAKEOVER_IDLE_MS:30000}
+    max-deliveries: ${NOTIFICATION_STREAM_MAX_DELIVERIES:5}
 
 management:
   endpoints:

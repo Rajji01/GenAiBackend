@@ -61,6 +61,7 @@ Walk it as an FDE would, in this order (each maps to real code already built):
 | S1 | Deploy enrichment+dispute platform for a fintech (the anchor, above) | P2/P3/P4/P5/P6 | drafted 2026-10-25 |
 | S2 | Customer's data is 10× dirtier than demo — how do you not lose rows? | P4 idempotency + DLQ + sweep | stub — expand next FDE walk |
 | **S3** | **"The customer wants their OWN AI agent (Claude Desktop / a copilot they're building) to query our platform — not use our UI."** | MCP arc (§3H) | **drafted 2026-11-03** ↓ |
+| **S4** | **"You put a queue between the customer's services — now THEY have to operate it at 3am."** | Redis Streams EventBus (ticketing walks 20+24) | **drafted 2026-11-08** ↓ |
 | _…_ | _next walk adds one_ | | |
 
 ### S3 — "expose the platform to the customer's own agent" (the MCP/FDE scenario)
@@ -94,6 +95,37 @@ feature list:
 **Why this is a strong FDE signal:** it's the exact 2025 "integrate our AI into the customer's
 AI" ask, and it shows product-sense (they need API/agent access, not another UI) + security
 instinct (blast radius first) + honest scoping — the three things the interview actually tests.
+
+### S4 — "you gave them a queue; now teach them to run it" (the event-bus ops scenario)
+
+> *You decoupled booking→notification with a stream at the customer's site. Three weeks later their
+> on-call pages you: "notifications stopped." What did you leave behind so THEY could answer that
+> without you?*
+
+The FDE point: shipping the queue is the easy half; shipping its **observability + self-healing
+story** is what makes it survive your departure. Anchored to shipped code (ticketing walks 20+24):
+
+**The 3-question triage you teach them (each one command):**
+1. `XLEN ticketing.events` — is the producer even producing? (Outbox retries mean a Redis outage
+   DELAYS, never loses — check booking's `event_publish_failed` log next.)
+2. `XPENDING ticketing.events notification-service` — delivered-but-not-done. A big pending count
+   with one consumer name = a dead replica (self-heals: takeover steals entries idle > 30s);
+   growing counts across ALL consumers = their DB is down (self-heals on recovery: un-acked work
+   re-reads from PEL every tick).
+3. `XLEN ticketing.events.dlq` + `XRANGE` — the parked poison, each entry carrying `dlqReason` +
+   `srcRecordId` + its delivery count. DLQ growth is the ONE thing that pages a human; everything
+   above self-heals.
+
+**What self-heals (say it to kill ghost-hunting, the RUNBOOK.md lesson):** consumer crash
+mid-record (PEL re-read), consumer dead permanently (XPENDING+XCLAIM takeover, minIdleTime makes
+racing replicas safe), transient DB outage (retry per tick under the delivery budget), duplicate
+delivery anywhere (dedup-by-event_id). **What doesn't:** a poison record (parked after 5
+deliveries, visible, waits for a human), Redis losing unpersisted data (RDB/AOF honesty — at this
+customer's scale, acceptable; at the next scale, the EventBus interface is the Kafka migration).
+
+**The leave-behind artifact:** this table IS the runbook page — symptom → command → "self-heals
+or pages". Same embed-trilogy move as the narration RUNBOOK.md, applied to infrastructure you
+introduced.
 
 ## Compliance / data-residency (shipped — `pii.py`)
 **The question a fintech customer asks first:** "when you send our statements to a third-party LLM,
