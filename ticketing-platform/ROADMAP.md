@@ -392,8 +392,12 @@ sequencing survives this review, which is the best thing you can say about a roa
    503/429 + Retry-After (→ **Week 8**; the exact H4/token-bucket lesson, already built once here).
    **→ in-flight half ✅ SHIPPED same-day (walk 14): `LoadShedFilter`** — Semaphore cap (default 16,
    `booking.shed.inflight-cap`), write-path only (GETs stay open so users poll instead of re-submit),
-   RFC-7807 503 + Retry-After written at the filter layer, slot finally-released. Per-client rate
-   limit stays a Week-8 leg.
+   RFC-7807 503 + Retry-After written at the filter layer, slot finally-released.
+   **→ per-client half ✅ SHIPPED (Redis walk): `RateLimitFilter` + `RedisRateLimiter`** — distributed
+   token bucket as ONE atomic Lua script in Redis (capacity 10 / 2 per sec per client, Redis TIME as
+   the single clock, 429 + exact Retry-After, fail-open on Redis errors with the shed as backstop).
+   Live-drilled on the local container; see `REDIS_LAB.html`. Front-door guards COMPLETE: both §9
+   change-#2 halves now exist.
 3. **Make schedulers replica-safe** — `FOR UPDATE SKIP LOCKED` on outbox/sweep queries (or leader
    election) BEFORE the first scale-out, not after the first double-fire incident.
    **→ outbox half ✅ SHIPPED same-day (walk 15):** `claimUnpublished` (PESSIMISTIC_WRITE +

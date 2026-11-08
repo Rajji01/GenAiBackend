@@ -7,6 +7,14 @@ spring:
   application:
     name: booking-service
 
+  data:
+    redis:
+      # §3-14 Redis walk: shared per-client rate-limit state lives here
+      # (see booking.ratelimit below). Same local Redis as inventory's
+      # seat locks — different key namespaces (rl:bookings:* vs hold:*).
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
   datasource:
     # Own database — database-per-service. Same Postgres server as
     # inventory in local dev (one container is cheaper than two on this
@@ -67,6 +75,15 @@ booking:
     # 2 minutes — the sweep never touches a booking younger than that,
     # so it can't race an in-flight saga.
     sweep-interval-ms: ${RECOVERY_SWEEP_INTERVAL_MS:60000}
+  shed:
+    # §3-14 walk 14: total in-flight cap on POST /bookings (503 overflow).
+    inflight-cap: ${BOOKING_INFLIGHT_CAP:16}
+  ratelimit:
+    # §3-14 Redis walk: PER-CLIENT token bucket on POST /bookings (429
+    # overflow), state in Redis so every replica shares one budget per
+    # client. capacity = honest burst, refill = sustained ceiling.
+    capacity: ${BOOKING_RL_CAPACITY:10}
+    refill-per-sec: ${BOOKING_RL_REFILL_PER_SEC:2}
 
 # Retry + circuit breaker on outgoing HTTP calls. TWO independent
 # instances so payment being unhealthy doesn't open inventory's CB and

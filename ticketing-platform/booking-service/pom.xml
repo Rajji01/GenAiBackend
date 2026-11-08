@@ -19,13 +19,22 @@
 	</properties>
 
 	<dependencies>
-		<!-- Week 2 Day 2: REST + JPA (Postgres) + validation. Deliberately no
-		     Redis dependency: booking-service has no ephemeral state of its own;
-		     any hold-like semantics live in inventory-service. Adding Redis here
-		     "because inventory has it" would be a resource we don't need. -->
+		<!-- Week 2 Day 2: REST + JPA (Postgres) + validation.
+		     The Week-2 note here used to say "deliberately no Redis — booking
+		     has no ephemeral state of its own." That reasoning HELD until the
+		     Redis walk (§3-14, 2026-11-08) gave booking a state that genuinely
+		     must be SHARED across replicas: the per-client rate-limit budget
+		     on POST /bookings. An in-process limiter multiplies the limit by
+		     the replica count (each pod its own budget) — the §9 review's
+		     Week-8 leg needs Redis + an atomic Lua script, so the dependency
+		     is now earned, not cargo-culted. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-web</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

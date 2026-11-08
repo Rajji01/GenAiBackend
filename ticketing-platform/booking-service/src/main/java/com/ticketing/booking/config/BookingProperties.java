@@ -14,7 +14,8 @@ public record BookingProperties(
         Notification notification,
         Outbox outbox,
         Recovery recovery,
-        Shed shed
+        Shed shed,
+        RateLimit ratelimit
 ) {
 
     public BookingProperties {
@@ -23,6 +24,19 @@ public record BookingProperties(
         // constructor never runs. Default it here so the filter can trust
         // `shed().inflightCap()` unconditionally.
         if (shed == null) shed = new Shed(0);
+        if (ratelimit == null) ratelimit = new RateLimit(0, 0);
+    }
+
+    // §3-14 Redis walk — per-client token bucket on POST /bookings, state in
+    // REDIS (shared across replicas; an in-process budget would multiply the
+    // limit by the replica count). Capacity = honest burst (a user confirming
+    // a group booking fires a few posts); refill = sustained ceiling. A
+    // scripted scalper replaying POST in a loop exhausts only ITS bucket.
+    public record RateLimit(int capacity, double refillPerSec) {
+        public RateLimit {
+            if (capacity <= 0) capacity = 10;
+            if (refillPerSec <= 0) refillPerSec = 2.0;
+        }
     }
 
     // §3-14 ticketing walk 14 — the front-door in-flight cap (the Phase-1

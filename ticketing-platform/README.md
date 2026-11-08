@@ -252,6 +252,27 @@ easily hide the exact race condition this project exists to prevent.
   booking, so this is a lost booking, not an oversell. The clean fix is
   to delete the key in an `afterCommit` callback.
 
+## Redis walk + the integration layer (2026-11-08, Rajat's ask: "Redis ache se, scenario-basis, locally testable + React + Postman")
+
+- **Per-client distributed rate limiter on POST /bookings (the §9/Week-8 leg, shipped).**
+  `RateLimitFilter` (@Order 3, after correlation→shed) → `RedisRateLimiter` → ONE atomic Lua script
+  (`redis/rate_limit_token_bucket.lua`): lazy-refill token bucket (capacity 10 burst, 2/s sustained,
+  `booking.ratelimit.*`), state in REDIS so N replicas share one budget per client — in-process would
+  multiply the limit by the replica count. Redis's own clock (TIME) inside the script; 429 + exact
+  Retry-After from the fractional balance; **fail-OPEN** on Redis errors (abuse guard, not billing —
+  the walk-14 shed still bounds damage). **Live-verified on a real local container:** burst → refusal
+  with fractional balance → refill → per-client isolation → TTL self-clean (output in `REDIS_LAB.html`).
+- **`REDIS_LAB.html` (new Corner Notes showcase):** the 4 Redis jobs in this platform scenario-by-scenario
+  (SETNX seat locks ✅, Lua bucket ✅, cache-aside ⏳, Streams-vs-PubSub ⏳), the live drill with real
+  output + copy-paste commands, and 3 interview Qs. Start Redis: `docker compose up -d redis`.
+- **Postman collection (`postman/`):** all 4 services + the saga flow + idempotent-retry demo + the
+  429 drill (Collection Runner recipe) + redis-cli recipes. Import both JSONs, hit Send.
+- **React frontend (`frontend/`, TicketDesk):** dark SPA driving the real stack through a Vite proxy
+  (no CORS anywhere — the proxy is the local API-gateway stand-in): live seat grid, saga status
+  timeline (poll-don't-resubmit), outbox-fed notifications, 4-service health dots, and a ⚡ flash-sale
+  button that fires 15 parallel POSTs and renders the 201/409/429/503 histogram from real status codes.
+  Build verified (`npm run build`, Vite 4 — Node 16 on this machine).
+
 ## Post-review hardening (2026-11-08, §3-14 walks) — the §9 review's own top fixes, shipped
 
 The Phase-1 Architecture Review (`ROADMAP.md` §9) ranked what breaks first under a flash sale and
