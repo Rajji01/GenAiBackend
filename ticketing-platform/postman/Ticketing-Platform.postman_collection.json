@@ -1,0 +1,181 @@
+{
+  "info": {
+    "name": "Ticketing Platform (local)",
+    "description": "All four services + the demo flows. Import this + Local.postman_environment.json, select the 'Ticketing Local' environment, start the stack (see ticketing-platform/README: docker compose up -d postgres redis, then ./mvnw spring-boot:run per service), and run top to bottom.\n\nFolders:\n1. Health — is everything up?\n2. Inventory — seat availability + the raw hold/confirm/release primitives\n3. Booking saga — the real flow: create (saves bookingId), idempotent retry, status poll\n4. Payment — authorize/capture/void/refund primitives (normally driven BY the saga)\n5. Notification — what the outbox delivered downstream\n6. Redis drills — per-client 429 rate limit + in-flight 503 shed, live",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1 · Health",
+      "item": [
+        { "name": "inventory /actuator/health", "request": { "method": "GET", "url": "{{inventoryUrl}}/actuator/health" } },
+        { "name": "booking /actuator/health", "request": { "method": "GET", "url": "{{bookingUrl}}/actuator/health" } },
+        { "name": "payment /actuator/health", "request": { "method": "GET", "url": "{{paymentUrl}}/actuator/health" } },
+        { "name": "notification /actuator/health", "request": { "method": "GET", "url": "{{notificationUrl}}/actuator/health" } }
+      ]
+    },
+    {
+      "name": "2 · Inventory",
+      "item": [
+        {
+          "name": "GET seat availability (show {{showId}})",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 + seats array', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });"
+          ], "type": "text/javascript" } }],
+          "request": { "method": "GET", "url": "{{inventoryUrl}}/shows/{{showId}}/seats/availability" }
+        },
+        {
+          "name": "POST hold seat 1 (raw primitive)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{inventoryUrl}}/shows/{{showId}}/seats/1/hold",
+            "body": { "mode": "raw", "raw": "{\n  \"holderId\": \"{{holderId}}\"\n}" },
+            "description": "Redis SETNX + TTL under the hood — run twice with a DIFFERENT holderId to see the 409 (seat already held). The booking saga normally drives this; calling it raw is how you poke the Week-1 two-tier oversell defense."
+          }
+        },
+        {
+          "name": "POST release seat 1",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{inventoryUrl}}/shows/{{showId}}/seats/1/release",
+            "body": { "mode": "raw", "raw": "{\n  \"holderId\": \"{{holderId}}\"\n}" }
+          }
+        },
+        {
+          "name": "POST confirm seat 1 (needs a live hold)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{inventoryUrl}}/shows/{{showId}}/seats/1/confirm",
+            "body": { "mode": "raw", "raw": "{\n  \"holderId\": \"{{holderId}}\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 · Booking saga (the real flow)",
+      "item": [
+        {
+          "name": "POST create booking (fresh key each send)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201 Created (fresh) or 200 (retry)', () => pm.expect([200, 201]).to.include(pm.response.code));",
+            "const b = pm.response.json();",
+            "if (b.bookingId) { pm.environment.set('bookingId', b.bookingId); }",
+            "pm.test('saga reached a real status', () => pm.expect(b.status).to.be.oneOf(['PENDING','SEATS_HELD','PAYMENT_INITIATED','CONFIRMED','FAILED']));"
+          ], "type": "text/javascript" } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" },
+              { "key": "X-Client-Id", "value": "{{clientId}}" }
+            ],
+            "url": "{{bookingUrl}}/bookings",
+            "body": { "mode": "raw", "raw": "{\n  \"showId\": {{showId}},\n  \"seatIds\": [2, 3],\n  \"holderId\": \"{{holderId}}\"\n}" },
+            "description": "Fires the whole sync saga: hold seats → authorize+capture payment → confirm seats → outbox event → notification. Saves bookingId to the environment. {{$guid}} = a fresh Idempotency-Key per send, so every send is a NEW booking (seats 2,3 will 409 once sold — switch seatIds or release them)."
+          }
+        },
+        {
+          "name": "POST same booking again = idempotent retry (200, same body)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('idempotent retry returns 200, not 201', () => pm.response.to.have.status(200));"
+          ], "type": "text/javascript" } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "postman-fixed-key-demo-1" },
+              { "key": "X-Client-Id", "value": "{{clientId}}" }
+            ],
+            "url": "{{bookingUrl}}/bookings",
+            "body": { "mode": "raw", "raw": "{\n  \"showId\": {{showId}},\n  \"seatIds\": [4],\n  \"holderId\": \"{{holderId}}\"\n}" },
+            "description": "FIXED Idempotency-Key: first send = 201 + does the work; every send after = 200 + the SAME booking back, no double-charge, no second saga. This is the Week-2 contract your payment gateway retry depends on."
+          }
+        },
+        {
+          "name": "GET booking status (poll during an incident!)",
+          "request": {
+            "method": "GET",
+            "url": "{{bookingUrl}}/bookings/{{bookingId}}",
+            "description": "GETs are deliberately NOT load-shed or rate-limited — during an incident users should poll this, not re-POST."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 · Payment (primitives — normally saga-driven)",
+      "item": [
+        {
+          "name": "POST authorize",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "const p = pm.response.json();",
+            "if (p.paymentId) { pm.environment.set('paymentId', p.paymentId); }"
+          ], "type": "text/javascript" } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{paymentUrl}}/payments",
+            "body": { "mode": "raw", "raw": "{\n  \"paymentSessionKey\": \"{{$guid}}\",\n  \"bookingId\": 999,\n  \"holderId\": \"{{holderId}}\",\n  \"amount\": 500.00,\n  \"currency\": \"INR\",\n  \"method\": \"UPI\"\n}" },
+            "description": "Two-step auth: this reserves. UPIAdapter simulates a decline for some holderIds — a declined payment comes back FAILED with failureReason persisted (walk 17)."
+          }
+        },
+        { "name": "GET payment (see failureReason if declined)", "request": { "method": "GET", "url": "{{paymentUrl}}/payments/{{paymentId}}" } },
+        { "name": "POST capture", "request": { "method": "POST", "url": "{{paymentUrl}}/payments/{{paymentId}}/capture", "description": "AUTHORIZED → CAPTURED. Try capturing twice: idempotent retry. Try capturing a FAILED one: 409 named-transition refusal." } },
+        { "name": "POST void (only before capture)", "request": { "method": "POST", "url": "{{paymentUrl}}/payments/{{paymentId}}/void" } },
+        {
+          "name": "POST refund (only after capture)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{paymentUrl}}/payments/{{paymentId}}/refund",
+            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"postman demo refund\"\n}" },
+            "description": "Try refunding then capturing again — the state machine refuses. Try marking a CAPTURED payment failed — 'money has moved — use the refund path' (walks 12/17)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 · Notification (what the outbox delivered)",
+      "item": [
+        { "name": "GET notifications by holder", "request": { "method": "GET", "url": "{{notificationUrl}}/notifications/holder/{{holderId}}", "description": "After a CONFIRMED booking, the outbox poller (SKIP LOCKED claim, walk 15) pushes BookingConfirmed here within ~2s. Dedup by event_id — a redelivered event appears ONCE." } },
+        { "name": "GET notifications by booking", "request": { "method": "GET", "url": "{{notificationUrl}}/notifications/booking/{{bookingId}}" } }
+      ]
+    },
+    {
+      "name": "6 · Redis drills (run these to SEE the guards)",
+      "item": [
+        {
+          "name": "429 drill — send 11+ times FAST (Runner: 15 iterations, 0ms delay)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "// First ~10 pass (burst capacity), then 429 with Retry-After.",
+            "if (pm.response.code === 429) {",
+            "  pm.test('429 carries Retry-After', () => pm.expect(pm.response.headers.get('Retry-After')).to.exist);",
+            "  console.log('RATE LIMITED — Retry-After: ' + pm.response.headers.get('Retry-After') + 's');",
+            "}"
+          ], "type": "text/javascript" } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" },
+              { "key": "X-Client-Id", "value": "scalper-bot-1" }
+            ],
+            "url": "{{bookingUrl}}/bookings",
+            "body": { "mode": "raw", "raw": "{\n  \"showId\": {{showId}},\n  \"seatIds\": [9],\n  \"holderId\": \"scalper\"\n}" },
+            "description": "Per-client token bucket in Redis (capacity 10, refill 2/s). Use Collection Runner: 15 iterations, 0ms delay → watch ~10×(201/409) then 429s. Change X-Client-Id back to {{clientId}} → instantly allowed again (per-client isolation). Watch it live: docker exec -it ticketing-platform-redis-1 redis-cli MONITOR"
+          }
+        },
+        {
+          "name": "Bucket state — what Redis holds for the scalper",
+          "request": {
+            "method": "GET",
+            "url": "{{bookingUrl}}/actuator/health",
+            "description": "Not an API call — a recipe. In a terminal:\n  docker exec -it ticketing-platform-redis-1 redis-cli\n  HGETALL rl:bookings:scalper-bot-1   ← tokens + ts\n  TTL rl:bookings:scalper-bot-1       ← self-cleaning idle bucket\n  KEYS rl:bookings:*                  ← every client with a bucket\n(The request above is just a placeholder so this note lives in the collection.)"
+          }
+        }
+      ]
+    }
+  ]
+}
