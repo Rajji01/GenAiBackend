@@ -161,4 +161,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 13 — The grader notebook (model-graded eval end-to-end)
+
+**Q1 (easy).** Notebook ke ek run me kitni API calls lagti hain, aur kaunse 3 "LLM roles" hain?
+<details><summary>answer</summary>7 calls: 1 dataset-generation + (3 solve + 3 grade). Roles: dataset-WRITER (`generate_dataset`), SOLVER (`run_prompt` — the prompt under test), GRADER (`grade_by_model` — LLM-as-judge). Same `chat()` helper, only the prompt differs.</details>
+
+**Q2 (easy).** Dataset ko `dataset.json` me likh ke wapas READ kyu karte hain, regenerate kyu nahi?
+<details><summary>answer</summary>Exam ko freeze karne ke liye. Prompt v1 vs v2 ka average tabhi comparable hai jab dono SAME cases pe chale. Har run pe naya dataset = alag exam = meaningless comparison. Generate once, run many.</details>
+
+**Q3 (conceptual).** Is run me generate hue dataset se `format` field gayab thi (prompt ne maangi thi). Ye kya sikhata hai, aur production fix kya hai?
+<details><summary>answer</summary>LLM-generated data ki SHAPE pe bharosa nahi kar sakte — instruction-following ≠ guarantee. Downstream jo bhi us field pe depend karta hai (L12 ka code grader validator pick karne ke liye) chupchap toot jata hai. Fix: generated output ko schema se VALIDATE karo (Pydantic/Instructor — P1 yahi karta hai har LLM output pe) aur fail-loudly (jaise `retrieval_eval.py` empty/unmatchable golden cases pe RAISE karta hai). Bonus beat: score field order bhi isi notebook ka insight — strengths/weaknesses/reasoning PEHLE, score LAST, warna judge ~6 pe anchor karta hai.</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->

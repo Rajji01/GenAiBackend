@@ -91,6 +91,7 @@ e.g. `gemini-2.5-flash` / `gemini-flash-latest`.
 | 10 | Running the eval (`run_prompt`/`run_test_case`/`run_eval`; placeholder grade) | [`10_run_eval_claude.py`](concepts/10_run_eval_claude.py) | [`10_run_eval.py`](concepts/10_run_eval.py) · [explainer](concepts/10_run_eval.md) | **`eval/run_eval.py` shape** (loop + grade + persist) | ✅ 2026-11-01 |
 | 11 | Model-based grading (code/model/human; structured verdict; reason-before-score) | [`11_model_grading_claude.py`](concepts/11_model_grading_claude.py) | [`11_model_grading.py`](concepts/11_model_grading.py) · [explainer](concepts/11_model_grading.md) | **P6 `dispute_judge.py`** (rubric + `==`-crosscheck, both grader types) | ✅ 2026-11-01 |
 | 12 | Code-based grading (JSON/Python/regex validators; combine code+model) | [`12_code_grading_claude.py`](concepts/12_code_grading_claude.py) | [`12_code_grading.py`](concepts/12_code_grading.py) · [explainer](concepts/12_code_grading.md) | P1 Pydantic = runtime code-grader; P6 `==` + rubric | ✅ 2026-11-01 |
+| 13 | **The grader notebook** — L09+L10+L11 as ONE pipeline (Rajat's run: avg 7.33) | [`001_prompt_evals_grader.ipynb`](001_prompt_evals_grader.ipynb) (the notebook itself) | compose 09+10+11 gemini files · [explainer](concepts/13_grader_notebook.md) | P6 `dispute_judge.py`; `faithfulness.py`; missing-`format` → Pydantic validation | ✅ 2026-11-09 |
 
 Interview Qs for all lessons: **[`INTERVIEW.md`](INTERVIEW.md)** (one common file).
 Issues hit while running lessons (what broke · why · fix): **[`JOURNAL.md`](JOURNAL.md)** (one common file).
