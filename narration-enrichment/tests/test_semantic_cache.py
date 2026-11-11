@@ -62,6 +62,9 @@ def _seed(db, narration, embedding, merchant="Swiggy", category="food_delivery",
 
 @pytest.fixture(autouse=True)
 def _harness(monkeypatch):
+    # conftest defaults the cache OFF for the whole suite (constant mock
+    # vectors false-hit it); THESE tests own their vectors, so turn it on.
+    monkeypatch.setattr(semantic_cache, "CACHE_ENABLED", True)
     with _engine.begin() as conn:
         conn.execute(Base.metadata.tables["enrichment_records"].delete())
     previous = app.dependency_overrides.get(get_db)

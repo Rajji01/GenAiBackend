@@ -1263,7 +1263,13 @@ def list_disputes_for_key(
     return (
         db.query(Dispute)
         .filter(Dispute.api_key_hash == api_key_hash)
-        .order_by(Dispute.created_at.desc())
+        # id as a tiebreaker: two disputes created in the same clock tick
+        # have equal created_at, and ORDER BY on a tie is engine-arbitrary —
+        # a list/pagination endpoint must return a DETERMINISTIC total
+        # order (live-caught as a once-in-three-runs suite flake,
+        # 2026-11-12). Within-tick "newest" is unknowable anyway; the
+        # contract is determinism, not sub-microsecond truth.
+        .order_by(Dispute.created_at.desc(), Dispute.id.desc())
         .limit(limit)
         .all()
     )

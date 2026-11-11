@@ -19,6 +19,14 @@ import os
 
 os.environ.setdefault("GEMINI_API_KEY", "test-key-never-sent-anywhere")
 
+# The suite mocks the embedding boundary with CONSTANT vectors, so two
+# completely different narrations look identical (cosine 1.0) to the
+# semantic cache — six unrelated tests false-hit it the first time the
+# full suite ran after the cache landed (2026-11-12). Default the cache
+# OFF for the suite via its ops kill-switch; tests/test_semantic_cache.py
+# re-enables it explicitly (it controls its own vectors).
+os.environ.setdefault("SEMANTIC_CACHE_ENABLED", "false")
+
 import pytest  # noqa: E402
 
 

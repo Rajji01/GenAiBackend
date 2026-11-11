@@ -61,6 +61,17 @@ CACHE_SIMILARITY_THRESHOLD = 0.985
 # honest default" pattern used across the module constants.
 CACHE_TTL_HOURS = float(os.getenv("SEMANTIC_CACHE_TTL_HOURS", "168"))
 
+# Ops kill-switch (walk 29). Every cache needs a no-deploy OFF lever: if a
+# bad threshold / stale-data incident ever surfaces, flip this env var and
+# restart — every request takes the normal LLM path again. Also what the
+# test suite uses: mocked embeddings return the SAME vector for different
+# texts, which makes cosine≈1.0 and would false-hit the cache (live-caught
+# 2026-11-12 — six unrelated tests failed through exactly this). conftest
+# defaults it off; the cache's own tests re-enable it explicitly.
+CACHE_ENABLED = os.getenv("SEMANTIC_CACHE_ENABLED", "true").strip().lower() not in {
+    "0", "false", "no", "off",
+}
+
 _stats = {"hits": 0, "misses": 0, "stale_skips": 0}
 
 
@@ -83,6 +94,11 @@ def lookup(
 ) -> tuple[TransactionEnrichment, float] | None:
     """Return (cached_result, similarity) for a near-identical past narration,
     or None (a miss — the caller proceeds to the normal LLM path). Never raises."""
+    if not CACHE_ENABLED:
+        # Disabled = every lookup is an honest miss; /ops/cache shows
+        # enabled=false so a 0% hit-rate explains itself.
+        _stats["misses"] += 1
+        return None
     if query_embedding is None:
         _stats["misses"] += 1
         return None
@@ -141,6 +157,7 @@ def get_stats() -> dict:
         "threshold": CACHE_SIMILARITY_THRESHOLD,
         "ttl_hours": CACHE_TTL_HOURS,
         "stale_skips": _stats["stale_skips"],
+        "enabled": CACHE_ENABLED,
     }
 
 

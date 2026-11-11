@@ -12,7 +12,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    # extra="ignore" because .env is a SHARED surface: the anthropic-course
+    # track keeps its ANTHROPIC_API_KEY in this same (gitignored) file by
+    # design, and this app must not refuse to boot over env vars that
+    # belong to a different consumer. Live-caught 2026-11-12: the default
+    # (forbid) made Settings() raise ValidationError on any machine whose
+    # .env carried the course key — app startup AND test collection died.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
 
     gemini_api_key: str
     model_name: str = "gemini-3.6-flash"

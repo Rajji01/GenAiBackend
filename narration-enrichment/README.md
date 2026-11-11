@@ -76,11 +76,14 @@ Then either:
 uv run pytest -v
 ```
 
-360 tests, no network calls, no API key required — the LLM and the
-embedding calls are both mocked out for every test that goes through the
-HTTP layer, and the database is swapped for an in-memory SQLite instance.
+**459 tests** (measured 2026-11-12), no network calls, no API key required — the
+LLM and the embedding calls are both mocked out for every test that goes through
+the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
-on a fresh clone with no `.env` file (the key is never sent anywhere).
+on a fresh clone with no `.env` file (the key is never sent anywhere), and
+defaults `SEMANTIC_CACHE_ENABLED=false` — the suite's constant mock embedding
+vectors would false-hit the semantic cache (any two texts look identical);
+`tests/test_semantic_cache.py` re-enables it and owns its vectors.
 
 ## Evaluate (costs real API quota — run manually, not in CI)
 
@@ -156,6 +159,10 @@ every ingest implicitly busts the whole cache, deliberately over-invalidating be
 costs more than a re-compute). `stale_skips` on `/ops/cache` separates freshness-misses from
 novel-text-misses. Design + remaining honest limits (`policy_citations` skipped on a hit;
 in-process counters): `SEMANTIC_CACHE_DESIGN.md`.
+
+**Kill-switch (walk 29):** `SEMANTIC_CACHE_ENABLED=false` + restart turns the cache off with
+no deploy — every request takes the normal LLM path, and `/ops/cache` reports `enabled=false`
+so a 0% hit-rate explains itself. The ops lever every cache needs (see `RUNBOOK.md` row 6).
 
 ## PII redaction (compliance guardrail)
 

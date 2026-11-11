@@ -150,6 +150,9 @@ class OpsCacheResponse(BaseModel):
     # candidate was skipped as stale (freshness-caused, not novel-text).
     ttl_hours: float
     stale_skips: int
+    # Walk 29 — the ops kill-switch (SEMANTIC_CACHE_ENABLED). false explains
+    # a 0% hit-rate at a glance during an incident.
+    enabled: bool
 
 
 class RecurringMerchant(BaseModel):

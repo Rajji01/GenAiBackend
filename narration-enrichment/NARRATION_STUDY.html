@@ -1502,6 +1502,29 @@
     <p class="iq-hint">Hint: TTL = time-blunt (drift bound, par policy change same-day miss nahi karta); version key = corpus state badla to bust — max(ingested_at) compare har ingest pe POORA cache bust karta hai (over-invalidation: jo answers us policy se unrelated the woh bhi gire) — par false-hit ka cost (galat enrichment silently served) re-compute ke cost se bahut bada hai, isliye over-invalidate sahi direction hai; per-entry dependency (kaunsa answer kaunsi policy pe tika tha) exact hota par tracking infrastructure is volume pe unjustified (§3-7). Senior move = ladder bolkar apna rung defend karna.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w29">
+    <h3>§3-14 · W29 — Suite restored + cache kill-switch (3 live-caught bugs)</h3>
+    <span class="iq-anchor">files: <code>config.py</code>, <code>semantic_cache.py</code>, <code>db.py</code>, <code>tests/conftest.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> Suite ke mocked embeddings "UPI/SWIGGY" aur "UPI/ZOMATO" dono ke liye <code>[0.1]*8</code> jaisa SAME vector dete hain. Trace karo: semantic cache in dono ko kya samjhega, kaunsa assert isse toota (<code>llm.call_count == 2</code> kyun 1 nikla), aur real embeddings ke saath ye kyun NAHI hota?</p>
+    <p class="iq-hint">Hint: same vector → cosine 1.0 ≥ 0.985 → doosri narration pehli ka stored result le gayi, LLM call bacha — par test "distinct narrations are not deduped" assert kar raha tha. Real embedding mein distinct text 0.985 cross nahi karta — false hit mock ka artifact hai, product ka bug nahi. Isliye fix = suite mein cache OFF (kill-switch), threshold ya code nahi badla.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Python basics</span>
+    <p class="iq-question"><strong>Q2.</strong> pydantic-settings mein <code>extra="forbid"</code> vs <code>extra="ignore"</code> ka fark kya hai, aur humara app kis exact sequence se boot pe marne laga tha? (.env mein kya aya tha, aur Settings() kahan call hota hai?)</p>
+    <p class="iq-hint">Hint: forbid = .env/env mein koi UNDECLARED key aayi to ValidationError. Course track ne ANTHROPIC_API_KEY .env mein daali (by design, §3-13) → db.py import-time par get_settings() → Settings() → extra_forbidden → app startup AUR test collection dono dead. ignore = declared fields uthao, baki chhodo — .env shared surface hai to yahi sahi posture.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Humne cache test-suite mein problem de rahi thi to use test mein disable kar diya" — ye jawab junior lagta hai. Is walk ka asli design-move kya tha jo same fix ko PROD feature banata hai? Aur disputes-list wala one-in-three-runs flake: root cause, fix, aur ye kyun kaha ki "within-tick newest unknowable hai, contract determinism hai"?</p>
+    <p class="iq-hint">Hint: kill-switch ek ops lever hai — koi bhi cache incident (bad threshold, stale serve) ab no-deploy OFF ho sakta hai, /ops/cache enabled=false khud explain karta hai; test suite bas isi lever ka pehla consumer hai. Flake: same-microsecond created_at tie par ORDER BY arbitrary — id tiebreaker total order deterministic banata hai (stable pagination ka requirement); sub-tick "kaun pehle tha" DB ke paas hai hi nahi, isliye contract honesty: determinism promise karo, sub-microsecond truth nahi.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>
