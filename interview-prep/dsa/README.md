@@ -39,7 +39,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 8 | Heap / priority queue | worker job prioritisation (conceptual) | 0 | not started |
 | 9 | Backtracking | — | 0 | not started |
 | 10 | Dynamic programming | — | 0 | not started |
-| 11 | Intervals | — | 0 | not started |
+| 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 2 | started (#6 Merge Intervals + Meeting Rooms II) |
 | 12 | Greedy | retry budget / load-shed decisions (shape) | 0 | not started |
 
 **Suggested order:** 1 → 2 → 3 → 5 → 4 → 6 → 7 → 8 → 11 → 12 → 9 → 10
@@ -131,3 +131,19 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
 - **Repo echoes:** notification dedup-by-event_id at scale — bloom in front makes "definitely new"
   (99.5% here) skip the SELECT; FP = one wasted SELECT, FN = impossible = no duplicate sneaks past.
   Same shape: username-taken, URL-crawled, SSTable pre-checks.
+
+**#6 · [2026-11-12] Merge Intervals (LC56) + Meeting Rooms II (LC253)** — [`intervals/MergeIntervals.java`](intervals/MergeIntervals.java)
+(compiled + self-asserting `main` run green — pattern #11 opened)
+- **Trigger:** "overlapping ranges" / "how many simultaneous" / "free slots" ⇒ **sort by start,
+  one linear walk**. Then two shapes: MERGE as you walk (union) or COUNT concurrent opens (sweep).
+- **merge():** overlap iff `next.start <= curEnd`; extend with `max(curEnd, e)`.
+  **minRooms():** sort `starts[]` and `ends[]` separately, two pointers; answer is the PEAK of the
+  running count, not the final value.
+- **Gotchas pinned by the self-asserts:** (1) input is NOT sorted — the sample passes without the
+  sort, hidden cases don't; (2) touching `[1,4],[4,5]` DOES merge (`<=`, say the assumption out
+  loud); (3) contained `[1,10],[2,3]` — `max()` or the end shrinks; (4) rooms tie: a meeting ending
+  at t frees its room BEFORE one starting at t (`end <= start` → free first), else back-to-back
+  wrongly needs 2 rooms.
+- **Repo echoes:** "do two holds on this seat overlap?" is merge()'s predicate (inventory hold
+  windows); Meeting Rooms II IS "peak concurrent in-flight" — the number the load-shed caps
+  (narration H4's 8, booking's 16) are sized against.
