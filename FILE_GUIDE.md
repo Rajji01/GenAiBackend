@@ -60,6 +60,7 @@ Added 2026-10-25 per **AGENTS.md §3-12** (the dual-mandate self-walk). Cross-tr
 | **`interview-prep/README.md`** | 🎯 Prep hub | The operating manual: the dual mandate (Job A harden-as-prod + Job B mine-artifacts), the 4 pillars, how they relate to the STUDY files, the status snapshot + index |
 | **`interview-prep/FDE.md`** | 🎯 Prep (FDE) | Forward Deployed Engineer: what an FDE is, the anchor fintech-deployment scenario (mapped to P2–P6), scenario bank, backlog (cost model, runbook, demo script) |
 | **`interview-prep/GENAI.md`** | 🎯 Prep (GenAI) | GenAI-role Qs in interview shape: what's-asked ↔ what's-built topic map, the "hard bug" bank (real live-caught), backlog. Links down to `NARRATION_STUDY.html` |
+| **`interview-prep/GENAI_STUDY.html`** | 🎯 Prep (GenAI, study layer) | Basics→advanced GenAI interview companion (2026-11-11): 4 levels × 24 cards — easy-Hinglish + inline-SVG diagrams + tables + dry-runs (RRF/recall@k/cosine arithmetic) + "interview mein bol" one-liners + repo anchors |
 | **`interview-prep/HLD.md`** | 🎯 Prep (HLD) | System-design walkthrough index (per phase); the drafted "design a RAG system"; estimation drills |
 | **`interview-prep/LLD.md`** | 🎯 Prep (LLD) | Design-pattern catalog mapped to real repo files (Strategy/Adapter/Factory/Outbox/State machine/Circuit breaker…) + design prompts + SOLID backlog |
 | **`interview-prep/dsa/README.md`** | 🎯 Prep (DSA) | DSA track plan — pattern-wise (12 patterns, suggested order, repo echoes), the method, empty solved-log. Solutions land as `dsa/<pattern>/<problem>.java` |

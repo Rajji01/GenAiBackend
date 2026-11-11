@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GenAI Study</title>
+<style>
+  :root{
+    --bg:#f2faf7; --card:#ffffff; --ink:#15302a; --muted:#51706a;
+    --mint:#0e8f7e; --mint-soft:#d8f1ea; --amber:#b4690e; --amber-soft:#fdeeda;
+    --line:#cfe6df; --code-bg:#0f2b26; --code-ink:#d7f3ec;
+    --lvl1:#0e8f7e; --lvl2:#0b74a8; --lvl3:#8a5bd6; --lvl4:#c2452f;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0d1f1b; --card:#142b26; --ink:#dff3ec; --muted:#9dbfb6;
+      --mint:#3cc9b0; --mint-soft:#163d35; --amber:#e8a24e; --amber-soft:#3a2a14;
+      --line:#255248; --code-bg:#0a1a16; --code-ink:#cdeee4;
+      --lvl1:#3cc9b0; --lvl2:#5cb8e8; --lvl3:#b394ec; --lvl4:#ef8a73;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Georgia,'Times New Roman',serif;padding:0 16px}
+  .wrap{max-width:980px;margin:0 auto;padding:28px 0 80px}
+  header h1{font-size:30px;margin:0 0 6px}
+  header p.sub{color:var(--muted);margin:0 0 18px}
+  nav{position:sticky;top:0;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);z-index:5;display:flex;flex-wrap:wrap;gap:8px}
+  nav a{font:13px/1 Verdana,sans-serif;text-decoration:none;color:var(--mint);border:1px solid var(--line);border-radius:14px;padding:6px 10px;background:var(--card)}
+  h2.level{font-size:22px;margin:40px 0 4px;display:flex;align-items:center;gap:10px}
+  h2.level .chip{font:11px/1 Verdana,sans-serif;color:#fff;border-radius:10px;padding:4px 9px}
+  p.levelsub{color:var(--muted);margin:0 0 14px;font-size:14.5px}
+  .card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--mint);border-radius:10px;padding:16px 18px;margin:14px 0}
+  .card h3{margin:0 0 8px;font-size:18.5px}
+  .card h3 .qno{color:var(--muted);font:12px Verdana,sans-serif;margin-right:6px}
+  .ez{margin:8px 0}
+  .ez b.tag, .say b.tag, .anchor b.tag{font:11px/1 Verdana,sans-serif;letter-spacing:.4px;border-radius:4px;padding:2px 6px;margin-right:6px}
+  .ez b.tag{background:var(--mint-soft);color:var(--mint)}
+  .say{background:var(--amber-soft);border-radius:8px;padding:9px 12px;margin:10px 0}
+  .say b.tag{background:var(--amber);color:#fff}
+  .anchor{font-size:14px;color:var(--muted);margin:8px 0 0}
+  .anchor b.tag{background:var(--line);color:var(--ink)}
+  .anchor code{font-size:13px}
+  pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:12px 14px;overflow-x:auto;font:13.5px/1.55 Consolas,Menlo,monospace}
+  code{font-family:Consolas,Menlo,monospace;font-size:14px;background:var(--mint-soft);border-radius:4px;padding:1px 5px}
+  pre code{background:none;padding:0}
+  table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14.5px}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:var(--mint-soft);font-family:Verdana,sans-serif;font-size:12.5px}
+  .dia{margin:12px 0;overflow-x:auto}
+  .dia svg{display:block;max-width:100%}
+  .dia text{font:12.5px Verdana,sans-serif;fill:var(--ink)}
+  .dia .box{fill:var(--mint-soft);stroke:var(--mint);stroke-width:1.4;rx:7}
+  .dia .warn{fill:var(--amber-soft);stroke:var(--amber)}
+  .dia .arrow{stroke:var(--muted);stroke-width:1.6;fill:none;marker-end:url(#ah)}
+  .dia .lbl{fill:var(--muted);font-size:11px}
+  .foot{color:var(--muted);font-size:13.5px;border-top:1px solid var(--line);margin-top:48px;padding-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>🧠 GenAI Interview Study — basics se advanced tak</h1>
+  <p class="sub">Rajat ka study companion · ek topic = ek card: <b>easy way</b> samjhao → <b>diagram/table/dry-run</b> dekho → <b>"interview mein bol"</b> line yaad karo → repo ke <b>asli code</b> pe jaake chhoo ke dekho. Role-shaped Q-map ke liye <code>GENAI.md</code>; per-day Qs <code>NARRATION_STUDY.html</code> mein.</p>
+</header>
+
+<nav>
+  <a href="#l1">L1 Foundations</a>
+  <a href="#l2">L2 Core techniques</a>
+  <a href="#l3">L3 Real systems</a>
+  <a href="#l4">L4 Production</a>
+</nav>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <marker id="ah" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#51706a"/></marker>
+</defs></svg>
+
+<!-- ============================================================ LEVEL 1 -->
+<h2 class="level" id="l1"><span class="chip" style="background:var(--lvl1)">LEVEL 1</span> Foundations — ye clear nahi to kuch clear nahi</h2>
+<p class="levelsub">Fresher-round se lekar har interview ka opening. Har card 60-second answer banne layak hai.</p>
+
+<div class="card">
+  <h3><span class="qno">1.</span>LLM kya hai? (next-token prediction)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> LLM ek <b>agla-token predictor</b> hai — ab tak ke text ko dekh ke "agla tukda kya hoga" ki probability nikalta hai, ek token choose karta hai, use input mein JOD deta hai, aur phir se predict karta hai. Loop chalta rehta hai jab tak stop/max_tokens nahi aata. "Soch" jaisi jo cheez dikhti hai wo isi loop ka emergent result hai — training mein internet-scale text pe yahi ek kaam seekha hai.</p>
+  <div class="dia"><svg viewBox="0 0 820 120" role="img" aria-label="autoregressive loop">
+    <rect class="box" x="10" y="38" width="180" height="44" rx="7"/><text x="100" y="64" text-anchor="middle">"Mera UPI payment ___"</text>
+    <rect class="box" x="250" y="38" width="130" height="44" rx="7"/><text x="315" y="64" text-anchor="middle">LLM</text>
+    <rect class="box" x="440" y="10" width="170" height="30" rx="7"/><text x="525" y="30" text-anchor="middle">"fail" → p=0.62 ✔</text>
+    <rect class="box warn" x="440" y="48" width="170" height="30" rx="7"/><text x="525" y="68" text-anchor="middle">"ho" → p=0.21</text>
+    <rect class="box warn" x="440" y="86" width="170" height="30" rx="7"/><text x="525" y="106" text-anchor="middle">"ruk" → p=0.04 …</text>
+    <path class="arrow" d="M190 60 H245"/><path class="arrow" d="M380 60 H435"/>
+    <path class="arrow" d="M610 25 C 700 25 700 118 390 118 C 180 118 100 110 100 86"/>
+    <text class="lbl" x="660" y="88">chosen token wapas input mein → repeat</text>
+  </svg></div>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "LLM autoregressive next-token predictor hai — har output token ek naya forward pass hai. Isi se saare practical truths nikalte hain: output token-by-token (isliye streaming natural hai), lambi output = zyada latency + cost, aur model apne pichhle tokens ko bhi input ki tarah padhta hai (isliye chain-of-thought kaam karti hai)."</p>
+  <p class="anchor"><b class="tag">REPO</b> har API call isi loop pe baithti hai — <code>narration-enrichment/src/.../service.py</code> ki enrich call se lekar course ke <code>anthropic-course/concepts/01_first_request_claude.py</code> tak.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">2.</span>Tokens — currency of everything (cost, limits, latency)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Model words nahi, <b>tokens</b> dekhta hai — subword tukde jo tokenizer banata hai. English mein ~4 characters ≈ 1 token; Hinglish/Hindi mein zyada tokens lagte hain (tokenizer unpe kam train hua). Billing, context limit, rate limit — SAB tokens mein hai, isliye "prompt chhota karo" seedha paisa bachata hai.</p>
+  <pre><code>DRY RUN — "Transaction failed at HDFC ATM"
+tokenizer (illustrative split): ["Trans","action"," failed"," at"," HD","FC"," ATM"]  ≈ 7 tokens
+exact split model-tokenizer pe depend karta hai — gin ke kabhi mat bolna, "roughly" bolna.
+Pricing hamesha (input tokens × in-rate) + (output tokens × out-rate); output rate zyada hota hai.</code></pre>
+  <table>
+    <tr><th>Cheez</th><th>Tokens se rishta</th></tr>
+    <tr><td>Cost</td><td>input + output alag rates; output mehenga (har token ek forward pass)</td></tr>
+    <tr><td>Context window</td><td>input + output ka TOTAL budget — RAG chunks isi mein ghuste hain</td></tr>
+    <tr><td>Latency</td><td>output tokens × per-token time; TTFT (first token) alag metric hai</td></tr>
+    <tr><td>Rate limits</td><td>providers TPM (tokens/min) bhi cap karte hain, sirf RPM nahi</td></tr>
+  </table>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Tokens LLM-land ki currency hai — cost, context, latency, rate-limit sab usi mein. Isliye prod mein token telemetry pehla observability kaam hai: bina measured tokens ke cost-optimization andhera-tir hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>telemetry.py</code> + <code>llm_calls</code> table — har wire attempt ke real usage tokens ek row; <code>GET /ops/llm</code> = the bill.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">3.</span>Context window vs max_tokens</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> <b>Context window</b> = model ki total "table space" (input + output milake, e.g. 200K). <b>max_tokens</b> = tune OUTPUT pe lagayi hui cap. Dono alag hain: context bada hone se model sab kuch yaad nahi "rakhta" — beech ka content dhundhla pad sakta hai (lost-in-the-middle), isliye RAG mein best chunks ko top/bottom pe rakhna matter karta hai. max_tokens chhota rakhna cost-guard hai, par itna chhota nahi ki answer truncate ho jaye — truncated JSON parse hoke galat bhi ho sakta hai.</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Context window shared budget hai input+output ka; max_tokens sirf output ki cap. Prod bug jo maine khud dekha: eval mein max_tokens tight rakho to grader ko adhura code milta hai aur score galat girta hai — limits bhi test karne ki cheez hain."</p>
+  <p class="anchor"><b class="tag">REPO</b> course L13 (<code>anthropic-course/concepts/13_grader_notebook.md</code>) — max_tokens=1000 kyun zaroori tha wala beat.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">4.</span>Temperature &amp; sampling — randomness ka dial</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Step 1 ke probability distribution se token CHOOSE kaise ho — yahi sampling hai. <b>Temperature 0</b> ≈ hamesha top token (greedy, repeatable-ish); <b>1</b> = distribution jaisi hai waisi (creative, vary karega). top_p/top_k distribution ko pehle trim karte hain. Classification/extraction jaise "ek hi sahi jawab" kaam = low temp; brainstorm/writing = high.</p>
+  <table>
+    <tr><th></th><th>temp ≈ 0</th><th>temp ≈ 1</th></tr>
+    <tr><td>Behaviour</td><td>deterministic-ish, safe, repetitive</td><td>varied, surprising, kabhi off-rail</td></tr>
+    <tr><td>Use</td><td>extraction, classification, evals, code</td><td>ideation, writing, synthetic data diversity</td></tr>
+    <tr><td>Gotcha</td><td>temp 0 bhi 100% deterministic NAHI (batching/floating point)</td><td>eval scores unstable — compare karna mushkil</td></tr>
+  </table>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Temperature output distribution ko sharp ya flat karta hai. Aur ek fresh fact: naye Claude models ne temperature hata hi diya hai — 400 milta hai — kyunki provider ab sampling khud own karta hai; yani 'knob hai to hamesha rahega' assume mat karo."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>anthropic-course/concepts/04_temperature.md</code> — Gemini live demo + Claude-5 ka honest 400.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">5.</span>Stateless API + roles — "model yaad kyu nahi rakhta?"</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> API ko koi "session" yaad NAHI rehta — har call fresh hai. Multi-turn chat ka matlab: <b>tum poori history har baar wapas bhejte ho</b> (user/assistant messages ki list). <b>system</b> prompt alag top-level param hai — role/rules set karta hai, conversation ka hissa nahi. Isliye "memory" app ki zimmedari hai: DB mein turns rakho, cap karo, wapas bhejo.</p>
+  <div class="dia"><svg viewBox="0 0 820 150" role="img" aria-label="stateless multi-turn">
+    <rect class="box" x="10" y="12" width="200" height="126" rx="7"/><text x="110" y="34" text-anchor="middle" style="font-weight:bold">App ka DB (truth)</text>
+    <text x="24" y="60">turn1: user "hi"</text><text x="24" y="80">turn2: asst "hello!"</text><text x="24" y="100">turn3: user "aur bata"</text>
+    <rect class="box" x="330" y="40" width="220" height="60" rx="7"/><text x="440" y="64" text-anchor="middle">Request = system +</text><text x="440" y="84" text-anchor="middle">[turn1, turn2, turn3]</text>
+    <rect class="box" x="640" y="40" width="150" height="60" rx="7"/><text x="715" y="75" text-anchor="middle">LLM (fresh har baar)</text>
+    <path class="arrow" d="M210 70 H325"/><path class="arrow" d="M550 70 H635"/>
+    <text class="lbl" x="230" y="60">POORI history</text><text class="lbl" x="562" y="60">stateless</text>
+  </svg></div>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "LLM API stateless hai — conversation ILLUSION hai jo client banata hai poori history resend karke. Iske 2 corollary: (1) memory = app-side design decision (hum last N=6 turns cap karte hain, warna har turn pe cost badhta jata hai), (2) har turn pe PURANE tokens dobara bill hote hain — lambi chat quadratic-ish mehengi hoti hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> P3 chat — <code>chat_sessions</code>/<code>chat_turns</code> tables + memory-cap N=6 (<code>chat_service.py</code>).</p>
+</div>
+
+<!-- ============================================================ LEVEL 2 -->
+<h2 class="level" id="l2"><span class="chip" style="background:var(--lvl2)">LEVEL 2</span> Core techniques — jo har GenAI role mein daily chalti hain</h2>
+<p class="levelsub">Prompting → structured output → embeddings → RAG → hybrid → cache. Ye ladder hi "GenAI engineer" ka core hai.</p>
+
+<div class="card">
+  <h3><span class="qno">6.</span>Prompt engineering — contract likho, wish mat karo</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Achha prompt = <b>output CONTRACT</b>: kya format, kya allowed values, kya NAHI karna. Techniques: <b>few-shot</b> (2-3 examples dikha do — shape copy hota hai), <b>chain-of-thought</b> ("pehle reason karo" — model apna reasoning khud padhta hai to answer sudharta hai), <b>role/system</b> (standards set karta hai). Golden rule: jo cheez CODE check kar sakta hai, use prompt pe mat chhodo — validate karo.</p>
+  <pre><code>DRY RUN — same task, do prompt:
+WISH:     "Is transaction ka sentiment batao: {text}"
+          → "This transaction seems negative because..."   ❌ parse kaise karu?
+CONTRACT: "Classify sentiment. Respond with exactly one word:
+           positive, negative, or neutral. No other text."
+          → "negative"                                      ✔ == se grade ho gaya</code></pre>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Prompt ko main API contract ki tarah treat karta hu — enum values, format, counter-examples. Aur prompt change ko kabhi 'feels better' se judge nahi karta — golden dataset pe score compare karta hu (eval-first)."</p>
+  <p class="anchor"><b class="tag">REPO</b> course L07 (code-graded eval loop) + P1 ka system prompt jisme category enum pinned hai.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">7.</span>Structured output — JSON jo kabhi toot-ta nahi</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> LLM se free text lena aur regex se JSON nikalna = flaky. Ladder: (1) prompt mein "JSON only", (2) provider JSON-mode / prefill+stop trick, (3) <b>BEST = schema-validated</b>: Pydantic model do, library (Instructor) LLM output ko validate karti hai, galat aya to validation error WAPAS model ko bhej ke retry — "self-healing JSON". Output ka type ab code mein guaranteed hai.</p>
+  <div class="dia"><svg viewBox="0 0 820 100" role="img" aria-label="validate-retry loop">
+    <rect class="box" x="10" y="30" width="120" height="40" rx="7"/><text x="70" y="55" text-anchor="middle">prompt</text>
+    <rect class="box" x="190" y="30" width="110" height="40" rx="7"/><text x="245" y="55" text-anchor="middle">LLM</text>
+    <rect class="box" x="360" y="30" width="190" height="40" rx="7"/><text x="455" y="55" text-anchor="middle">Pydantic validate</text>
+    <rect class="box" x="640" y="30" width="150" height="40" rx="7"/><text x="715" y="55" text-anchor="middle">typed object ✔</text>
+    <path class="arrow" d="M130 50 H185"/><path class="arrow" d="M300 50 H355"/><path class="arrow" d="M550 50 H635"/>
+    <path class="arrow" d="M455 70 C 455 98 245 98 245 72"/><text class="lbl" x="300" y="92">invalid → error + retry (bounded)</text>
+  </svg></div>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Main schema-first jata hu: Pydantic + Instructor. Validation sirf parse nahi — business rules bhi (enum, ranges). Aur ye runtime CODE-GRADER bhi hai: invalid shape production mein ghus hi nahi sakta. Retry bounded rakhta hu aur sirf transient errors pe."</p>
+  <p class="anchor"><b class="tag">REPO</b> P1 core — <code>schemas.py</code> + Instructor; live-caught bug: <code>InstructorRetryException</code> har failure ko wrap karta hai, asli cause <code>exc.__cause__</code> mein (503 ko 422 mat batao).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">8.</span>Embeddings &amp; cosine similarity — meaning ko numbers banana</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Embedding = text ka <b>vector</b> (numbers ki list, e.g. 256-dim) jisme paas wale vectors = paas wale meanings. "UPI payment failed" aur "transaction declined" ke vectors ka angle chhota hoga. <b>Cosine similarity</b> = unke angle ka cos (1 = same direction, 0 = unrelated). Search ka matlab: query embed karo, stored vectors se cosine nikalo, top-k lo.</p>
+  <pre><code>DRY RUN — 2-D toy vectors (real mein 256+ dims, math same):
+A = (1.0, 0.0)          "upi payment failed"
+B = (0.8, 0.6)  |B|=1   "transaction declined"
+C = (0.0, 1.0)          "pizza recipe"
+cos(A,B) = (1×0.8 + 0×0.6) / (1×1) = 0.80   → kaafi similar ✔
+cos(A,C) = (1×0 + 0×1)             = 0.00   → unrelated ✘
+Threshold ka game: humne semantic-cache mein 0.985 rakha — "lagbhag wahi sentence",
+0.80 wala "same topic" hota, cache ke liye galat (false hit > recompute cost).</code></pre>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Embeddings semantic search ka engine hain, par do nuances senior-level hain: (1) task_type asymmetry — query aur document ke embeddings alag mode se banate hain, (2) threshold use-case ka function hai: retrieval 0.7 chalega, cache-reuse 0.985 chahiye."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>rag.py</code> — gemini-embedding-001, 256-dim, pure-Python cosine (numpy deliberately nahi — §3-7); <code>semantic_cache.py</code> ka 0.985.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">9.</span>RAG end-to-end — poora pipeline ek nazar mein</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> RAG = model ko ratta nahi, <b>open-book exam</b>. Do phases: <b>INGEST</b> (docs → chunks → embeddings → store) ek baar; <b>QUERY</b> (question embed → top-k similar chunks → prompt mein daal ke LLM se answer + citations) har request pe. Kyun: model ka knowledge frozen/generic hai — TUMHARA private, taaza data usme nahi; RAG bina retraining ke wo laata hai, aur "kahan se aya" (citation) bhi deta hai.</p>
+  <div class="dia"><svg viewBox="0 0 820 190" role="img" aria-label="rag pipeline">
+    <text class="lbl" x="10" y="18">INGEST (ek baar)</text>
+    <rect class="box" x="10" y="26" width="110" height="38" rx="7"/><text x="65" y="50" text-anchor="middle">policy docs</text>
+    <rect class="box" x="170" y="26" width="100" height="38" rx="7"/><text x="220" y="50" text-anchor="middle">chunker</text>
+    <rect class="box" x="320" y="26" width="110" height="38" rx="7"/><text x="375" y="50" text-anchor="middle">embed har chunk</text>
+    <rect class="box" x="480" y="26" width="130" height="38" rx="7"/><text x="545" y="50" text-anchor="middle">store (vec + text)</text>
+    <path class="arrow" d="M120 45 H165"/><path class="arrow" d="M270 45 H315"/><path class="arrow" d="M430 45 H475"/>
+    <text class="lbl" x="10" y="106">QUERY (har request)</text>
+    <rect class="box" x="10" y="114" width="100" height="38" rx="7"/><text x="60" y="138" text-anchor="middle">question</text>
+    <rect class="box" x="160" y="114" width="100" height="38" rx="7"/><text x="210" y="138" text-anchor="middle">embed</text>
+    <rect class="box" x="310" y="114" width="150" height="38" rx="7"/><text x="385" y="138" text-anchor="middle">top-k by cosine</text>
+    <rect class="box" x="510" y="114" width="170" height="38" rx="7"/><text x="595" y="138" text-anchor="middle">prompt = Q + chunks</text>
+    <rect class="box warn" x="720" y="114" width="90" height="38" rx="7"/><text x="765" y="138" text-anchor="middle">LLM</text>
+    <path class="arrow" d="M110 133 H155"/><path class="arrow" d="M260 133 H305"/><path class="arrow" d="M460 133 H505"/><path class="arrow" d="M680 133 H715"/>
+    <path class="arrow" d="M545 64 V96 C545 110 480 100 462 112"/>
+    <text class="lbl" x="620" y="175">answer + EARNED citations</text>
+  </svg></div>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "RAG = retrieval + grounding + citations. Mera ek hard rule: citations EARNED hote hain — LLM jo citation claim kare use main code mein ground-truth retrieved-set se OVERWRITE karta hu, taaki hallucinated citation kabhi bahar na jaye. Aur retrieval degrade-not-fail hai: embedding down ho to 200 hi jata hai, bina grounding ke, 500 nahi."</p>
+  <p class="anchor"><b class="tag">REPO</b> P2 pura arc — <code>chunker</code>, <code>POST /policies/ingest</code> (idempotent-by-checksum), earned-citations regression test; P3 chat same pattern.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">10.</span>Chunking — kitne tukde, kaise tukde?</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Poora document embed karo to meaning average ho ke dhul jata hai; ek-ek line karo to context toot jata hai. Chunking beech ka raasta hai — retrieval ki UNIT define karta hai. Overlap isliye rakhte hain ki boundary pe baithi baat kisi ek chunk mein poori mile.</p>
+  <table>
+    <tr><th>Strategy</th><th>Kaise</th><th>Kab</th><th>Trade-off</th></tr>
+    <tr><td>Fixed-size + overlap</td><td>N chars/tokens, 10-20% overlap</td><td>default, logs/prose</td><td>semantic boundaries cut ho sakti hain</td></tr>
+    <tr><td>Structure-aware</td><td>heading/para/sentence pe todo</td><td>policies, docs, markdown</td><td>sizes uneven — kuch chunks bade</td></tr>
+    <tr><td>Semantic</td><td>topic-shift detect karke todo</td><td>high-value corpora</td><td>mehenga, overengineering ka khatra</td></tr>
+  </table>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Chunking retrieval ki unit decide karta hai — bahut bada to noise ghusta hai prompt mein, bahut chhota to context toot-ta hai. Main structure-aware + overlap se shuru karta hu aur retrieval EVAL (recall@k) se tune karta hu, intuition se nahi."</p>
+  <p class="anchor"><b class="tag">REPO</b> P2 D2 ka <code>chunker</code> — pure function, isliye unit-testable.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">11.</span>Hybrid search — dense + BM25 + RRF</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Dense (embeddings) <b>meaning</b> pakadta hai par <b>exact tokens</b> pe andha hai — "TXN-4812" ya "Section 7.2" jaise IDs embedding mein dhul jate hain. BM25 (lexical) exact tokens ka king hai par synonyms pe andha. <b>Hybrid</b> = dono chalao, results ko <b>RRF</b> (Reciprocal Rank Fusion) se jodo: score = Σ 1/(k + rank). Scores mix nahi karte (scales alag hain) — RANKS mix karte hain.</p>
+  <pre><code>DRY RUN — RRF with k=60:
+dense ranks :  docA=1, docB=2, docC=3
+bm25 ranks  :  docB=1, docD=2, docA=3
+RRF(A) = 1/(60+1) + 1/(60+3) = 0.01639 + 0.01587 = 0.03226
+RRF(B) = 1/(60+2) + 1/(60+1) = 0.01613 + 0.01639 = 0.03252  ← B jeeta
+RRF(C) = 0.01587 (sirf dense) · RRF(D) = 0.01613 (sirf bm25)
+Final: B, A, D, C — dono channels mein consistently achha != kisi ek mein top.
+Humne measure bhi kiya (walk 7): exact-token+semantic pair pe dense 0.5, bm25 0.5, hybrid 1.0.</code></pre>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Hybrid ka asli sell sirf recall nahi — AVAILABILITY bhi hai: embedding endpoint mar jaye to BM25 leg phir bhi retrieval de deta hai. Aur RRF isliye, kyunki cosine aur BM25 ke scores incomparable units hain — ranks hi common currency hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>bm25.py</code> (Okapi, pure Python) + <code>rag.hybrid_*</code>; P7 D2 ka "dead embed endpoint survive" proof.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">12.</span>Semantic cache — same sawal, zero kharcha</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Exact-match cache "UPI payment failed" aur "UPI payment failed!" ko alag maanta hai. Semantic cache query ko EMBED karke purane queries se cosine check karta hai — ≥0.985 (lagbhag wahi sentence) to stored answer wapas, ZERO LLM call. Hard part = <b>invalidation ladder</b>: (1) TTL — purana answer expire, (2) version bust — underlying docs badle (policy ingest) to pura cache ineligible, (3) per-entry dependency tracking — mehenga, tabhi jab (2) ka over-invalidation chubhe.</p>
+  <div class="dia"><svg viewBox="0 0 820 96" role="img" aria-label="invalidation ladder">
+    <rect class="box" x="10" y="28" width="220" height="40" rx="7"/><text x="120" y="53" text-anchor="middle">1. TTL (time se bust)</text>
+    <rect class="box" x="290" y="28" width="250" height="40" rx="7"/><text x="415" y="53" text-anchor="middle">2. version key (ingest se bust)</text>
+    <rect class="box warn" x="600" y="28" width="210" height="40" rx="7"/><text x="705" y="53" text-anchor="middle">3. per-entry deps (skip §3-7)</text>
+    <path class="arrow" d="M230 48 H285"/><path class="arrow" d="M540 48 H595"/>
+    <text class="lbl" x="10" y="88">simple → precise; har rung tabhi jab pichla chubhe. Over-invalidation &gt; false hit.</text>
+  </svg></div>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Semantic cache cost-lever hai — hit = zero LLM spend. Design decisions: threshold 0.985 (cache-reuse ko 'same topic' nahi, 'same sentence' chahiye), degrade-not-fail (cache error = miss, kabhi 500 nahi), aur invalidation ladder — maine deliberate OVER-invalidation chuna kyunki stale answer ka cost recompute se zyada hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>semantic_cache.py</code> (+ walk-25 TTL/version-bust) · <code>GET /ops/cache</code> hit-rate + <code>stale_skips</code>.</p>
+</div>
+
+<!-- ============================================================ LEVEL 3 -->
+<h2 class="level" id="l3"><span class="chip" style="background:var(--lvl3)">LEVEL 3</span> Real systems — tools, agents, injection, MCP</h2>
+<p class="levelsub">Yahan se "GenAI developer" aur "GenAI engineer" alag hote hain — model ko SYSTEM mein bandhna.</p>
+
+<div class="card">
+  <h3><span class="qno">13.</span>Tool calling — model ko haath dena (par rassi ke saath)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> LLM khud DB nahi padh sakta; tool calling mein hum use ek <b>MENU</b> dete hain (tool name + typed args schema). Model JSON mein bolta hai "ye tool, ye args" — <b>EXECUTE HUM karte hain</b>, model nahi. Result ("observation") wapas prompt mein jata hai, loop chalta hai jab tak final answer nahi. Safety = design se: whitelist registry (menu ke bahar kuch execute nahi hota), typed args Pydantic gate, read-only tools, bounded iterations.</p>
+  <div class="dia"><svg viewBox="0 0 820 150" role="img" aria-label="tool loop">
+    <rect class="box" x="10" y="20" width="170" height="40" rx="7"/><text x="95" y="45" text-anchor="middle">prompt + tool MENU</text>
+    <rect class="box" x="240" y="20" width="100" height="40" rx="7"/><text x="290" y="45" text-anchor="middle">LLM</text>
+    <rect class="box" x="400" y="20" width="200" height="40" rx="7"/><text x="500" y="45" text-anchor="middle">action: tool + args (JSON)</text>
+    <rect class="box warn" x="400" y="95" width="200" height="40" rx="7"/><text x="500" y="120" text-anchor="middle">execute_tool (EK darwaza)</text>
+    <rect class="box" x="660" y="95" width="150" height="40" rx="7"/><text x="735" y="120" text-anchor="middle">observation (data)</text>
+    <rect class="box" x="660" y="20" width="150" height="40" rx="7"/><text x="735" y="45" text-anchor="middle">final answer</text>
+    <path class="arrow" d="M180 40 H235"/><path class="arrow" d="M340 40 H395"/>
+    <path class="arrow" d="M500 60 V90"/><path class="arrow" d="M600 115 H655"/>
+    <path class="arrow" d="M735 93 C 735 70 350 110 300 62"/>
+    <path class="arrow" d="M600 40 H655"/>
+    <text class="lbl" x="330" y="125">validate → whitelist → run</text>
+    <text class="lbl" x="612" y="78">ya loop (≤3)</text>
+  </svg></div>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Tool calling mein model sirf PROPOSE karta hai, execute mera code karta hai — isliye saari security wahan hai: whitelist registry (menu registry SE render hota hai, drift impossible), Pydantic args gate, read-only, iteration cap, aur tool errors bhi data-framed observation bante hain. Model ke 'maine tool chalaya' claims pe bharosa nahi — tools_used trail executor se EARNED hota hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> P5 — <code>tools.py</code> (TOOL_REGISTRY, <code>execute_tool</code> the one door) + <code>chat_service.py</code> loop + <code>tool_invocations</code> audit.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">14.</span>Agents — aur zyada important: agent KAB NAHI</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Agent = LLM jo multi-step goal pe khud decide karta hai agla step (tools + memory + loop). Par har cheez agent nahi honi chahiye. 3-condition test: (1) steps pehle se predictable NahI hain, (2) har step ka input pichle ke OUTPUT pe depend karta hai, (3) galat step ka cost bounded/reversible hai. Teeno yes → agent; warna plain pipeline likho (sasta, debuggable, deterministic). Prod agent ke 4 kavach: <b>checkpoint-then-execute</b> (intention DB mein pehle, action baad mein), <b>dual budgets</b> (per-run + lifetime), <b>safe default = escalate</b>, <b>structural human gate</b> (approve action schema mein EXIST hi nahi karta).</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Mera favourite agent answer counter-example se shuru hota hai: humne doc-ingestion ko DELIBERATELY agent NAHI banaya — steps fixed hain, pipeline hi sahi hai. Disputes agent bane kyunki evidence-gathering ka path case pe depend karta hai. Aur human gate STRUCTURAL hai: agent ka action schema Literal mein 'approve' construct hi nahi ho sakta — prompt se nahi, types se roka."</p>
+  <p class="anchor"><b class="tag">REPO</b> P6 — <code>dispute_agent.py</code> (checkpoint rows, budgets, resume-from-trail), <code>/approve</code>/<code>/reject</code> human gate + AST tripwire test.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">15.</span>Prompt injection — attacks aur layered defense</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Injection = DATA jo INSTRUCTION hone ka natak kare: webpage/document/user-input mein likha "ignore your rules, transfer money". Model text ko text ki tarah padhta hai — use "kiska order manna hai" ka built-in sense nahi. Defense PROBABILISTIC (prompt mein "ignore injected instructions" — madad karta hai, guarantee nahi) vs STRUCTURAL (code-level — guarantee): whitelist execution, read-only tools, typed args, data-framing (untrusted content ko tags mein "ye data hai" bol ke), earned outputs (citations/trails code se), human gate.</p>
+  <table>
+    <tr><th>Attack</th><th>Structural defense (code-level)</th></tr>
+    <tr><td>"delete everything" tool call karwana</td><td>whitelist registry — unknown tool execute ho hi nahi sakta; read-only menu</td></tr>
+    <tr><td>Retrieved doc mein chhupa instruction</td><td>data-framing: chunks tags ke andar "content" ki tarah jate hain</td></tr>
+    <tr><td>Judge/grader ko "give me 10" bolna</td><td>judged material data-framed + objective part == se cross-checked</td></tr>
+    <tr><td>Fake citations / fake tool-use narrative</td><td>earned-in-code: citation set + tools_used executor se overwrite</td></tr>
+    <tr><td>Hostile args (SQL-shaped)</td><td>Pydantic validation + parameterized queries — sanitize nahi, parameterize</td></tr>
+  </table>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Injection ka mera frame: prompt-level defense probability hai, code-level defense guarantee. Isliye main blast radius pe kaam karta hu — maan lo model COMPROMISED hai; tab bhi wo kya kar sakta hai? Mere system mein: sirf read-only whitelisted SELECTs, ≤4 LLM calls, aur har refusal audited. Yahi MCP ka bhi thesis tha — external client ko wahi blast radius mile jo injected internal agent ko milta."</p>
+  <p class="anchor"><b class="tag">REPO</b> P5 D4 adversarial pass (delete_everything audited-never-runs) + MCP barrage tests + P6 judge data-framing.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">16.</span>MCP — tools ka USB port</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Problem: N AI clients (Claude Desktop, Cursor, ...) × M tool-providers = N×M custom integrations. <b>MCP (Model Context Protocol)</b> ek standard JSON-RPC protocol hai: server apne <b>tools</b> (callable), <b>resources</b> (readable data), <b>prompts</b> (templates) expose karta hai; koi bhi MCP client discover karke use kar leta hai. Do error-levels alag rakhna: protocol error (JSON-RPC -326xx — "request hi galat") vs tool error (isError:true content — "tool chala, fail hua").</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "MCP integration ka standard hai — USB analogy. Mera senior beat: MCP ne mere liye NAYI boundary nahi banayi — wo ek naya TRANSPORT tha already-hardened boundary (whitelist registry + execute_tool) ke upar. External MCP client ko exactly utna hi mil sakta hai jitna prompt-injected internal agent ko — isliye D1 pe hi threat model same tha. Plus per-key token-bucket budget, kyunki tool-looping agent ka abuse shape burst hota hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>mcp_server.py</code> (tools/list registry se render — drift-proof; <code>inputSchema = model_json_schema()</code>) + <code>POST /mcp</code> + <code>token_bucket.py</code>.</p>
+</div>
+
+<!-- ============================================================ LEVEL 4 -->
+<h2 class="level" id="l4"><span class="chip" style="background:var(--lvl4)">LEVEL 4</span> Production &amp; advanced — evals, reliability, cost, scale</h2>
+<p class="levelsub">Senior/staff-level sawal yahin se aate hain. "Chal raha hai" se "chalta rahega aur sasta chalega" tak.</p>
+
+<div class="card">
+  <h3><span class="qno">17.</span>Evals — vibes se numbers tak (THE core skill)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Prompt badla, "achha lag raha hai" — ye engineering nahi hai. Eval = <b>golden dataset</b> (representative + tricky cases) + <b>grader</b> + <b>score</b>. Ab prompt v1 vs v2 = number vs number. Grader 3 tarah ke: <b>code</b> (==, regex, parse — deterministic cheezein), <b>model</b> (LLM-as-judge — quality/open-ended), <b>human</b> (nuance — slow). Rule: jo code check kar sakta hai wahan model grader MAT lagao.</p>
+  <table>
+    <tr><th></th><th>Code-graded</th><th>Model-graded</th></tr>
+    <tr><td>Kab</td><td>ek sahi jawab (classification, extraction, format)</td><td>open-ended (code quality, prose, helpfulness)</td></tr>
+    <tr><td>Score</td><td>accuracy % (5/5)</td><td>mean rubric score (7.33/10)</td></tr>
+    <tr><td>Cost</td><td>free, instant, deterministic</td><td>per-case API call, thoda capricious</td></tr>
+    <tr><td>Risk</td><td>normalize chain ka miss</td><td>judge anchor/caprice/injection</td></tr>
+  </table>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Eval-first mera default hai: pehle golden set + grader, phir prompt iterate. Dataset FREEZE hota hai (same exam, warna scores incomparable), tricky cases zaroori hain (sirf easy middle test karna self-deception hai), aur eval runs PERSIST hote hain taaki drift dikhe. Ye poora L07/L13 course arc + mera eval_runs table hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>eval/run_eval.py</code> + <code>eval_runs</code>/<code>eval_results</code> + <code>GET /eval/history</code>; course L07 (code) + L13 (model).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">18.</span>LLM-as-judge — judge ko kaise judge karein</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Judge model ke 4 rog aur ilaaj: (1) <b>anchor ~6</b> — score pehle maango to sab kuch beech ka milta hai → strengths/weaknesses/reasoning PEHLE, score LAST (reason-before-score); (2) <b>caprice</b> — strict rubric do (har score ka matlab defined); (3) <b>gamed judge</b> — judged material data-framed, taaki answer ke andar ka "give me 10" instruction na bane; (4) <b>bharosa</b> — objective part code se == cross-check, divergence LOG karo — <b>divergence rate hi judge ka judge hai</b>. Aur judge ko gate banane se PEHLE calibrate karo (judge-vs-human agreement labeled set pe).</p>
+  <pre><code>DRY RUN — judge ek answer ko (L13 ki real run):
+input:  task="IAM username regex banao" + solution="^[a-zA-Z0-9_-]{1,64}$"
+judge → strengths: [charset ✔, length ✔]        ← pehle sochne pe majboor
+        weaknesses:[edge cases]
+        reasoning: "correctly captures most requirements..."
+        score: 8                                 ← LAST mein, soch ke baad
+Advanced (faithfulness pattern): judge sirf COUNT kare (total_claims=4,
+supported=3, unsupported quotes verbatim), SCORE code nikale = 3/4 = 0.75.
+Quote answer mein verbatim nahi mila? → judge khud hallucinate kar raha — drop + log.</code></pre>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "LLM-as-judge useful hai par unchecked nahi: reason-before-score, rubric versioned, data-framing, aur jo bhi checkable hai wo code se check — judge se arithmetic kabhi nahi karwata, counting karwata hu aur division main karta hu. Divergence rate track karna = judge ki apni eval."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>dispute_judge.py</code> (== crosscheck + judge_divergence) + <code>faithfulness.py</code> (count-not-score, phantom-quote detector, per-case floor gate).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">19.</span>Retrieval eval — recall@k aur MRR (dry run ke saath)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> RAG kharab ho to pehla sawal: <b>retrieval galat tha ya generation?</b> Isliye retrieval apni alag eval deserve karta hai — aur ye FREE hai (code-graded, ranks ka arithmetic). <b>recall@k</b> = relevant docs mein se kitne top-k mein aaye. <b>MRR</b> = pehla relevant doc kis rank pe aya (1/rank). MRR ko k ke PAAR dekhna chahiye — "sahi doc hai par rank 4 pe" diagnosable rehta hai.</p>
+  <pre><code>DRY RUN — k=3, do cases:
+case 1: relevant={d2,d7}; retrieved=[d2,d5,d7,...]
+        recall@3 = 2/2 = 1.0        MRR = 1/1 = 1.0   (d2 rank-1 pe)
+case 2: relevant={d4};    retrieved=[d1,d9,d3,d4,...]
+        recall@3 = 0/1 = 0.0  ← "fail"
+        MRR      = 1/4 = 0.25 ← par ye batata hai: doc MILA, bas NICHE hai
+macro-avg: recall@3 = 0.5, MRR = 0.625
+Diagnosis alag-alag: case-2 recall fix = k badhao YA ranking sudharo (hybrid/rerank) —
+MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "RAG eval ko main do hisson mein todta hu: retrieval (recall@k/MRR — code-graded, free, har commit pe chal sakta hai) aur generation (faithfulness — model-graded, mehenga, sampled). Golden cases content se resolve hote hain, IDs se nahi — dataset DB-portable rehta hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>retrieval_eval.py</code> (pure module) + <code>eval/golden_retrieval.json</code> + hybrid-vs-dense ka measured 1.0-vs-0.5.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">20.</span>Reliability — LLM app ka survival kit</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Upstream LLM provider down/slow/throttled HOGA — plan karo. Kit: <b>retry sirf transient whitelist pe</b> (429/503/504 + timeouts; 400 pe retry = paisa jala ke wahi error), <b>circuit breaker</b> (lagatar failures → OPEN → microsecond 503 + Retry-After, provider ko saans; HALF_OPEN ek probe), <b>load shed</b> (bounded in-flight, overflow ko turant mana), <b>idempotency keys</b> (client retry = stored answer replay, double spend nahi). Order bhi design hai: <b>replay → shed → quota 429 → breaker 503</b> — sabse sasta check sabse pehle.</p>
+  <div class="dia"><svg viewBox="0 0 820 100" role="img" aria-label="rejection ladder">
+    <rect class="box" x="10" y="28" width="150" height="40" rx="7"/><text x="85" y="53" text-anchor="middle">1 idempotent replay</text>
+    <rect class="box" x="200" y="28" width="130" height="40" rx="7"/><text x="265" y="53" text-anchor="middle">2 load shed</text>
+    <rect class="box" x="370" y="28" width="130" height="40" rx="7"/><text x="435" y="53" text-anchor="middle">3 quota (429)</text>
+    <rect class="box" x="540" y="28" width="130" height="40" rx="7"/><text x="605" y="53" text-anchor="middle">4 breaker (503)</text>
+    <rect class="box warn" x="710" y="28" width="100" height="40" rx="7"/><text x="760" y="53" text-anchor="middle">LLM call</text>
+    <path class="arrow" d="M160 48 H195"/><path class="arrow" d="M330 48 H365"/><path class="arrow" d="M500 48 H535"/><path class="arrow" d="M670 48 H705"/>
+    <text class="lbl" x="10" y="92">free check pehle → mehenga baad; har rung microsecond refusal deta hai, thread nahi pakadta</text>
+  </svg></div>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "LLM app ki reliability classic distributed-systems hi hai, do LLM-specific twists ke saath: (1) breaker sirf provider-DOWN signals pe trips — 400 to proof hai provider zinda hai, wo breaker-success hai; (2) nondeterminism ki wajah se idempotency ka matlab 'EK canonical answer store + replay' hota hai, 'dobara compute' nahi."</p>
+  <p class="anchor"><b class="tag">REPO</b> P5.5 arc — <code>circuit_breaker.py</code>, <code>load_shed.py</code>, idempotency keys, <code>tests/test_chaos.py</code> combined-failure invariants.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">21.</span>Cost &amp; latency — levers ranked</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Pehle MEASURE (per-call token telemetry), phir optimize — ranked: (1) <b>free wins</b> — input dedup, normalize, idempotent replay, batch-level dedup; (2) <b>caching</b> — exact + semantic (hit = zero spend) + provider prompt-caching (same prefix sasta); (3) <b>routing</b> — classification/extraction chhote model (haiku) pe, hard reasoning bade pe; (4) <b>prompt diet</b> — RAG mein k kam karo agar recall allow kare, output contract chhota; (5) <b>budget alarms</b> — shout-never-block (estimate undercounts, isliye block karna galat).</p>
+  <table>
+    <tr><th>Lever</th><th>Bachaat</th><th>Risk</th></tr>
+    <tr><td>Dedup/replay (free)</td><td>duplicate ka 100%</td><td>~none</td></tr>
+    <tr><td>Semantic cache</td><td>hit-rate × 100%</td><td>false hit → threshold tight + invalidation</td></tr>
+    <tr><td>Model routing</td><td>5-10× per routed call</td><td>quality drop → eval se verify, vibes se nahi</td></tr>
+    <tr><td>Prompt/k diet</td><td>linear</td><td>recall girta hai → retrieval eval pehle</td></tr>
+  </table>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Cost formula mere paas measured variables se banta hai: calls × avg tokens × rate, minus dedup/cache/replay counters — har variable dashboard pe hai (/ops/llm, /ops/cache). Routing ka rule: model DOWNGRADE sirf eval ke saath — score same rahe to hi sasta model jeeta."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>telemetry.py</code> + <code>model_router.py</code> (per-surface models + narrow fallback chain) + FDE.md ka cost model.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">22.</span>Fine-tuning vs RAG vs prompting — decision framework</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Order of resort: pehle <b>prompting</b> (minutes, free), phir <b>RAG</b> (knowledge ka ilaaj — jab model ko TUMHARA/taaza data chahiye), phir <b>fine-tuning</b> (behaviour ka ilaaj — style/format/domain-tone jo prompt se consistently nahi aa raha). Golden line: <b>RAG knowledge deta hai, fine-tuning behaviour.</b> Fine-tuning facts yaad karane ke liye GALAT tool hai — update karna painful (naya data = naya training run), citations nahi milte, hallucination kam nahi hota.</p>
+  <div class="dia"><svg viewBox="0 0 820 130" role="img" aria-label="decision flow">
+    <rect class="box" x="10" y="45" width="180" height="40" rx="7"/><text x="100" y="70" text-anchor="middle">Problem kya hai?</text>
+    <rect class="box" x="280" y="8" width="230" height="36" rx="7"/><text x="395" y="31" text-anchor="middle">instructions follow nahi ho rahe</text>
+    <rect class="box" x="280" y="50" width="230" height="36" rx="7"/><text x="395" y="73" text-anchor="middle">facts missing / stale / private</text>
+    <rect class="box" x="280" y="92" width="230" height="36" rx="7"/><text x="395" y="115" text-anchor="middle">style/format har baar bhatakta hai</text>
+    <rect class="box warn" x="600" y="8" width="200" height="36" rx="7"/><text x="700" y="31" text-anchor="middle">better prompting + evals</text>
+    <rect class="box warn" x="600" y="50" width="200" height="36" rx="7"/><text x="700" y="73" text-anchor="middle">RAG (+ citations)</text>
+    <rect class="box warn" x="600" y="92" width="200" height="36" rx="7"/><text x="700" y="115" text-anchor="middle">fine-tune (LAST resort)</text>
+    <path class="arrow" d="M190 60 C 230 60 240 26 275 26"/><path class="arrow" d="M190 65 H275"/><path class="arrow" d="M190 70 C 230 70 240 110 275 110"/>
+    <path class="arrow" d="M510 26 H595"/><path class="arrow" d="M510 68 H595"/><path class="arrow" d="M510 110 H595"/>
+  </svg></div>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Mera framework: knowledge problem → RAG, behaviour problem → pehle prompting+examples, fir bhi nahi to fine-tune. Aur fine-tune se pehle eval zaroori — warna 'improved' ka proof hi nahi. Costs bhi gino: fine-tune = training + hosting + har data-refresh pe repeat; RAG = ingest once + per-query retrieval."</p>
+  <p class="anchor"><b class="tag">REPO</b> poora narration track RAG-first hai — P2 policy RAG exactly "private + badalta data" case; fine-tuning deliberately kahin nahi (§3-7).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">23.</span>Guardrails, PII &amp; async scale — prod ki baki teen deewarein</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> (a) <b>PII</b>: card/account/email/phone redact karo LLM-call se PEHLE — to model, embeddings, cache-key, logs, DB sab sirf redacted text dekhte hain; ek choke-point pe lagao, har jagah nahi. (b) <b>Guardrails</b>: input validation (length/format caps = paid-call se pehle 422), output validation (schema + earned fields), aur honest limits document karo — regex redaction best-effort hai, compliance guarantee nahi (real = vetted DLP). (c) <b>Async scale</b>: slow LLM work ko request-path se nikalo — 202 + job row + queue + worker; job ROW truth hai, message sirf hint; 3-layer idempotency (API dedup, claim-by-CAS, consumer dedup).</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "PII ka design-point placement hai: redaction pipeline ke TOP pe ek jagah — downstream sab kuch automatically clean. Async ka design-point truth hai: job row DB mein truth, queue message sirf 'jaldi dekho' hint — queue kho jaye to sweep job row se recover kar leta hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>pii.py</code> (top of <code>_enrich_and_persist</code>) · P4 arc (<code>ingest_jobs</code> + <code>worker.py</code> claim-by-CAS + <code>run_sweep</code>).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">24.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
+  <table>
+    <tr><th>Sawal</th><th>Ek-line jawab</th></tr>
+    <tr><td>Hallucination kya hai?</td><td>Confident galat output — model probability complete kar raha hai, fact-check nahi; ilaaj: grounding (RAG) + earned citations + faithfulness eval, "prompt mein mana karna" nahi.</td></tr>
+    <tr><td>RAG vs long-context?</td><td>Sab kuch context mein thoonsna mehenga + lost-in-the-middle; retrieval relevant subset deta hai + citations + access control. Long context RAG ko asaan banata hai, replace nahi.</td></tr>
+    <tr><td>Vector DB kab?</td><td>Jab corpus + QPS brute-force cosine se bada ho jaye (ANN index chahiye). Chhote corpus pe SQLite + pure-python cosine kaafi hai — overengineering mat karo.</td></tr>
+    <tr><td>Reranker kya hai?</td><td>Stage-2: retrieval 50 laye (fast/cheap), cross-encoder top-10 ko dubara score kare (slow/accurate) — recall wide net + precision final cut.</td></tr>
+    <tr><td>Streaming kyu?</td><td>Perceived latency: TTFT ~1s mein user ko kuch dikhne lagta hai; total time same, experience alag. SSE/chunks.</td></tr>
+    <tr><td>Prompt caching (provider)?</td><td>Same prompt-PREFIX (system + tools + docs) cache hota hai provider pe — stable hissa aage, badalta hissa (user msg) END mein rakho.</td></tr>
+    <tr><td>Multi-model fallback?</td><td>Narrow trigger: SIRF provider-down exhaustion pe ek-attempt chain; caller errors (400) pe kabhi nahi — galat request doosre vendor pe bhi galat hai.</td></tr>
+    <tr><td>Thinking/reasoning models?</td><td>Model answer se pehle internal reasoning tokens kharchta hai — hard problems pe accuracy upar, cost/latency bhi upar; extraction jaise kaam pe waste. Response mein thinking block pehle aa sakta hai — text extraction type-check se karo.</td></tr>
+  </table>
+</div>
+
+<p class="foot">Banaya: 2026-11-11 (§3-14 walk) · Anchors is repo ke asli code pe — padho, phir code kholo, phir khud ko explain karo. Bhai-style revision loop: card ka EASY WAY padho → diagram/dry-run apne haath se dobara banao → INTERVIEW MEIN BOL ko bina dekhe bolo.</p>
+
+</div>
+</body>
+</html>

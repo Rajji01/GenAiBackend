@@ -8,6 +8,10 @@ The project already *contains* the answers — this file pulls them into **inter
 > **Anthropic-course lesson Qs** live in one common file: `anthropic-course/INTERVIEW.md`
 > (first request, multi-turn, system prompts, …). Reference it, don't copy it here.
 
+> **Study/revision layer:** [`GENAI_STUDY.html`](GENAI_STUDY.html) (added 2026-11-11) — basics→advanced
+> ladder, 24 cards with easy-way descriptions + diagrams + dry-runs + "interview mein bol" one-liners.
+> Padhai wahan; role-shaped Q-map yahan.
+
 > **No duplication:** the granular per-day Qs live in
 > `narration-enrichment/NARRATION_STUDY.html` (rule §3-11). This file holds the **big,
 > cross-cutting, "design/debug this" questions** an interviewer actually opens with, and

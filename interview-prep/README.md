@@ -65,7 +65,7 @@ When a pillar file would just duplicate a STUDY entry, **link to it** instead of
 | Pillar | Seeded | Depth | Last touched |
 |---|---|---|---|
 | FDE | ✅ scaffold + 2 scenarios | thin | 2026-10-25 |
-| GenAI | ✅ scaffold + topic map + LangChain Rosetta | thin (links STUDY) | 2026-10-25 |
+| GenAI | ✅ topic map + LangChain Rosetta + cards + **`GENAI_STUDY.html`** (basics→advanced, 24 cards, diagrams/dry-runs) | solid | 2026-11-11 |
 | HLD | ✅ scaffold + 2 walkthroughs (RAG + 10×-traffic) | thin | 2026-10-25 |
 | LLD | ✅ scaffold + pattern catalog + Card 1 (CHM internals) | thin | 2026-10-25 |
 | DSA | ✅ plan + pattern list | **5 solved** (LRU; Top-K Frequent; Hit Counter; Consistent Hash Ring; Bloom Filter — Java, run-verified) | 2026-11-08 |

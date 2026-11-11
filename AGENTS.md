@@ -329,6 +329,10 @@ These have been established across many sessions. Break them and the user will c
 - **Verified:** payment suite **38/38 BUILD SUCCESS**; shipped decorator+classifier standalone (target/classes + slf4j jar) — failed-capture-not-recorded + exactly the 3 shapes flagged + clean pairs silent, ALL GREEN.
 - **Job B (HLD pillar, rotation due):** HLD.md **queue-depth estimation drill drafted** (backlog struck): drain formula + arrival-≥-service unbounded-growth sentence, visibility-timeout redelivery trap, DLQ-size expectation, depth-vs-oldest-age, scale-until-downstream-saturates. Notes: README walk-27 + drill recipe, ROADMAP §9 #4 closed annotation, CHAIN §3.
 
+**§3-14 Walk 28 — GENAI_STUDY.html (basics→advanced GenAI interview companion) — DONE 2026-11-11** (session #10; Rajat-directed study artifact, counted as the walk per his word):
+- **Job B (GenAI pillar):** `interview-prep/GENAI_STUDY.html` — 4 levels × 24 cards (foundations → core techniques → real systems → production), each card = easy-Hinglish description + inline-SVG diagram / table / dry-run (RRF, recall@k/MRR, cosine with real arithmetic) + an "interview mein bol" one-liner + a repo code anchor. Complements GENAI.md (role-shaped Q map) — this is the *study/revision* layer under it.
+- Pre-walk git hygiene: main, 0 behind origin (nothing to pull), 28→29 ahead; Rajat's untracked `anthropic-course/002_prompting_completed.ipynb` left alone (§3-13 reactive — awaits his trigger).
+
 **Cross-track parallels worth remembering** (these keep the two tracks reinforcing each other):
 - Ticketing's `CorrelationIdFilter` (Java thread-local MDC) ↔ narration's `correlation.py` (Python `ContextVar`).
 - Ticketing's Bug 5 rule (whitelist-only, no ignore-exceptions with parent classes on Resilience4j) ↔ narration's rule that retry only fires on 429/503/504 (whitelist), never on Instructor's `InstructorRetryException` blanket.
