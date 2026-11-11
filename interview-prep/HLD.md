@@ -269,8 +269,8 @@ compliance) → close with the interface-as-migration-plan + the idempotency inv
 ---
 
 ## HLD estimation drills (backlog — build one per walk)
-- "**10k enrichments/day → token cost/month → which model where?**" (ties FDE cost model + P7)
-- "**p99 latency budget** for the sync `/enrich` path — where does it go?"
+- ~~"**10k enrichments/day → token cost/month → which model where?**"~~ ✅ drafted below (walk 30).
+- ~~"**p99 latency budget** for the sync `/enrich` path — where does it go?"~~ ✅ drafted below (walk 30).
 - ~~"**Queue depth math**"~~ ✅ drafted below (walk 27).
 
 ### Drill: queue-depth math (drafted — P4 shapes + this repo's streams)
@@ -297,3 +297,62 @@ capacity; say that sentence).
 - **Scaling answer:** consumers scale until the DOWNSTREAM saturates (DB pool, provider quota —
   narration's 5rpm cap means worker count was never the lever there; the LLM quota was). Name the
   real bottleneck before adding workers.
+
+### Drill: p99 latency budget for the sync `/enrich` path (drafted — walk 30)
+
+*"Your `/enrich` p50 is ~2s but p99 is ~18s. Where does the time go, and what do you fix first?"*
+
+**Step 1 — write the pipeline down with honest per-stage costs** (this repo's actual order):
+
+| Stage (in order) | Typical cost | p99 contribution |
+|---|---|---|
+| idempotent-replay check / load-shed / limiter / breaker | µs (in-process) | ~0 — the ladder is free by design |
+| normalize + PII regex | µs | ~0 |
+| embed call (cache key + retrieval) | ~300–500ms network | small, bounded |
+| semantic-cache lookup (cosine over rows) | ms | ~0 — and a HIT ends the request here |
+| retrieval (two in-process searches) | ms | ~0 |
+| **LLM generate** | 1–15s (reasoning model, thinking tokens) | **the elephant** |
+| DB commit | ms | ~0 |
+
+**Step 2 — say the tail truth: p99 lives in the RETRY paths.** One clean LLM call is seconds;
+the 20s timeout × tenacity's 3 attempts means a flaky period produces ~40–60s worst cases — the
+p99 isn't a slower copy of the p50 path, it's a *different* path (timeouts + backoff). Repo
+evidence: the 10s timeout was measured live at a **33% timeout rate** and raised to 20s on data
+(`config.py` comment) — budget from measurements, never vibes.
+
+**Step 3 — fixes ranked by what they buy the tail:**
+1. **Cache/dedup hits bypass the elephant** — every semantic-cache hit turns an 18s worst case
+   into ~500ms (embed + lookup). Tail improvement = hit-rate × (p99 − cache-path).
+2. **Fail fast beats waiting fast:** an OPEN breaker answers in µs with Retry-After — during an
+   outage p99 of *answered* requests collapses because the ladder refuses before the elephant.
+   (Distinguish "p99 of accepted" vs "p99 of all" out loud — refusals are microseconds.)
+3. **Retry budget is a latency knob, not just a reliability knob** — cutting attempts 3→2 cuts
+   the worst case by a full timeout; only correct paired with the breaker catching real outages.
+4. **Streaming** fixes *perceived* latency (TTFT) — total time unchanged; say it honestly.
+5. If the SLA still can't hold: move it off the sync path entirely — P4's 202 + job-row shape.
+
+### Drill: 10k enrichments/day → token cost/month → which model where? (drafted — walk 30)
+
+*"Estimate the monthly LLM bill for 10k enrichments/day, and defend a model-routing split."*
+
+**Step 1 — count ONE request's tokens** (structure, not memorized pricing): prompt ≈ system
+contract (~200) + narration (~50) + RAG chunks (k×~150 ≈ 500) + schema/instructions (~50) ≈
+**800 in**; structured JSON out ≈ **150 out**.
+
+**Step 2 — scale and multiply** (illustrative flash-class rates — pull live rates from the
+provider's price page; the METHOD is the answer, the digits move):
+`10k/day → 8M in + 1.5M out per day`. At ~$0.10/M in and ~$0.40/M out:
+`$0.80 + $0.60 = $1.40/day ≈ $42/month`. Then say the sentence: **output tokens cost ~4× input,
+so a chatty prompt is cheap but a chatty RESPONSE is expensive — tight output contracts are a
+cost control, not just a parsing aid.**
+
+**Step 3 — levers, each with its arithmetic:**
+- **Dedup + semantic cache at 30% hit-rate:** bill × 0.7 → ~$29/month, zero quality loss on true
+  hits (this repo: in-batch dedup + `semantic_cache.py`, hit-rate measured on `/ops/cache`).
+- **RAG diet:** k halved → prompt 800→550 → input cost ~×0.69; only after recall@k says it's safe.
+- **Routing:** extraction/classification on a flash-class model, only genuinely hard surfaces on
+  a bigger one (5–10× rate difference per routed call) — and a downgrade ships ONLY with an eval
+  score holding (never vibes). `model_router.py` is exactly this knob.
+- **The measurement beat that closes it:** the estimate is a tripwire, not a bill — real tokens
+  per call live in `telemetry.py`/`/ops/llm`, and the budget line SHOUTS rather than blocks
+  because the estimate undercounts by construction. Estimate to plan; meter to charge.
