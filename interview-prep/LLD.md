@@ -236,9 +236,40 @@ guards, not sequence assumptions), and your availability becomes part of THEIR r
 
 ---
 
+### Card 6 — SOLID, one SHIPPED example per letter (+ composition-over-inheritance)
+
+The interview failure mode is reciting definitions. The senior answer is one shipped example per
+letter plus the story of what BREAKS when the letter is violated — every example below is real code
+in this repo, most with the violation caught live.
+
+| Letter | The shipped example | What breaks without it |
+|---|---|---|
+| **S** — single responsibility | `WebhookSignatureVerifier` (pure crypto, no Spring) ≠ `WebhookController` (HTTP: raw body, 401-before-parse) ≠ `PaymentService.applyGatewayEvent` (state machine). Three reasons to change, three units. | Crypto buried in a controller can't be standalone-verified — walk 26's byte-for-byte openssl parity run was possible BECAUSE the verifier is a plain class. |
+| **O** — open/closed | The payment `PaymentGateway` adapter family: adding a new rail = ONE new adapter class + a factory row — zero edits to shipped adapters. Same seam twice more: `EventBus` gained the Redis-Streams transport (walk 20) and `LedgerRecordingGateway` added ledger recording (walk 27) **without touching any existing adapter or caller**. | Every new rail edits a god-switch; every edit re-risks tested code. OCP is why walk 27 shipped in an afternoon. |
+| **L** — Liskov substitution | `EventBus`'s contract is BEHAVIORAL, documented on the interface: "publish MUST throw on failure." `HttpEventBus` and `RedisStreamEventBus` both honor it, so `OutboxPublisher` re-tries un-stamped rows identically under either. Python twin: `SqsJobQueue` vs `InMemoryJobQueue` — the moto tests RE-PROVE the fake's behavioural claims (visibility timeout, fresh receipts). | A transport that swallows failures "to be nice" silently downgrades at-least-once to at-most-zero — type-compatible, contract-broken. LSP is about the promises, not the signatures. |
+| **I** — interface segregation | `GatewayLedger` split from `PaymentGateway` (walk 27): *auditing is not moving money*. `ReconciliationService` depends on `snapshot()` only — it structurally CANNOT charge anyone. | One fat interface = the reconciliation job holds charge-capable powers it never needed; blast radius for free. |
+| **D** — dependency inversion | `JobQueue` protocol: the worker depends on 4 methods, not on SQS — the in-memory queue, moto, and real SQS all plug in. Same seam: `EventBus`, `model_router.client_for`, the mocked `PlatformTransactionManager`, every injectable clock. | Without the seam there is no test suite: DIP is not an aesthetic — it is WHY 463 Python tests + 125 Java tests run with zero Docker/network. |
+
+**Composition over inheritance — the one story to tell:** `LedgerRecordingGateway` (walk 27).
+The need: record every successful money movement across THREE adapters (UPI/wallet/netbanking).
+Inheritance answer = three subclasses (`LedgerRecordingUPIAdapter`…), each re-shadowing the parent,
+duplicated per new rail forever. Composition answer = ONE decorator that wraps ANY `PaymentGateway`
+at factory-index time — zero adapter edits, works for the fourth rail before it exists. The filter
+ladder (correlation → shed → rate-limit) is the same idea at the HTTP layer: behaviors stacked by
+composition, order explicit, each testable alone. **Rule of thumb to say out loud:** inherit only
+for a true is-a with stable contracts; compose for bolting on behavior — and note Java's modern
+nudge (records + sealed interfaces) points the same way.
+
+**Probe you should expect:** "SOLID kills YAGNI — isn't an interface for one impl overengineering?"
+Honest answer: yes, sometimes (§3-7 here). The seam earns its place when a SECOND impl is *planned*
+(EventBus → SNS is the ticketing roadmap) or when the seam IS the test strategy (JobQueue). An
+interface with one impl, no test seam, and no roadmap is ceremony — delete it.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
-- SOLID with a repo example per letter (e.g. OCP = Strategy in payments; DIP = `JobQueue` protocol).
-- Composition-over-inheritance example from the repo.
+- ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
+- ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
 - "How do you make this testable?" — the mocked `PlatformTransactionManager` / injectable-clock tricks.
 - Concurrency LLD: optimistic (`@Version`) vs pessimistic vs Redis SETNX (ticketing Week 1).
 - ~~**ConcurrentHashMap internals** (MobiKwik signal 2026-10-25)~~ ✅ → Card 1 above.
