@@ -223,9 +223,12 @@ bust shipped walk 25). One concept, two shipped variants = the interview flex.
    broken message). Heavy work goes async after the ack (here it's a fast state write; at scale,
    enqueue).
 4. **Idempotent core, conflicts logged not forced.** Redelivery is a feature; absorbing it is your
-   job (state machine no-ops here; a real receiver also stores event ids — flagged §3-7). A webhook
-   that contradicts local state (`captured` vs our REFUNDED) is a RECONCILIATION item logged as
-   `webhook_state_conflict`, never force-applied — the two ledgers diverged and a human owns that.
+   job (state machine no-ops + a `webhook_events` ledger since walk 34 — the ledger exists because
+   the state machine alone can't tell a REDELIVERY from a CONTRADICTION; seen event id = ack, zero
+   state-machine involvement; recorded best-effort post-commit so the state machine stays the
+   correctness story; `unknown_ref` never recorded — it's transient and must stay retryable). A
+   webhook that contradicts local state (`captured` vs our REFUNDED) is a RECONCILIATION item logged
+   as `webhook_state_conflict`, never force-applied — the two ledgers diverged and a human owns that.
 5. **Unknown `gatewayRef` is not an error** — the webhook can RACE your own commit (real gateways
    fire fast); ack + log, the redelivery finds the committed row.
 

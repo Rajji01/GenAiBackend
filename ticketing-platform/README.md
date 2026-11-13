@@ -316,7 +316,24 @@ easily hide the exact race condition this project exists to prevent.
        -H "X-Gateway-Timestamp: $TS" -H "X-Gateway-Signature: $SIG" -d "$BODY"
   ```
 
-  Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.
+  ~~Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.~~ ✅ walk 27;
+  the "no event table" §3-7 flag ✅ walk 34 (below).
+
+- **Walk 34 — webhook event ledger: redelivery vs contradiction, disambiguated.** Walk 26 deduped
+  "honestly by the state machine" — but the state machine cannot tell a REDELIVERY from a
+  CONTRADICTION: a replayed `capture_failed` landing after the capture read as
+  `webhook_state_conflict` (a human-chased reconciliation item) when it was just the gateway
+  re-sending. New `webhook_events` table (**V4 migration**, event_id PK) + optional `eventId` in the
+  payload (Stripe's `evt_…` shape): a **seen event id acks as `duplicate_event` without touching the
+  state machine at all**. Design beats: the ledger is recorded **best-effort AFTER the state tx
+  commits** — the state machine REMAINS the correctness story (a crash in the window just means the
+  redelivery takes the old idempotent path); a concurrent duplicate's insert loses on the PK and is
+  swallowed as bookkeeping; and **`unknown_ref` is deliberately never recorded** — it's the one
+  TRANSIENT outcome (the webhook racing our own auth commit), and recording it would make the
+  redelivery that should succeed read as a duplicate forever. `eventId` absent = walk-26 behavior
+  unchanged. **Verified: payment suite 38 → 41/41, BUILD SUCCESS** (3 new tests pin: duplicate
+  fast-path never consults payments; fresh event applies-then-records; unknown_ref stays
+  unrecorded).
 
 - **Walk 27 — gateway-ledger reconciliation (§9 #4 CLOSED end-to-end).** `ReconciliationService`
   (payment-service): our books vs the gateway's ledger — daily sweep (leased, 5-min

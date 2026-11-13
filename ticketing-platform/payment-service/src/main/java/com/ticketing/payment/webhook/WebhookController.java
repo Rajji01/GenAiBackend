@@ -71,11 +71,15 @@ public class WebhookController {
         String type;
         String gatewayRef;
         String reason;
+        String eventId;
         try {
             JsonNode node = objectMapper.readTree(rawBody);
             type = node.path("type").asText(null);
             gatewayRef = node.path("gatewayRef").asText(null);
             reason = node.hasNonNull("reason") ? node.get("reason").asText() : null;
+            // Walk 34 — the event's own id (Stripe's evt_…). Optional: an
+            // older payload without one just skips the ledger fast-path.
+            eventId = node.path("eventId").asText(null);
         } catch (Exception parse) {
             // Authentic but malformed: ack + log (rule 3) — redelivering a
             // permanently broken body forever helps nobody.
@@ -87,7 +91,7 @@ public class WebhookController {
             return ResponseEntity.ok(Map.of("result", "ignored_missing_fields"));
         }
 
-        String result = paymentService.applyGatewayEvent(type, gatewayRef, reason);
+        String result = paymentService.applyGatewayEvent(type, gatewayRef, reason, eventId);
         return ResponseEntity.ok(Map.of("result", result));
     }
 }

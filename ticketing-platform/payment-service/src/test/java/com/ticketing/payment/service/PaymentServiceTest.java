@@ -14,6 +14,7 @@ import com.ticketing.payment.exception.IdempotencyKeyReuseException;
 import com.ticketing.payment.exception.InvalidPaymentTransitionException;
 import com.ticketing.payment.exception.PaymentNotFoundException;
 import com.ticketing.payment.repository.PaymentRepository;
+import com.ticketing.payment.repository.WebhookEventRepository;
 import com.ticketing.payment.service.PaymentService.CreationResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,7 @@ class PaymentServiceTest {
     private PaymentGatewayFactory factory;
     private PaymentGateway gateway;
     private PlatformTransactionManager txManager;
+    private WebhookEventRepository webhookEvents;
     private PaymentService service;
 
     @BeforeEach
@@ -52,9 +54,10 @@ class PaymentServiceTest {
         factory = mock(PaymentGatewayFactory.class);
         gateway = mock(PaymentGateway.class);
         txManager = mock(PlatformTransactionManager.class);
+        webhookEvents = mock(WebhookEventRepository.class);
         PaymentProperties properties = new PaymentProperties(
                 new PaymentProperties.Auth(1), new PaymentProperties.Simulate(false, false), null);
-        service = new PaymentService(repo, factory, properties, txManager);
+        service = new PaymentService(repo, factory, properties, txManager, webhookEvents);
         // Default: repo.save echoes its argument back (the state machine has
         // already mutated the entity in place before save is called).
         when(repo.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -311,5 +314,49 @@ class PaymentServiceTest {
 
         assertThat(response.paymentId()).isEqualTo(15L);
         assertThat(response.status()).isEqualTo(PaymentStatus.AUTHORIZED);
+    }
+
+    // ---- walk 34: webhook event ledger (redelivery vs conflict) ----
+
+    @Test
+    void webhook_seenEventId_acksAsDuplicateWithoutTouchingTheStateMachine() {
+        when(webhookEvents.existsById("evt_1")).thenReturn(true);
+
+        String result = service.applyGatewayEvent("payment.captured", "gw-ref-9", null, "evt_1");
+
+        assertThat(result).isEqualTo("duplicate_event");
+        // The fast-path never consults payments at all — a redelivery can
+        // never be misread as a state conflict.
+        verify(repo, never()).findByGatewayRef(any());
+        verify(webhookEvents, never()).save(any());
+    }
+
+    @Test
+    void webhook_freshEventId_appliesThenRecordsTheEvent() {
+        Payment p = authorized(21L);
+        ReflectionTestUtils.setField(p, "gatewayRef", "gw-ref-21");
+        when(webhookEvents.existsById("evt_2")).thenReturn(false);
+        when(repo.findByGatewayRef("gw-ref-21")).thenReturn(Optional.of(p));
+        when(repo.findById(21L)).thenReturn(Optional.of(p));
+
+        String result = service.applyGatewayEvent("payment.captured", "gw-ref-21", null, "evt_2");
+
+        assertThat(result).isEqualTo("applied");
+        verify(webhookEvents).save(argThat(e ->
+                e.getEventId().equals("evt_2") && e.getResult().equals("applied")));
+    }
+
+    @Test
+    void webhook_unknownRef_isNeverRecorded_soTheRedeliveryCanStillSucceed() {
+        when(webhookEvents.existsById("evt_3")).thenReturn(false);
+        when(repo.findByGatewayRef("gw-ref-missing")).thenReturn(Optional.empty());
+
+        String result = service.applyGatewayEvent("payment.captured", "gw-ref-missing", null, "evt_3");
+
+        assertThat(result).isEqualTo("unknown_ref");
+        // unknown_ref = the webhook raced our own auth commit (transient).
+        // Recording it would make the NEXT delivery read as duplicate and
+        // be dropped forever — the one outcome that must stay unrecorded.
+        verify(webhookEvents, never()).save(any());
     }
 }

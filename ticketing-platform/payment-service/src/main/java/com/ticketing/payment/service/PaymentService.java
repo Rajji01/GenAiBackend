@@ -8,11 +8,13 @@ import com.ticketing.payment.dto.AuthorizeRequest;
 import com.ticketing.payment.dto.PaymentResponse;
 import com.ticketing.payment.entity.Payment;
 import com.ticketing.payment.entity.PaymentStatus;
+import com.ticketing.payment.entity.WebhookEvent;
 import com.ticketing.payment.exception.GatewayException;
 import com.ticketing.payment.exception.IdempotencyKeyReuseException;
 import com.ticketing.payment.exception.InvalidPaymentTransitionException;
 import com.ticketing.payment.exception.PaymentNotFoundException;
 import com.ticketing.payment.repository.PaymentRepository;
+import com.ticketing.payment.repository.WebhookEventRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +51,8 @@ public class PaymentService {
     private final PaymentGatewayFactory factory;
     private final PaymentProperties properties;
     private final PlatformTransactionManager txManager;
+    // Walk 34 — the webhook event ledger (redelivery-vs-conflict disambiguation).
+    private final WebhookEventRepository webhookEvents;
 
     public record CreationResult(PaymentResponse response, boolean freshlyCreated) {}
 
@@ -168,16 +172,48 @@ public class PaymentService {
     // we move our state machine to match. No gateway call here — the event
     // IS the gateway speaking.
     //
-    // Idempotent by the state machine, not by an event table (§3-7 honesty:
-    // a real receiver also stores webhook event ids; here every transition
-    // is already an absorbing no-op on replay, so the table would add a
-    // second dedup layer with no new guarantee at this scale — flagged).
+    // Walk 34 closes walk 26's flagged §3-7 compromise: dedup WAS "by the
+    // state machine only", but the state machine cannot tell a REDELIVERY
+    // from a CONTRADICTION — a replayed capture_failed landing after the
+    // capture read as webhook_state_conflict (a human-chased item) when it
+    // was just the gateway re-sending. The webhook_events ledger (V4) makes
+    // that distinction structural: a seen event_id acks as duplicate_event
+    // and never touches the state machine. The ledger is recorded
+    // BEST-EFFORT AFTER the state tx commits — the state machine remains
+    // the correctness story (a crash in the window just means the
+    // redelivery takes the old idempotent path); a concurrent duplicate's
+    // insert loses on the PK and is swallowed. eventId == null (an older
+    // gateway payload) = walk-26 behavior unchanged.
     // CONFLICTS (webhook says captured, we say REFUNDED?) are never force-
     // fixed: the gateway's ledger vs ours diverging is a reconciliation
     // item for a human, logged loudly as webhook_state_conflict. Returning
     // normally still ACKs the webhook — re-delivering it forever would not
     // un-diverge the ledgers.
-    public String applyGatewayEvent(String type, String gatewayRef, String reason) {
+    public String applyGatewayEvent(String type, String gatewayRef, String reason, String eventId) {
+        if (eventId != null && webhookEvents.existsById(eventId)) {
+            log.info("webhook_duplicate_event eventId={} type={} gatewayRef={}",
+                    eventId, type, gatewayRef);
+            return "duplicate_event";
+        }
+        String result = applyToStateMachine(type, gatewayRef, reason);
+        if (eventId != null && !"unknown_ref".equals(result)) {
+            // unknown_ref is deliberately NOT recorded: it is the one
+            // TRANSIENT outcome (the gateway's webhook racing our own auth
+            // commit) — recording it would make the redelivery that should
+            // succeed read as a duplicate and be dropped forever.
+            try {
+                webhookEvents.save(new WebhookEvent(eventId, type, gatewayRef, result));
+            } catch (DataIntegrityViolationException race) {
+                // A concurrent delivery of the same event recorded first.
+                // Its state effect was absorbed idempotently above; the
+                // lost insert is bookkeeping, not an error.
+                log.info("webhook_event_record_race eventId={}", eventId);
+            }
+        }
+        return result;
+    }
+
+    private String applyToStateMachine(String type, String gatewayRef, String reason) {
         Payment p = repo.findByGatewayRef(gatewayRef).orElse(null);
         if (p == null) {
             // Not ours (or not yet committed — the auth tx races the
