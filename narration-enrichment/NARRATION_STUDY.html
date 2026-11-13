@@ -1525,6 +1525,29 @@
     <p class="iq-hint">Hint: kill-switch ek ops lever hai — koi bhi cache incident (bad threshold, stale serve) ab no-deploy OFF ho sakta hai, /ops/cache enabled=false khud explain karta hai; test suite bas isi lever ka pehla consumer hai. Flake: same-microsecond created_at tie par ORDER BY arbitrary — id tiebreaker total order deterministic banata hai (stable pagination ka requirement); sub-tick "kaun pehle tha" DB ke paas hai hi nahi, isliye contract honesty: determinism promise karo, sub-microsecond truth nahi.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w32">
+    <h3>§3-14 · W32 — Duplicate-charge signal (rhythm-break feed)</h3>
+    <span class="iq-anchor">files: <code>insights.py</code> (duplicate_charges), <code>db.py</code> (get_merchant_sightings), <code>main.py</code> (GET /insights/duplicates)</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> Ek payee ke sightings: day 0, 30, 60, aur 60.125 (3 ghante baad). Trace karo: cadence kya banegi, kaunsa pair flag hoga, aur <code>rhythm_break_ratio</code> roughly kya aayega? Ab wahi payee sirf day 0 aur 0.125 pe ho — kyu KUCH nahi fire hota?</p>
+    <p class="iq-hint">Hint: n=4, span≈60.125d, cadence≈20d (duplicate pair mean ko kheenchta hai — docstring ki known softness); pair = (60, 60.125), gap 3h = 0.125d; ratio ≈ 20/0.125 = 160. Do-sighting case: n&lt;3 → "no rhythm to break" guard — do baar dikha payee ka rhythm hai hi nahi jo toote.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · SQL/Python split</span>
+    <p class="iq-question"><strong>Q2.</strong> Walk-5 ne aggregation DB mein ki (GROUP BY), par walk-32 ne naya helper <code>get_merchant_sightings</code> banaya jo RAW (merchant, created_at) rows laata hai. GROUP BY wala existing helper reuse kyu nahi hua, aur projection ("do columns only") ka kya matlab/fayda hai?</p>
+    <p class="iq-hint">Hint: COUNT/MIN/MAX aggregates consecutive GAPS nahi dekh sakte — duplicate detection ko per-payee TIMELINE chahiye. Projection = sirf 2 columns select (embedding jaisa heavy JSON column kabhi fetch nahi hota) — row count bade to bhi payload chhota. Jo DB achha karta hai (filter/order) DB mein, jo Python ko chahiye (gap scan + canonical merge) Python mein.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Duplicate charge detect karo" — par amount column hai hi nahi. Is design ne kaise honest signal banaya (3 gates kaunse), fast-repeat merchants wali false-positive class STRUCTURALLY kaise mari, aur severity ratio-shaped kyu hai (absolute "gap &lt; X hours" kyu nahi)? Response "signal" kyu bolta hai "duplicate" kyu nahi?</p>
+    <p class="iq-hint">Hint: gates = ≥3 sightings (rhythm exists) + cadence ≥ 7d (daily-order payees exempt by construction — unka rapid pair unka NORMAL hai) + pair ≤ window. Ratio isliye: 2h gap daily payee ke liye noise, monthly ke liye alarm — severity payee ke APNE rhythm ke against judge hoti hai (overdue_ratio ka twin). Naming honesty = §3-6: jo claim data support nahi karta (same transaction twice) wo naam mein nahi aata — "signal, not confirmation" hi product ka trust banata hai.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

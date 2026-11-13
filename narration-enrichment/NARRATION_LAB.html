@@ -369,6 +369,7 @@
       <a class="nav-link" href="#walk-w11"><span class="nav-tag">W11</span>Customer runbook</a>
       <a class="nav-link" href="#walk-w25"><span class="nav-tag">W25</span>Cache invalidation</a>
       <a class="nav-link" href="#walk-w29"><span class="nav-tag">W29</span>Suite restored + cache kill-switch</a>
+      <a class="nav-link" href="#walk-w32"><span class="nav-tag">W32</span>Duplicate-charge signal</a>
     </div>
 
     <div class="nav-group">
@@ -3636,6 +3637,42 @@ run 1: 453 passed, 6 failed   ← sab semantic-cache false-hits
 fix (extra=ignore + kill-switch + tiebreaker) →
 run 2: 459 passed ✔ · run 3: 459 passed ✔ (flake bhi gone)
 test_semantic_cache.py 8/8 — W25 freshness guards pytest-confirmed.</div>
+    </article>
+
+    <article class="card day-card" id="walk-w32">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W32</span>
+        <span class="day-title">Duplicate-charge signal — "same payee, do baar, ghanton mein?"</span>
+      </div>
+      <span class="day-files">insights.duplicate_charges · db.get_merchant_sightings · GET /insights/duplicates · schemas +2 · test_insights.py 15→19</span>
+
+      <p style="font-size:14.5px;"><strong>§3-14 ownership clause ka apna listed idea shipped — walk 5/6 ki
+      insights family ka teesra member.</strong> User statement pe khud notice kare usse pehle: "tera rent-jaisa
+      monthly payee aaj 3 ghante mein DO baar charge hua." Amount column hai hi nahi (by design — "no tool sums
+      money"), isliye ye <strong>RHYTHM-BREAK signal</strong> hai, confirmed duplicate nahi: payee ki apni cadence
+      (weeks) vs observed gap (hours). Teen conservative gates, teeno pass hon tabhi fire: (1) <strong>≥3
+      sightings</strong> — rhythm EXIST kare jo toote; (2) <strong>cadence ≥ 7 din</strong> — Swiggy/Uber jaise
+      fast-repeat payees STRUCTURALLY exempt (do order ek shaam unka normal hai); (3) consecutive pair
+      <strong>≤ 48h</strong> (tunable). Per payee EK signal (tightest pair) + <code>rapid_pairs</code> count —
+      feed hai, dump nahi. <code>rhythm_break_ratio</code> = cadence ÷ gap: "240" padho "apne rhythm se 240×
+      tight" — severity/sort key, walk-6 ke <code>overdue_ratio</code> ka sibling. Zero LLM, zero schema change,
+      pure read, auth-gated. Walk-9 identity inherit: "ACME Power Ltd" + "acme power" ka rapid pair spellings ke
+      paar bhi unite hota hai (test-pinned).</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — signal design without the obvious column</div>
+        <p>Classic trap: "duplicate detection = same amount + same merchant + short window." Amount nahi hai to
+        kya karoge? <strong>Jo data HAI uska honest signal nikalo aur jo claim NAHI kar sakte wo naam se hi mat
+        karo</strong> — isliye response "signal" bolta hai, "duplicate" nahi. Severity ratio-shaped hai (apne
+        rhythm ke against), absolute nahi — daily payee ka 2h gap noise, monthly ka 2h gap alarm. Known softness
+        bhi docstring mein: duplicate pair khud mean cadence ko neeche kheenchta hai (4 sightings wala monthly
+        ~20d padhta hai) — 7d floor pe theek, variance-aware cadence agla build.</p>
+      </div>
+
+      <div class="terminal">pytest tests/test_insights.py → 19/19 green (4 naye):
+rhythm-break fires (30d payee, 3h gap, ratio>100, tightest pair named)
+fast-repeat exempt (daily Swiggy + 2h pair → []) · 2 sightings → []
+spelling-merge pair unites · endpoint 401 + params echo + gap 6.0h ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

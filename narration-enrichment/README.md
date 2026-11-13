@@ -211,6 +211,16 @@ cadence (≤45 days — a quarterly payee can't be declared churned after a mont
 carries `days_since_last` + `overdue_ratio` (3.0 = three of its own cycles passed in silence — the
 ratio IS the severity). Same pure-read, auth-gated posture.
 
+**`GET /insights/duplicates` — the duplicate-charge signal (walk 32).** A payee whose consecutive
+charges landed `gap_hours` apart while its own rhythm is weeks: *"your rent-like monthly payee was
+charged twice within 3 hours."* No amount column (by design — "no tool sums money"), so this is
+honestly a **rhythm-break signal, never a confirmed duplicate**: fires only when the payee has ≥3
+sightings (a rhythm exists), its mean cadence ≥ `min_cadence_days` (7 — fast-repeat payees like food
+orders are structurally exempt), and a consecutive pair landed ≤ `window_hours` (48) apart. One signal
+per payee (the tightest pair; `rapid_pairs` counts the rest), sorted by `rhythm_break_ratio` =
+cadence ÷ gap (the severity — `overdue_ratio`'s sibling). Inherits walk-9's canonical merchant
+identity: a rapid pair split across spellings still unites. Pure read, auth-gated, zero LLM spend.
+
 ## Retrieval eval — recall@k + MRR, code-graded (`retrieval_eval.py`)
 
 Generation quality is capped by retrieval quality — if the right row never enters the prompt, the

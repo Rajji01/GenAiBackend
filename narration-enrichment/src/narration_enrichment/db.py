@@ -248,6 +248,22 @@ def get_recurring_merchants(
     )
 
 
+def get_merchant_sightings(
+    db: Session, *, since: datetime | None = None
+) -> list[tuple[str, datetime]]:
+    """Walk 32 (duplicate-charge signal): every (merchant, created_at) pair,
+    ordered by merchant then time. The GROUP BY aggregate above can't see the
+    GAPS between consecutive sightings — duplicate detection needs the raw
+    timeline per payee. Projection of two columns only (never the full rows
+    with embeddings), same window filter shape as get_recurring_merchants."""
+    query = db.query(EnrichmentRecord.merchant, EnrichmentRecord.created_at)
+    if since is not None:
+        query = query.filter(EnrichmentRecord.created_at >= since)
+    return query.order_by(
+        EnrichmentRecord.merchant.asc(), EnrichmentRecord.created_at.asc()
+    ).all()
+
+
 # ---------------------------------------------------------------------------
 # P2 — policy docs + chunks
 # ---------------------------------------------------------------------------

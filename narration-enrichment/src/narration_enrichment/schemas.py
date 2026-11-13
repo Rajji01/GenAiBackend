@@ -202,6 +202,34 @@ class StoppedRecurringMerchant(BaseModel):
     was_likely_subscription: bool
 
 
+class DuplicateChargeSignal(BaseModel):
+    """One rhythm-break (Walk 32): a payee whose consecutive charges landed
+    `gap_hours` apart while its own rhythm is `usual_interval_days`.
+    `rhythm_break_ratio` = cadence ÷ gap (same unit) — 56.0 reads "this gap is
+    56× tighter than this payee's normal rhythm"; the severity/sort key.
+    A SIGNAL, not a confirmed duplicate — no amount column, by design."""
+
+    merchant: str
+    merchant_key: str
+    occurrences: int
+    usual_interval_days: float
+    first_at: datetime
+    second_at: datetime
+    gap_hours: float
+    rapid_pairs: int
+    rhythm_break_ratio: float
+
+
+class DuplicateChargesResponse(BaseModel):
+    """GET /insights/duplicates — possible duplicate charges, sharpest
+    rhythm-break first. Pure read, zero LLM spend."""
+
+    window_hours: float
+    min_cadence_days: float
+    count: int
+    signals: list[DuplicateChargeSignal]
+
+
 class StoppedInsightsResponse(BaseModel):
     """GET /insights/stopped — recurring payees whose silence exceeds
     `overdue_factor` × their own cadence, most-overdue first."""

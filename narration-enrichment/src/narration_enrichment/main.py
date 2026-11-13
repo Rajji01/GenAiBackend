@@ -89,6 +89,8 @@ from narration_enrichment.schemas import (
     EvalHistoryResponse,
     EvalResultDetail,
     IngestAsyncResponse,
+    DuplicateChargeSignal,
+    DuplicateChargesResponse,
     IngestJobStatusResponse,
     OpsCacheResponse,
     OpsIngestResponse,
@@ -598,6 +600,36 @@ def insights_stopped(
         min_occurrences=max(3, min_occurrences),
         overdue_factor=max(1.0, overdue_factor),
         merchants=merchants,
+    )
+
+
+@app.get("/insights/duplicates", response_model=DuplicateChargesResponse)
+def insights_duplicates(
+    window_hours: float = 48.0,
+    min_cadence_days: float = 7.0,
+    window_days: int | None = None,
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> DuplicateChargesResponse:
+    # Walk 32 — the duplicate-charge signal: a payee whose consecutive charges
+    # landed hours apart while its own rhythm is weeks. Same posture as the
+    # other /insights routes: pure read, auth-gated, zero LLM spend, and a
+    # SIGNAL feed (rhythm-break), never a confirmed-duplicate claim — the
+    # honest limits live in insights.duplicate_charges' docstring.
+    signals = [
+        DuplicateChargeSignal(**row)
+        for row in insights.duplicate_charges(
+            db,
+            window_hours=window_hours,
+            min_cadence_days=min_cadence_days,
+            window_days=window_days,
+        )
+    ]
+    return DuplicateChargesResponse(
+        window_hours=max(0.1, window_hours),
+        min_cadence_days=max(1.0, min_cadence_days),
+        count=len(signals),
+        signals=signals,
     )
 
 

@@ -307,3 +307,86 @@ def test_stopped_endpoint_is_auth_gated_and_returns_the_feed():
         assert netflix["occurrences"] == 3
     finally:
         app.dependency_overrides.pop(auth.require_api_key, None)
+
+
+# --- unit: insights.duplicate_charges (walk 32) -------------------------------
+
+
+def test_duplicate_fires_on_rhythm_break_and_names_the_tightest_pair():
+    db = _Session()
+    # A monthly payee (rhythm ~30d) with TWO charges 3h apart — the signal.
+    _add(db, "Netflix", _NOW - timedelta(days=90), category="entertainment")
+    _add(db, "Netflix", _NOW - timedelta(days=60), category="entertainment")
+    _add(db, "Netflix", _NOW - timedelta(days=30), category="entertainment")
+    _add(db, "Netflix", _NOW - timedelta(days=30, hours=-3), category="entertainment")
+    db.commit()
+
+    signals = insights.duplicate_charges(db)
+    db.close()
+
+    assert len(signals) == 1
+    s = signals[0]
+    assert s["merchant"] == "Netflix"
+    assert s["occurrences"] == 4
+    assert s["rapid_pairs"] == 1
+    assert s["gap_hours"] == pytest.approx(3.0, abs=0.01)
+    # cadence ~30d vs a 3h gap → the break ratio is huge (the severity).
+    assert s["rhythm_break_ratio"] > 100
+    assert s["second_at"] > s["first_at"]
+
+
+def test_fast_repeat_merchants_are_structurally_exempt():
+    db = _Session()
+    # Daily food orders: two in one evening is NORMAL — cadence < 7d floor.
+    for d in range(6):
+        _add(db, "Swiggy", _NOW - timedelta(days=d))
+    _add(db, "Swiggy", _NOW - timedelta(days=0, hours=2))
+    db.commit()
+
+    assert insights.duplicate_charges(db) == []
+    db.close()
+
+
+def test_two_sightings_never_fire_and_spellings_merge():
+    db = _Session()
+    # Only 2 sightings = no rhythm to break, even hours apart.
+    _add(db, "Rent Transfer", _NOW - timedelta(hours=5))
+    _add(db, "Rent Transfer", _NOW - timedelta(hours=2))
+    db.commit()
+    assert insights.duplicate_charges(db) == []
+
+    # Walk-9 identity: the rapid pair split across two SPELLINGS still unites.
+    _add(db, "ACME Power Ltd", _NOW - timedelta(days=60))
+    _add(db, "ACME Power", _NOW - timedelta(days=30))
+    _add(db, "acme power", _NOW - timedelta(days=30, hours=-4))
+    db.commit()
+
+    signals = insights.duplicate_charges(db)
+    db.close()
+    assert len(signals) == 1
+    assert signals[0]["merchant_key"] == "acme power"
+    assert signals[0]["rapid_pairs"] == 1
+
+
+def test_endpoint_is_auth_gated_and_reports_params():
+    r = client.get("/insights/duplicates")
+    assert r.status_code == 401
+
+    app.dependency_overrides[auth.require_api_key] = lambda: "test-key-hash"
+    try:
+        db = _Session()
+        _add(db, "Gym Membership", _NOW - timedelta(days=56), category="fitness")
+        _add(db, "Gym Membership", _NOW - timedelta(days=28), category="fitness")
+        _add(db, "Gym Membership", _NOW - timedelta(days=28, hours=-6), category="fitness")
+        db.commit()
+        db.close()
+
+        resp = client.get("/insights/duplicates")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert (body["window_hours"], body["min_cadence_days"]) == (48.0, 7.0)
+        assert body["count"] == 1
+        assert body["signals"][0]["merchant"] == "Gym Membership"
+        assert body["signals"][0]["gap_hours"] == pytest.approx(6.0, abs=0.01)
+    finally:
+        app.dependency_overrides.pop(auth.require_api_key, None)

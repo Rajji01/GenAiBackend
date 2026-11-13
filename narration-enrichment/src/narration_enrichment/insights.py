@@ -165,6 +165,92 @@ def recurring_merchants(
     return insights
 
 
+def duplicate_charges(
+    db: Session,
+    *,
+    window_hours: float = 48.0,
+    min_cadence_days: float = 7.0,
+    window_days: int | None = None,
+) -> list[dict]:
+    """Walk 32 — the duplicate-charge signal (§3-14 ownership clause's own
+    example). "Same payee charged TWICE within hours, when its own rhythm is
+    weeks" — the thing a user wants flagged before they notice it on the
+    statement.
+
+    Honest scope (no amount column, by design — "no tool sums money"): this is
+    a RHYTHM-BREAK signal, not a confirmed duplicate. Two Swiggy orders in one
+    evening are normal; two rent-like monthly charges 3 hours apart are not.
+    So it only fires when ALL hold:
+    - the payee has >= 3 sightings (a rhythm exists to break),
+    - its mean cadence >= min_cadence_days (fast-repeat merchants — food,
+      cabs — are structurally exempt; rapid repeats ARE their rhythm),
+    - a consecutive pair of sightings landed <= window_hours apart.
+
+    One signal per payee (the TIGHTEST pair), `rapid_pairs` counts the rest —
+    a feed, not a dump. `rhythm_break_ratio` = usual cadence ÷ observed gap
+    (in the same unit): 56.0 reads "this gap is 56× tighter than this payee's
+    normal rhythm" — the severity/sort key, same shape as overdue_ratio.
+
+    Known softness (flagged): the duplicate pair itself drags the MEAN cadence
+    down (a monthly payee with one duplicate reads ~20d on 4 sightings) — fine
+    at the 7d floor, but a variance-aware cadence (walk-5's flagged next build)
+    would firm this up too.
+    """
+    window_hours = max(0.1, window_hours)
+    min_cadence_days = max(1.0, min_cadence_days)
+    since: datetime | None = None
+    if window_days is not None:
+        since = datetime.now(timezone.utc) - timedelta(days=window_days)
+
+    # Group the raw timeline by canonical key (walk-9 identity), tracking raw
+    # spellings for display_name — same merge discipline as recurring_merchants.
+    timelines: dict[str, dict] = {}
+    for merchant, created_at in db_module.get_merchant_sightings(db, since=since):
+        key = merchant_norm.canonicalize(merchant)
+        group = timelines.setdefault(key, {"variants": {}, "times": []})
+        group["variants"][merchant] = group["variants"].get(merchant, 0) + 1
+        group["times"].append(_as_aware(created_at))
+
+    signals: list[dict] = []
+    for key, group in timelines.items():
+        times = sorted(group["times"])
+        n = len(times)
+        if n < 3:
+            continue  # no rhythm to break
+        span_days = (times[-1] - times[0]).total_seconds() / _SECONDS_PER_DAY
+        cadence_days = span_days / (n - 1)
+        if cadence_days < min_cadence_days:
+            continue  # fast-repeat payee — rapid pairs are its normal
+        tightest: tuple[datetime, datetime, float] | None = None
+        rapid_pairs = 0
+        for earlier, later in zip(times, times[1:]):
+            gap_hours = (later - earlier).total_seconds() / 3600.0
+            if gap_hours <= window_hours:
+                rapid_pairs += 1
+                if tightest is None or gap_hours < tightest[2]:
+                    tightest = (earlier, later, gap_hours)
+        if tightest is None:
+            continue
+        first_at, second_at, gap_hours = tightest
+        gap_days = max(gap_hours / 24.0, 1e-6)  # floor: a 0-gap pair stays finite
+        signals.append(
+            {
+                "merchant": merchant_norm.display_name(group["variants"]),
+                "merchant_key": key,
+                "occurrences": n,
+                "usual_interval_days": round(cadence_days, 2),
+                "first_at": first_at,
+                "second_at": second_at,
+                "gap_hours": round(gap_hours, 2),
+                "rapid_pairs": rapid_pairs,
+                "rhythm_break_ratio": round(cadence_days / gap_days, 1),
+            }
+        )
+    # Sharpest rhythm-break first — the feed order an alert system would use.
+    signals.sort(key=lambda s: s["rhythm_break_ratio"], reverse=True)
+    return signals
+
+
 def stopped_recurring(
     db: Session,
     *,
