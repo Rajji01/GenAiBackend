@@ -1,0 +1,46 @@
+# P8 D2 (§3-14 walk 37) — the narration correctness gate.
+#
+# ZERO repository secrets, by design (P8_DESIGN.md §3): the suite needs
+# no API key (conftest placeholder), no network (LLM/embedding mocked at
+# the boundary), no Docker (in-memory SQLite). The workflow that can't
+# leak a key is the one that never holds a key.
+#
+# This gate proves the CONTRACT around the model, not model quality —
+# the eval harnesses are the quality gate and run on a deliberate
+# trigger, never per-commit (P8_DESIGN.md §4).
+name: narration-ci
+
+on:
+  push:
+    branches: [main]
+    paths: ["narration-enrichment/**", ".github/workflows/ci-narration.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["narration-enrichment/**", ".github/workflows/ci-narration.yml"]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: narration-enrichment
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: narration-enrichment/uv.lock
+
+      # --locked: a stale lockfile fails HERE, the way it failed the
+      # 2026-10-04 fresh clone — CI exists to be the fresh clone.
+      - name: Sync (locked)
+        run: uv sync --locked
+
+      - name: Test suite (no network, no key, no Docker)
+        run: uv run pytest -q

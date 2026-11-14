@@ -1,14 +1,28 @@
 # GenAiBackend — monorepo
 
+[![narration-ci](https://github.com/Rajji01/GenAiBackend/actions/workflows/ci-narration.yml/badge.svg)](https://github.com/Rajji01/GenAiBackend/actions/workflows/ci-narration.yml)
+[![ticketing-ci](https://github.com/Rajji01/GenAiBackend/actions/workflows/ci-ticketing.yml/badge.svg)](https://github.com/Rajji01/GenAiBackend/actions/workflows/ci-ticketing.yml)
+
 Self-directed, production-minded engineering project by **Rajat Agrawal**. One repo, three
 parallel tracks — each built the same way: **learn-what's-needed → build → test → harden like a
 live prod system → document the trade-offs → mine it for interview prep.**
 
 | Track | Folder | Focus | Where it's at |
 |---|---|---|---|
-| **GenAI (Python)** | [`narration-enrichment/`](./narration-enrichment/) | FastAPI + Instructor + Gemini → structured output, RAG, tool-calling, agentic workflows, eval, multi-model, prod-hardening | **P1–P7 + Hardening done · 360 tests** |
-| **Ticketing (microservices)** | [`ticketing-platform/`](./ticketing-platform/) | Java microservices — inventory/booking/payment/notification, saga, outbox, Resilience4j, AWS foundation | **Weeks 1–3 done (124 tests) · Week 4 (AWS) design + IaC** |
+| **GenAI (Python)** | [`narration-enrichment/`](./narration-enrichment/) | FastAPI + Instructor + Gemini → structured output, RAG, tool-calling, agentic workflows, eval, multi-model, prod-hardening | **P1–P7 + Hardening + MCP + self-walks done · 468 tests · P8 (capstone/delivery) in flight** |
+| **Ticketing (microservices)** | [`ticketing-platform/`](./ticketing-platform/) | Java microservices — inventory/booking/payment/notification, saga, outbox, Redis, Resilience4j, AWS foundation | **Weeks 1–4 + post-review hardening · 128 tests** |
 | **Java baseline** | [`backend/`](./backend/) | Spring Boot production patterns (UFC/betting) — reference architecture | Largely complete |
+
+### What CI proves (and what it can't)
+
+The two workflows in `.github/workflows/` run on every push/PR, hold **zero repository
+secrets** (the suites need no API key, no network, no Docker — mocked at the boundary,
+in-memory DBs), and gate **correctness contracts**: auth posture, earned citations, budget
+CAS, breaker whitelists, idempotency, the agent's structural human gate. What CI deliberately
+does NOT prove is **model quality** — that's the eval harnesses (`narration-enrichment/eval/`),
+which burn real quota and run on a deliberate trigger before releases, never per-commit.
+Testcontainers-gated suites (inventory, most of booking) are **compiled, not run** in CI and
+the workflow says so. Full reasoning: [`narration-enrichment/P8_DESIGN.md`](./narration-enrichment/P8_DESIGN.md) §3–4.
 
 > **New here as a human?** Start with each track's `README.md` (build log) and its
 > `*_LAB.html` / `ARCHITECTURE.html` (illustrated deep-dives). For how I'd pitch this in an

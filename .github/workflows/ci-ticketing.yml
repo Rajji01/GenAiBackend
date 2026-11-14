@@ -1,0 +1,53 @@
+# P8 D2 (§3-14 walk 37) — the ticketing Docker-free correctness gate.
+#
+# Runs exactly what runs without Docker, and SAYS SO (P8_DESIGN.md §3):
+#   - payment-service: full suite (41) — Docker-free by Week-3 design
+#     (mocked PlatformTransactionManager runs the TransactionTemplate).
+#   - notification-service: full suite (5) — pure JUnit/Mockito.
+#   - booking-service: the Docker-free subset (16) — the rest of its
+#     suite is Testcontainers-gated, deliberately not pretended here.
+#   - inventory-service: test-compile ONLY — its suite is
+#     Testcontainers/Docker-gated; "compiled, not run" is the honest
+#     report, not a silent skip.
+# Zero secrets (nothing here needs one).
+name: ticketing-ci
+
+on:
+  push:
+    branches: [main]
+    paths: ["ticketing-platform/**", ".github/workflows/ci-ticketing.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["ticketing-platform/**", ".github/workflows/ci-ticketing.yml"]
+
+jobs:
+  docker-free-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      # The wrappers were committed from Windows with mode 100644.
+      - name: Make Maven wrappers executable
+        run: chmod +x ticketing-platform/*/mvnw
+
+      - name: payment-service — full suite (Docker-free by design)
+        working-directory: ticketing-platform/payment-service
+        run: ./mvnw -B test
+
+      - name: notification-service — full suite (pure JUnit/Mockito)
+        working-directory: ticketing-platform/notification-service
+        run: ./mvnw -B test
+
+      - name: booking-service — Docker-free subset (outbox + recovery)
+        working-directory: ticketing-platform/booking-service
+        run: ./mvnw -B test -Dtest=OutboxEventTest,OutboxServiceTest,OutboxPublisherTest,BookingRecoveryServiceTest
+
+      - name: inventory-service — compile only (suite is Testcontainers-gated)
+        working-directory: ticketing-platform/inventory-service
+        run: ./mvnw -B test-compile

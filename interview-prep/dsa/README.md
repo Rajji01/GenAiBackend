@@ -31,7 +31,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 |---|---|---|---|---|
 | 1 | Two pointers / sliding window | `rate_limiter.py` sliding window | 1 | started (#3 HitCounter) |
 | 2 | Hashing / frequency map | dedup by event_id (idempotent consumer) | 0 | not started |
-| 3 | Binary search (on answer too) | — | 0 | not started |
+| 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
 | 4 | Stack / monotonic stack | — | 0 | not started |
 | 5 | Linked list | — | 0 | not started |
 | 6 | Trees / BST / traversal | recovery decision tree (shape only) | 0 | not started |
@@ -147,3 +147,21 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
 - **Repo echoes:** "do two holds on this seat overlap?" is merge()'s predicate (inventory hold
   windows); Meeting Rooms II IS "peak concurrent in-flight" — the number the load-shed caps
   (narration H4's 8, booking's 16) are sized against.
+
+**#7 · [2026-11-14] Search in Rotated Sorted Array (LC33) + the boundary template (LC278/LC875 shape)** — [`binarysearch/RotatedSearch.java`](binarysearch/RotatedSearch.java)
+(compiled + self-asserting `main` run green — pattern #3 opened)
+- **Trigger A (LC33):** "sorted but rotated" ⇒ at any mid, **one half is always a normal sorted
+  run** — decide which (compare `nums[lo] <= nums[mid]`), range-check the target against THAT
+  half, discard the other. One pass, O(log n), no find-the-pivot pre-step.
+- **Trigger B (the bigger skill):** the answer-space is a **monotonic predicate** [F,F,T,T] ⇒
+  binary search the BOUNDARY, not a value: `while (lo < hi)` with `hi = mid` on T (keep the
+  candidate) / `lo = mid + 1` on F; `lo` IS the answer, no end-of-loop ±1 patching. First bad
+  version, ship-capacity, Koko speed, integer sqrt — all this one template.
+- **Gotchas pinned by the self-asserts:** (1) THE equality trap — `nums[lo] <= nums[mid]` must
+  treat `lo == mid` as "left sorted" (pinned by `[3,1]`); (2) overflow-safe `lo + (hi-lo)/2`;
+  (3) the none-true case returns the `hi+1` sentinel, asserted; (4) **self-caught while
+  writing:** asserted Koko's answer from memory with the wrong h (6 vs the canonical 8) —
+  the run failed, the fix was doing the ceil-div arithmetic by hand. Re-derive, don't recall.
+- **Repo echoes:** the boundary template is exactly how you'd tune the semantic-cache cosine
+  threshold or a load-shed cap against an SLO — feasibility ("p99 < 2s at cap C") is monotonic
+  in C, so binary-search the cap and measure per probe.

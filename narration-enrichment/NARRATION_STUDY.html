@@ -1594,6 +1594,29 @@
     <p class="iq-hint">Hint: CI proves the CONTRACT around the model (auth, earned citations, budgets CAS, breaker whitelist, human-gate) — "the cage, not the animal." Evals per-PR: (1) flake — pass-rate provider ke saath move karti hai, (2) latency — minutes + rate limits, (3) quota/cost — har PR paisa; plus walk-10: uncalibrated judge gate nahi kar sakta. Green-CI-terrible-product: har contract pass, par enrichment categories galat / answers unfaithful — wahi gap jo eval gate (threshold + per-case floor, exit 1) release pe pakadta hai.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w37">
+    <h3>§3-14 · W37 — P8 D2: the CI workflows (ci-narration.yml + ci-ticketing.yml)</h3>
+    <span class="iq-anchor">files: <code>.github/workflows/</code>, root <code>README.md</code>, <code>dsa/binarysearch/RotatedSearch.java</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Spot the trap</span>
+    <p class="iq-question"><strong>Q1.</strong> ticketing-ci mein <code>chmod +x ticketing-platform/*/mvnw</code> step kyu hai, aur ye kis OS-combination ka artifact hai? Agar ye step hata do to Linux runner pe exact kya error aayegi?</p>
+    <p class="iq-hint">Hint: repo Windows se commit hota hai — git mode 100644 (non-executable) store hua (`git ls-files -s` se confirmed). Ubuntu runner pe `./mvnw` → "Permission denied" exit 126. Alternatives: `bash mvnw` ya `git update-index --chmod=+x` (one-time, index-level) — workflow step sabse transparent hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Design choice</span>
+    <p class="iq-question"><strong>Q2.</strong> Path filtering ke liye ek workflow + dorny/paths-filter action ke bajaye DO workflow files kyu? Aur har workflow apne hi file path ko bhi `paths:` mein kyu list karta hai?</p>
+    <p class="iq-hint">Hint: workflow-level `on.*.paths` GitHub-native hai — zero third-party action = zero extra supply-chain surface (§3-7 bhi: smallest thing that works). Self-path isliye: CI config badalne wala commit us CI ko chalaye — warna ek tooti workflow file silently merge ho jaati aur agle code-commit pe hi dikhti.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Notification suite CI mein full chalti hai par inventory sirf compile hoti hai" — ye asymmetry defend karo. Dono Java Spring services hain; architectural difference kya hai jo ek ko Docker-free banata hai? Aur walk-37 ne workflow likhne se PEHLE notification suite kyu chalayi?</p>
+    <p class="iq-hint">Hint: Week-3 ka test-strategy decision — notification/payment ke invariants (dedup, state machine, outbox orchestration) application logic mein hain, mocked PTM + Mockito kaafi; inventory Week-1 ka hai jab strategy Testcontainers (real Postgres) thi — uske tests DOCKER maangte hain. CI us reality ko report karta hai, chhupata nahi. Pre-run isliye: wo suite walk-24 (stream consumer) ke baad se run nahi hui thi — "CI mein ye green hoga" likhne se pehle live proof (§3-6: claim only after it's proven).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

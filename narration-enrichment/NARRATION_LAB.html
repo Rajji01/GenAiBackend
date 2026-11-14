@@ -372,6 +372,7 @@
       <a class="nav-link" href="#walk-w32"><span class="nav-tag">W32</span>Duplicate-charge signal</a>
       <a class="nav-link" href="#walk-w35"><span class="nav-tag">W35</span>DEAD-job retry lever</a>
       <a class="nav-link" href="#walk-w36"><span class="nav-tag">W36</span>P8 capstone D1 (CI/CD design)</a>
+      <a class="nav-link" href="#walk-w37"><span class="nav-tag">W37</span>P8 D2 — CI workflows shipped</a>
     </div>
 
     <div class="nav-group">
@@ -3740,6 +3741,37 @@ queue outage pe bhi 200 — row QUEUED, sweep re-sends ✔</div>
       <div class="terminal">D1 ✅ design paper (gap audit · 2-job CI · the two-gate line · compose+smoke plan
 · [Claude]/[Rajat] table · 6 IQs) → D2 ci.yml · D3 compose worker + smoke.sh
 · D4 P8_DEPLOY.md · D5 closeout. Suite untouched is walk (468/468).</div>
+    </article>
+
+    <article class="card day-card" id="walk-w37">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W37</span>
+        <span class="day-title">P8 D2 — CI workflows shipped ("pehli baar kuch commits ko gate karega")</span>
+      </div>
+      <span class="day-files">.github/workflows/ci-narration.yml + ci-ticketing.yml · root README badges + what-CI-proves block</span>
+
+      <p style="font-size:14.5px;"><strong>D1 ka design ab YAML hai.</strong> Do alag workflow files — wahi path
+      filter hai (narration-only commit ticketing job nahi chalata, docs-only commit kuch nahi chalata), koi
+      third-party filter action nahi (§3-7). <strong>narration-ci:</strong> setup-uv (cached) → <code>uv sync
+      --locked</code> (stale lockfile YAHIN fail ho — CI exists to BE the fresh clone, 2026-10-04 wala bug
+      structurally caught) → pytest 468. <strong>ticketing-ci:</strong> payment full 41 + notification full 5 +
+      booking ka Docker-free subset 16 + inventory <code>test-compile</code> — har step ka naam hi bolta hai kya
+      prove hua ("compiled, not run" honestly labeled). <strong>Zero secrets</strong> dono mein. Teen chhoti
+      cheezein jo bite karti: mvnw Windows se mode 100644 committed hai → <code>chmod +x</code> step; workflow
+      khud bhi apne path filter mein hai (CI edit → CI run); notification suite walk-24 ke baad se run nahi hui
+      thi — <strong>authoring se PEHLE live chala ke confirm kiya (exit 0)</strong>, claim likhne se pehle proof.</p>
+
+      <div class="why-box">
+        <div class="why-label">Honest boundary — authored ≠ executed</div>
+        <p>YAML locally parse-verified + har command is machine pe iss hafte green — par <strong>pehla asli CI
+        run push maangta hai, aur push Rajat ka word hai (§3-2)</strong>. Isliye ROADMAP §3I bolta hai "first
+        green run = [Rajat]" — wahi discipline jo Terraform skeletons pe thi: author yahan, execute wahan,
+        kabhi pretend nahi.</p>
+      </div>
+
+      <div class="terminal">local proofs: python yaml.safe_load × 2 → OK · notification mvnw test → exit 0
+payment 41 + booking subset 16 (is hafte) · narration 468/468 ✔
+DSA #7 bhi: RotatedSearch.java — java -ea ALL GREEN (Koko ka galat h self-caught)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

@@ -752,10 +752,15 @@ verify, run, deploy."
       (deterministic mocked suite on every push; quota'd probabilistic evals on
       deliberate trigger, §3-6), compose-worker + free-surface smoke, the
       [Claude]/[Rajat] table, 6 interview Qs.
-- [ ] **D2** — `.github/workflows/ci.yml`: narration (`uv sync --locked` + pytest)
-      + ticketing Docker-free slice (payment 41 + booking subset 16 +
-      test-compile for the Testcontainers-gated rest, reported honestly) + path
-      filters + caches. First green run needs a push = **[Rajat]**.
+- [x] **D2** — ✅ walk 37: `.github/workflows/ci-narration.yml` +
+      `ci-ticketing.yml` (two files = the path filter, no third-party action):
+      narration = setup-uv + `uv sync --locked` + pytest; ticketing = payment 41
+      + notification 5 (Docker-free claim re-proven live before authoring) +
+      booking subset 16 + test-compile for the Testcontainers-gated rest,
+      honestly labeled; `chmod +x mvnw` (committed from Windows, mode 100644);
+      zero secrets; uv + maven caches. Root README badges + "what CI proves"
+      block. YAML parse-verified locally; **first green RUN needs a push =
+      [Rajat]** — authored ≠ executed, flagged honestly.
 - [ ] **D3** — compose worker service + `smoke.sh` (free surfaces only, zero
       quota) + "run the whole thing" README section.
 - [ ] **D4** — `P8_DEPLOY.md`: the exact [Rajat] sequence from `terraform apply`
