@@ -371,6 +371,7 @@
       <a class="nav-link" href="#walk-w29"><span class="nav-tag">W29</span>Suite restored + cache kill-switch</a>
       <a class="nav-link" href="#walk-w32"><span class="nav-tag">W32</span>Duplicate-charge signal</a>
       <a class="nav-link" href="#walk-w35"><span class="nav-tag">W35</span>DEAD-job retry lever</a>
+      <a class="nav-link" href="#walk-w36"><span class="nav-tag">W36</span>P8 capstone D1 (CI/CD design)</a>
     </div>
 
     <div class="nav-group">
@@ -3708,6 +3709,37 @@ spelling-merge pair unites · endpoint 401 + params echo + gap 6.0h ✔</div>
 DEAD retry → QUEUED, attempts 0, error kept, hint sent ✔
 DONE/QUEUED retry → 409, queue untouched · missing → 404 · no key → 401
 queue outage pe bhi 200 — row QUEUED, sweep re-sends ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w36">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W36</span>
+        <span class="day-title">P8 capstone D1 — "delivery arc, feature arc nahi" (design paper)</span>
+      </div>
+      <span class="day-files">P8_DESIGN.md · ROADMAP §3I · GENAI.md CI-card (doc walk — code D2 se)</span>
+
+      <p style="font-size:14.5px;"><strong>P8 shuru — aur pehla decision hi capstone ka character pin karta hai:
+      ye FEATURE arc nahi hai.</strong> Platform ban chuka hai (468 + 128 tests); "ek aur feature" resume theater
+      hota. P8 = <strong>delivery arc</strong>: "author ki machine pe chalta hai" se "koi bhi pull kare, verify
+      kare, chalaye, deploy kare" tak ka gap. Gap audit ne 4 cheezein nikali: (1) <strong>koi CI nahi</strong> —
+      468 tests kisi commit ko gate nahi karte; (2) compose <strong>worker nahi chalata</strong> — async pipeline
+      compose-run mein drain hi nahi hoti; (3) release story = git log; (4) cloud half designed-not-assembled
+      ([Rajat], §3-2). Design ka crown jewel: <strong>CI mein ZERO secrets</strong> — walk-29 ka dividend (suite
+      ko na key chahiye, na network, na Docker) ab delivery-pipeline ka security feature ban gaya: jo workflow key
+      hold hi nahi karta wo leak nahi kar sakta.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — tests gate commits, evals gate releases</div>
+        <p>GenAI-specific line jo paper ka §4 hai: <strong>deterministic mocked suite = correctness gate (har
+        commit, free)</strong> vs <strong>priced probabilistic evals = quality gate (release/prompt-change pe,
+        §3-6 trigger, exit-1 fail-closed)</strong>. Evals ko PR-gate banao to CI flaky + slow + secret-holding +
+        quota-bankrupt — aur walk-10 ka rule bhi tootta hai (judge calibrate hone se pehle gate nahi kar sakta).
+        Ek line mein: "CI proves the cage, not the animal."</p>
+      </div>
+
+      <div class="terminal">D1 ✅ design paper (gap audit · 2-job CI · the two-gate line · compose+smoke plan
+· [Claude]/[Rajat] table · 6 IQs) → D2 ci.yml · D3 compose worker + smoke.sh
+· D4 P8_DEPLOY.md · D5 closeout. Suite untouched is walk (468/468).</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

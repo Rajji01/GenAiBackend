@@ -19,7 +19,7 @@
 |---|---|
 | **P1 — Transaction Enrichment API** | ✅ **DONE** (Weeks 1–4, last commit `20cb3c6`) |
 | **Current position** | **P2–P7 + Hardening + MCP (§3H) + §3-12/§3-14 self-walks (intake hardening + semantic cache + PII redaction + recurring-payee insights + stopped-charge alert + retrieval eval + MCP token-bucket budget + merchant normalization + faithfulness judge) code-side DONE (~460 tests — run `uv run pytest` to confirm)** |
-| **Next work unit** | P8 (capstone) on Rajat's go. Rajat's open legs: P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 recall@k + 2nd vendor key + AWS half, **MCP real-transport (`pip install mcp` + FastMCP) + live Claude-Desktop drill + per-key MCP budget**, Spring AI port. |
+| **Next work unit** | **P8 (capstone) STARTED — D1 design ✅ (`P8_DESIGN.md`, §3I); D2 = CI workflow.** Rajat's open legs: P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 recall@k + 2nd vendor key + AWS half, **MCP real-transport (`pip install mcp` + FastMCP) + live Claude-Desktop drill + per-key MCP budget**, Spring AI port. |
 | **Anchor stack** | FastAPI + Pydantic + Instructor + Gemini + SQLite + pytest |
 | **AWS touchpoint so far** | none — deliberate. First touch lands in P2 (S3 for policy docs) |
 
@@ -46,6 +46,7 @@ after it's proven against a real Gemini call, real SQLite, real HTTP.
 3e. [P6 daily plan — Agentic workflow (transaction disputes)](#3e-p6-daily-plan--agentic-workflow-transaction-disputes)
 3f. [Hardening arc (P5.5) — Netflix-class prod failure modes](#3f-hardening-arc-p55--netflix-class-prod-failure-modes)
 3g. [P7 daily plan — Multi-model platform](#3g-p7-daily-plan--multi-model-platform)
+3i. [P8 — Capstone: assembly, CI/CD, the delivery story](#3i-p8--capstone-assembly-cicd-the-delivery-story)
 4. [P4-P8 outline (from Jarvis_GenAI_Path.md)](#4-p4-p8-outline)
 5. [Companion files — which is which](#5-companion-files)
 6. [How to use this file](#6-how-to-use-this-file)
@@ -739,6 +740,30 @@ FDE-differentiating"). **Design paper:** [`MCP_DESIGN.md`](MCP_DESIGN.md).
 
 ---
 
+## 3I. P8 — Capstone: assembly, CI/CD, the delivery story
+
+**Design paper: [`P8_DESIGN.md`](P8_DESIGN.md) (D1 ✅ — §3-14 walk 36, 2026-11-14).**
+P8 is NOT a feature arc — the platform exists (468 tests). It is the **delivery
+arc**: the gap between "works on the author's machine" and "someone else can pull,
+verify, run, deploy."
+
+- [x] **D1** — design paper: gap audit, CI design (2 jobs, zero secrets — the
+      walk-29 dividend), the **tests-gate-commits / evals-gate-releases line**
+      (deterministic mocked suite on every push; quota'd probabilistic evals on
+      deliberate trigger, §3-6), compose-worker + free-surface smoke, the
+      [Claude]/[Rajat] table, 6 interview Qs.
+- [ ] **D2** — `.github/workflows/ci.yml`: narration (`uv sync --locked` + pytest)
+      + ticketing Docker-free slice (payment 41 + booking subset 16 +
+      test-compile for the Testcontainers-gated rest, reported honestly) + path
+      filters + caches. First green run needs a push = **[Rajat]**.
+- [ ] **D3** — compose worker service + `smoke.sh` (free surfaces only, zero
+      quota) + "run the whole thing" README section.
+- [ ] **D4** — `P8_DEPLOY.md`: the exact [Rajat] sequence from `terraform apply`
+      to green `verify.sh`, both tracks, P7 AWS-half legs folded in.
+- [ ] **D5** — closeout + the one-paragraph capstone interview story.
+
+---
+
 ## 4. P4-P8 outline
 
 From `Jarvis_GenAI_Path.md`, not re-derived here — see that file for
@@ -777,6 +802,8 @@ sake.
 | `P2_DESIGN.md` | 📝 Design + Qs | Design paper for the P2 work unit (RAG over policy docs). |
 | `P3_DESIGN.md` | 📝 Design + Qs | Design paper for the P3 work unit (chat / knowledge assistant + auth + eval-as-a-system). |
 | `P4_DESIGN.md` | 📝 Design + Qs | Design paper for the P4 work unit (async ingestion: API + Worker split, job table, queue abstraction, idempotency, DLQ, backpressure). |
+| `P5_DESIGN.md` … `P7_DESIGN.md`, `PROD_HARDENING.md`, `MCP_DESIGN.md`, `SEMANTIC_CACHE_DESIGN.md` | 📝 Design + Qs | Same contract per later arc — see `FILE_GUIDE.md` for one-liners. |
+| `P8_DESIGN.md` | 📝 Design + Qs | P8 capstone D1 (walk 36): the delivery arc — gap audit, zero-secret CI, tests-gate-commits/evals-gate-releases, compose+smoke plan, [Claude]/[Rajat] boundary. |
 | `src/narration_enrichment/**.py` | ⚙️ Code | Production source. `main.py`, `service.py`, `models.py`, `db.py`, `rag.py`, `rate_limiter.py`, `correlation.py`, `config.py`, `schemas.py` + the three day-N scratch scripts kept as historical record. |
 | `tests/**` | ⚙️ Tests | 168 tests, pytest, no network, no API key (`conftest.py` sets a placeholder). |
 | `eval/**` | ⚙️ Eval harness | 12-example golden dataset + `run_eval.py`. Costs real API quota — run manually. |

@@ -181,6 +181,28 @@ set + `eval/run_eval_retrieval.py` binding it to the real channels.
   per case (`--channels all` = Rajat's quota call, rule 3-6). Offline-free + live-gated split is the
   prod-shaped answer.
 
+## CI/CD for an LLM system — tests gate commits, evals gate releases (P8, Walk 36)
+
+**The interview question:** *"your product's core is a nondeterministic model — what does your
+CI even prove?"* The answer is a **two-gate split**, and this repo ships both halves:
+
+- **Gate 1 — the correctness gate (CI, every commit, free):** 468 tests with the LLM/embedding
+  **mocked at the boundary**. They prove the *contract around the model*: auth posture, earned
+  citations overwritten in code, budget CAS, breaker trips only on the transient whitelist,
+  idempotent replay, the agent structurally can't approve. None of that needs a real model —
+  and because the suite needs no key, no network, no Docker, **CI holds zero secrets** (the
+  workflow that can't leak a key is the one that never has it). A green CI + a terrible
+  product is possible — CI proves the cage, not the animal.
+- **Gate 2 — the quality gate (evals, deliberate trigger, priced):** the 5 harnesses
+  (enrichment golden set, dispute judge, retrieval recall@k/MRR, faithfulness, policy cases)
+  burn real quota, move with the provider, and the model-graded ones need **calibration before
+  they gate anyone** (Walk 10). They run before a release or a prompt/model change — threshold-
+  checked, fail-closed via exit codes — never per-commit. Per-commit evals = flaky, slow,
+  secret-holding, quota-bankrupt CI.
+
+**One-sentence close:** *"deterministic tests block merges; priced, probabilistic evals block
+releases — mixing the two gates breaks both."* Design: `narration-enrichment/P8_DESIGN.md` §3–4.
+
 ## The "tell me about a hard bug" bank (real, live-caught — gold in GenAI interviews)
 1. **`InstructorRetryException` masked an exhausted 503 as a 422** — fix inspects `exc.__cause__`. (P1-W3)
 2. **`.env`-at-import broke a fresh clone** — 12 test files died collecting; `conftest` placeholder fix. (portability)

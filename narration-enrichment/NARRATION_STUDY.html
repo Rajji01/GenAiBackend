@@ -1571,6 +1571,29 @@
     <p class="iq-hint">Hint: budget MACHINE ke automatic retries ka hai (transient storms bounded rahein); reset sirf HUMAN ke explicit act pe hota hai jo keh raha hai "cause fixed" — aur bina reset ke sweep ka FAILED-pass (attempts≥max → DEAD) worker se pehle hi re-DEAD kar deta = lever hi jhootha. Valve bypass: valve NAYA work refuse karta hai; retry koi naya row nahi banata, aur requeue population DEAD count se bounded hai. Common principle: har guard apni ASLI threat ke against — automatic-vs-human, new-vs-existing work alag cheezein hain.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w36">
+    <h3>§3-14 · W36 — P8 capstone D1 (CI/CD design: the two-gate split)</h3>
+    <span class="iq-anchor">files: <code>P8_DESIGN.md</code>, <code>ROADMAP.md</code> §3I, <code>interview-prep/GENAI.md</code> CI card</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Basics</span>
+    <p class="iq-question"><strong>Q1.</strong> P8 ke CI design mein repository secrets ZERO hain. Konsi 4 pichli decisions ne ye possible banaya? (Hint: conftest, mocked boundaries, DB choice, walk-29 ka switch.) Aur ye "limitation" ke bajaye "achievement" kyu hai?</p>
+    <p class="iq-hint">Hint: (1) conftest ka placeholder GEMINI_API_KEY (kahin bheja nahi jaata), (2) LLM/embedding boundary-mocked har HTTP test mein, (3) in-memory SQLite — koi external DB/Docker nahi, (4) SEMANTIC_CACHE_ENABLED suite-default off. Achievement isliye: jo pipeline key hold hi nahi karti wo leak/exfiltrate nahi kar sakti — supply-chain attack surface structurally chhota.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the pipeline</span>
+    <p class="iq-question"><strong>Q2.</strong> Ek commit sirf <code>ticketing-platform/payment-service</code> chhoota hai. D2 ke designed CI mein kya chalega, kya skip hoga, aur "inventory suite compiled-not-run" report hona (a) Docker-in-CI aur (b) silent skip dono se better kyu hai?</p>
+    <p class="iq-hint">Hint: path filters — narration job skip, ticketing job chale (payment 41 + booking Docker-free 16 + test-compile baaki). Honest "compiled, not run": (a) Docker-in-CI is repo ki fragile-Docker reality + Testcontainers ka time/flake cost; (b) silent skip = reader sochta hai sab tested hai — §3-6 live-verification honesty CI reporting pe bhi lagti hai. Flip tab ho jab Testcontainers suites core money-path invariants guard karne lagein.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "LLM product ka CI kya prove karta hai jab model mocked hai?" — two-gate split defend karo: evals ko har PR pe kyu NahI chalate (teen costs + calibration argument), aur "green CI + terrible product" scenario kaisa dikhta hai?</p>
+    <p class="iq-hint">Hint: CI proves the CONTRACT around the model (auth, earned citations, budgets CAS, breaker whitelist, human-gate) — "the cage, not the animal." Evals per-PR: (1) flake — pass-rate provider ke saath move karti hai, (2) latency — minutes + rate limits, (3) quota/cost — har PR paisa; plus walk-10: uncalibrated judge gate nahi kar sakta. Green-CI-terrible-product: har contract pass, par enrichment categories galat / answers unfaithful — wahi gap jo eval gate (threshold + per-case floor, exit 1) release pe pakadta hai.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>
