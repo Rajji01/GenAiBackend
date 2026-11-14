@@ -234,6 +234,23 @@ an unmatchable case fails loudly). Runner: `uv run python eval/run_eval_retrieva
 (quota — Rajat's call, rule 3-6). The P7 thesis is pinned in numbers in `tests/test_retrieval_eval.py`:
 dense and lexical each score 0.5 on the exact-token/semantic pair; hybrid covers both → 1.0.
 
+## Running the whole thing (P8 D3)
+
+`docker compose up` now runs BOTH halves — the API and the **worker** (same image,
+`python -m narration_enrichment.worker`) — so async ingest actually drains in a compose run.
+Honest mechanics: with `INGEST_QUEUE_URL` empty each process has its own in-memory queue, so the
+API's enqueue hint never reaches the worker — **delivery is the recovery sweep** re-sending stale
+QUEUED rows (job row = truth, P4's design carrying the compose case for free); the compose file
+tightens the sweep to ~15s+10s for dev. A real SQS URL on both services restores hint-latency
+delivery. Note: the app needs `GEMINI_API_KEY` from `.env` or the OS environment to boot —
+caught live during the walk-38 smoke run (this machine's `.env` has it commented out).
+
+**`./smoke.sh`** — the zero-quota wiring check (run it after any `up`, or
+`BASE_URL=... ./smoke.sh` against any deployment): /health 200, /stats 200 (DB read), three
+auth-gated routes WITHOUT a key → 401 (the posture survived deployment), /docs 200. No LLM
+call, no embedding, no key — free to run in any room. **Live-verified against a real uvicorn:
+SMOKE GREEN.**
+
 ## Operating it — the runbook
 
 **[`RUNBOOK.md`](RUNBOOK.md)** is the on-call one-pager (the FDE hand-off artifact): a "first 5

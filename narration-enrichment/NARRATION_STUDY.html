@@ -1617,6 +1617,29 @@
     <p class="iq-hint">Hint: Week-3 ka test-strategy decision — notification/payment ke invariants (dedup, state machine, outbox orchestration) application logic mein hain, mocked PTM + Mockito kaafi; inventory Week-1 ka hai jab strategy Testcontainers (real Postgres) thi — uske tests DOCKER maangte hain. CI us reality ko report karta hai, chhupata nahi. Pre-run isliye: wo suite walk-24 (stream consumer) ke baad se run nahi hui thi — "CI mein ye green hoga" likhne se pehle live proof (§3-6: claim only after it's proven).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w38">
+    <h3>§3-14 · W38 — P8 D3: compose worker + smoke.sh (the verification ladder)</h3>
+    <span class="iq-anchor">files: <code>docker-compose.yml</code>, <code>smoke.sh</code>, <code>interview-prep/HLD.md</code> H13</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the system</span>
+    <p class="iq-question"><strong>Q1.</strong> Compose mein API aur worker dono INGEST_QUEUE_URL empty pe chalte hain. API pe <code>/policies/ingest-async</code> hit hota hai — trace karo: hint kahan jaata hai, worker ko job KAISE milti hai, aur latency roughly kya hogi (compose ki env overrides ke saath)?</p>
+    <p class="iq-hint">Hint: hint API process ki apni in-memory queue mein — worker us object ko kabhi nahi dekh sakta (alag process). Worker ka sweep har 10s (SWEEP_INTERVAL_SECONDS) chalti hai aur 15s+ purani QUEUED rows ko APNI queue mein send karti hai → agla receive process karta hai. Latency ~15–25s. "Job row = truth, message = hint" design ka free dividend: cross-process delivery bina kisi naye mechanism ke.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Spot the bug class</span>
+    <p class="iq-question"><strong>Q2.</strong> smoke.sh ke pehle run mein har check "000000" dikha raha tha. Bug kya tha, aur `got=$(cmd || echo fallback)` pattern generally kab dangerous hai?</p>
+    <p class="iq-hint">Hint: curl connection-fail pe bhi `-w "%{http_code}"` se "000" PRINT karta hai aur non-zero exit bhi deta hai — to `|| echo "000"` ne doosra "000" append kiya. Pattern dangerous jab failing command khud partial output de chuka ho — fallback ADD hota hai, replace nahi. Fix: `|| true` + `${got:-000}` (sirf empty pe default).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> H13 ki verification ladder (liveness → readiness/ordering → smoke → deep) mein har rung kya DELIBERATELY check NahI karta? Specifically: /health DB kyu nahi chhoota, smoke credentials kyu nahi rakhta, aur smoke 401 ko ASSERT kyu karta hai?</p>
+    <p class="iq-hint">Hint: liveness+DB = DB blip par restart storm (orchestrator healthy process maar deta hai jo blip ride kar leta). Smoke+credentials = aisa smoke jo har environment mein nahi chal sakta + ek aur secret surface — zero-quota/zero-creds hi usko "run after every up" banata hai. 401 assert: "secure by default survived the deploy" ek WIRING property hai — misdeployed config jo auth disable kar de wo liveness pass karegi, smoke isi line pe pakdega; wahan 200 milna 500 se zyada bura incident hai.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

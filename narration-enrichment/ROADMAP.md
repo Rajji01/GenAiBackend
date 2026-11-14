@@ -761,8 +761,14 @@ verify, run, deploy."
       zero secrets; uv + maven caches. Root README badges + "what CI proves"
       block. YAML parse-verified locally; **first green RUN needs a push =
       [Rajat]** — authored ≠ executed, flagged honestly.
-- [ ] **D3** — compose worker service + `smoke.sh` (free surfaces only, zero
-      quota) + "run the whole thing" README section.
+- [x] **D3** — ✅ walk 38: compose **worker** service (same image, shared
+      bind-mounted SQLite, `depends_on: service_healthy` so schema creation has
+      one owner) + the honest in-memory-queue note (two processes = two queues;
+      delivery in compose = the sweep, env-tightened to ~15s+10s; real SQS
+      restores hint latency) + **`smoke.sh`** (zero-quota wiring check:
+      health/stats/401-posture×3/docs — **live-verified GREEN against a real
+      uvicorn**, incl. a live catch: boot requires `GEMINI_API_KEY` from env —
+      this machine's `.env` has it commented out).
 - [ ] **D4** — `P8_DEPLOY.md`: the exact [Rajat] sequence from `terraform apply`
       to green `verify.sh`, both tracks, P7 AWS-half legs folded in.
 - [ ] **D5** — closeout + the one-paragraph capstone interview story.

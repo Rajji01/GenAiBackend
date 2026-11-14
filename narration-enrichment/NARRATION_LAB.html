@@ -373,6 +373,7 @@
       <a class="nav-link" href="#walk-w35"><span class="nav-tag">W35</span>DEAD-job retry lever</a>
       <a class="nav-link" href="#walk-w36"><span class="nav-tag">W36</span>P8 capstone D1 (CI/CD design)</a>
       <a class="nav-link" href="#walk-w37"><span class="nav-tag">W37</span>P8 D2 — CI workflows shipped</a>
+      <a class="nav-link" href="#walk-w38"><span class="nav-tag">W38</span>P8 D3 — compose worker + smoke</a>
     </div>
 
     <div class="nav-group">
@@ -3772,6 +3773,38 @@ queue outage pe bhi 200 — row QUEUED, sweep re-sends ✔</div>
       <div class="terminal">local proofs: python yaml.safe_load × 2 → OK · notification mvnw test → exit 0
 payment 41 + booking subset 16 (is hafte) · narration 468/468 ✔
 DSA #7 bhi: RotatedSearch.java — java -ea ALL GREEN (Koko ka galat h self-caught)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w38">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W38</span>
+        <span class="day-title">P8 D3 — compose worker + smoke.sh ("compose run ab ingest DRAIN karta hai")</span>
+      </div>
+      <span class="day-files">docker-compose.yml +worker · smoke.sh (live-verified GREEN) · HLD.md H13</span>
+
+      <p style="font-size:14.5px;"><strong>Compose ab dono halves chalata hai</strong> — API + worker (same image,
+      §3-7: deps same hain to split ceremony hota; shared bind-mounted SQLite; <code>depends_on:
+      service_healthy</code> taaki schema creation ka EK owner ho, CREATE TABLE race nahi). Sabse important
+      line compose comment mein hai — <strong>honest mechanics:</strong> INGEST_QUEUE_URL empty = har process ki
+      APNI in-memory queue, API ka hint worker tak kabhi nahi pahunchta; compose mein delivery = <strong>recovery
+      sweep</strong> (stale QUEUED re-send) — P4 ka "job row is truth" design compose case ko FREE mein carry
+      karta hai; env se sweep ~15s+10s dev-tight. <strong>smoke.sh:</strong> zero-quota wiring check — health 200,
+      stats 200 (DB read), <strong>3 auth-gated routes bina key → 401</strong> (auth posture deploy survive hui —
+      401 assert karna hi smoke ka sabse paisa-wasool check hai: wahan 200 aana 500 se bada incident), docs 200.
+      No key, no LLM, no embedding — kisi bhi room mein free.</p>
+
+      <div class="why-box">
+        <div class="why-label">Live-verified + 2 live catches</div>
+        <p>Smoke syntax-check pe nahi ruka — <strong>asli uvicorn :8001 pe utha ke chalaya → SMOKE GREEN</strong>.
+        Raste mein do real catches: (1) curl connection-fail pe <code>-w</code> khud "000" deta hai — mera
+        fallback echo double "000000" bana raha tha (script comment mein pinned); (2) <strong>boot ke liye
+        GEMINI_API_KEY env/.env mein chahiye</strong> — is machine ki .env mein wo commented hai (Rajat ki OS env
+        mein hogi), placeholder se verify kiya. Dono README mein honest.</p>
+      </div>
+
+      <div class="terminal">BASE_URL=http://localhost:8001 bash smoke.sh →
+OK health 200 · OK stats 200 · OK 401×3 (insights/ops/jobs) · OK docs 200
+SMOKE GREEN — stack wired, zero quota spent ✔ (compose YAML parse OK)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

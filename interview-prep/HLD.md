@@ -268,6 +268,36 @@ compliance) → close with the interface-as-migration-plan + the idempotency inv
 
 ---
 
+## H13 — "How do you know a deployment is UP?" (drafted; §3-14 walk 38 — the verification ladder)
+
+The question sounds operational but is a DESIGN question: each rung answers a different
+question, and conflating them causes real outages. All four rungs are shipped in this repo:
+
+1. **Liveness — "is the process alive?"** `GET /health` returning 200 and nothing else.
+   Deliberately checks NOTHING downstream: a liveness probe that queries the DB turns a DB
+   blip into a restart storm (the orchestrator kills healthy processes that would have ridden
+   it out). *(Anchor: narration `/health`; compose healthcheck polls exactly this.)*
+2. **Readiness/ordering — "can it take traffic / can dependents start?"** compose
+   `depends_on: condition: service_healthy` — the walk-38 worker waits for the healthy API so
+   schema creation has one owner. In K8s terms: readiness gates traffic, liveness gates
+   restarts — different consequences, never one probe for both.
+3. **Smoke — "is the DEPLOYMENT wired?"** `smoke.sh`: a handful of requests proving the
+   routes exist, the DB answers (`/stats`), and **the auth posture survived the deploy**
+   (gated routes answer 401 without a key — a misdeployed config that disables auth passes
+   liveness and fails THIS). Design constraint that makes it always-runnable: **zero quota,
+   zero credentials** — only free surfaces. *(Ticketing twin: `infra/terraform/verify.sh`.)*
+4. **Deep verification — "does the FUNCTION work end-to-end?"** one real enrichment, an eval
+   run, the kill-the-worker drill — priced and deliberate (quota, state), run at go-live or
+   release, never per-deploy-loop. *(Anchors: DEMO.md, eval runners, infra/README drills.)*
+
+**The senior beat:** name what each rung deliberately does NOT check, and what each rung's
+false-positive costs (liveness-checking-the-DB = restart storm; smoke-with-credentials = a
+smoke that can't run in prod; deep-check-per-deploy = quota bankruptcy + flaky deploys).
+**Trap Q:** "why does your smoke test ASSERT a 401?" — because "secure by default survived
+the deploy" is a wiring property, and a 200 there is a worse incident than a 500.
+
+---
+
 ## HLD estimation drills (backlog — build one per walk)
 - ~~"**10k enrichments/day → token cost/month → which model where?**"~~ ✅ drafted below (walk 30).
 - ~~"**p99 latency budget** for the sync `/enrich` path — where does it go?"~~ ✅ drafted below (walk 30).

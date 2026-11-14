@@ -18,3 +18,34 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+
+  # P8 D3 (§3-14 walk 38) — the async pipeline's other half, so a
+  # compose run actually DRAINS ingest jobs instead of parking them
+  # QUEUED forever. Same image (same deps today — split only when the
+  # runtime profiles diverge, P8_DESIGN.md Q6), same bind-mounted
+  # SQLite file.
+  #
+  # HONEST MECHANICS, read before relying on it: with INGEST_QUEUE_URL
+  # empty, each process has its OWN in-memory queue — the API's
+  # post-commit hint lands in a queue this worker can never see. The
+  # job ROW is the truth (P4_DESIGN.md §5), so delivery here is the
+  # recovery sweep re-sending stale QUEUED rows into the worker's own
+  # queue. The two env overrides below tighten that from the prod-tuned
+  # ~120s+60s to a dev-friendly ~15s+10s. A real SQS url (both
+  # services) makes the hint path itself shared — that's the prod shape.
+  worker:
+    build: .
+    command: ["uv", "run", "python", "-m", "narration_enrichment.worker"]
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    environment:
+      - DATABASE_URL=sqlite:///./data/narration_enrichment.db
+      - SWEEP_STALE_QUEUED_SECONDS=15
+      - SWEEP_INTERVAL_SECONDS=10
+    depends_on:
+      # Healthy API first: its import-time init owns schema creation,
+      # so the worker never races CREATE TABLE on the shared file.
+      narration-enrichment:
+        condition: service_healthy
