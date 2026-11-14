@@ -370,6 +370,7 @@
       <a class="nav-link" href="#walk-w25"><span class="nav-tag">W25</span>Cache invalidation</a>
       <a class="nav-link" href="#walk-w29"><span class="nav-tag">W29</span>Suite restored + cache kill-switch</a>
       <a class="nav-link" href="#walk-w32"><span class="nav-tag">W32</span>Duplicate-charge signal</a>
+      <a class="nav-link" href="#walk-w35"><span class="nav-tag">W35</span>DEAD-job retry lever</a>
     </div>
 
     <div class="nav-group">
@@ -3673,6 +3674,40 @@ test_semantic_cache.py 8/8 — W25 freshness guards pytest-confirmed.</div>
 rhythm-break fires (30d payee, 3h gap, ratio>100, tightest pair named)
 fast-repeat exempt (daily Swiggy + 2h pair → []) · 2 sightings → []
 spelling-merge pair unites · endpoint 401 + params echo + gap 6.0h ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w35">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W35</span>
+        <span class="day-title">DEAD-job retry lever — "parked row ka wapas aane ka darwaza"</span>
+      </div>
+      <span class="day-files">db.requeue_ingest_job (CAS) · POST /jobs/{id}/retry · test_ingest_async_api.py 11→16</span>
+
+      <p style="font-size:14.5px;"><strong>P4 ka DEAD ek SHELF tha, shredder nahi — par shelf se wapas utarne ka
+      raasta DB hand-edit tha.</strong> Ab ek authenticated call: FAILED|DEAD → QUEUED, <strong>ek CAS
+      UPDATE</strong> mein (wahi <code>claim_ingest_job</code> wala shape — WHERE mein allowed source states, to
+      sweep/worker se race safe, exactly ek caller jeet-ta hai). Teen deliberate choices: (1) <strong>attempts = 0
+      reset</strong> — DEAD budget KHATAM hone pe mara tha; counter rakhte to sweep ka FAILED-pass agle tick pe
+      worker se pehle hi re-DEAD kar deta = retry theater. Human ka retry bolta hai "upstream cause maine fix kiya,
+      fresh budget do." (2) <code>finished_at</code> null (QUEUED row pe finish time contradiction hai) par
+      <strong><code>error</code> KEPT</strong> — agla attempt overwrite kare tab tak operator ko last real reason
+      dikhe. (3) <strong>429 intake valve BYPASS</strong> — naya work accept nahi ho raha, row pehle se exist karti
+      hai; requeue population DEAD count se hi bounded hai. Enqueue wahi intake-pattern: post-commit best-effort
+      hint, send fail ho to row QUEUED baithi rahti hai aur sweep net hai (test-pinned).</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — custody, not success</div>
+        <p>FDE S2 ka closing sentence yahi walk deta hai: <strong>"har row ya to refused-with-a-reason hai ya kisi
+        state machine ki custody mein — 'lost' is pipeline ka state hi nahi hai."</strong> DLQ/DEAD design adhoora
+        hai jab tak un-park lever na ho: visible + reasoned + <em>recoverable</em>, teeno chahiye. Trap Q "retry
+        phir fail hua to?" — same ladder by construction: naye error ke saath phir DEAD, phir visible, phir
+        retryable. System success promise nahi karta, custody promise karta hai.</p>
+      </div>
+
+      <div class="terminal">pytest tests/test_ingest_async_api.py → 16/16 (5 naye) · full suite 468/468:
+DEAD retry → QUEUED, attempts 0, error kept, hint sent ✔
+DONE/QUEUED retry → 409, queue untouched · missing → 404 · no key → 401
+queue outage pe bhi 200 — row QUEUED, sweep re-sends ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

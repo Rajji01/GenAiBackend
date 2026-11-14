@@ -1043,6 +1043,39 @@ def finish_ingest_job(db: Session, job_id: str, *, status: str, error: str | Non
     db.commit()
 
 
+def requeue_ingest_job(db: Session, job_id: str) -> bool:
+    """§3-14 walk 35 — the operator's requeue lever behind
+    POST /jobs/{id}/retry. One CAS UPDATE, same shape as
+    claim_ingest_job, so it is race-safe against the sweep and the
+    worker: only FAILED|DEAD rows move, and exactly one caller wins.
+
+    attempts resets to 0 deliberately: a DEAD job died AT the budget,
+    so a requeue that kept its counter would be retry theater — the
+    sweep's FAILED pass would re-DEAD it on the next tick before the
+    worker ever touched it. A human pressing retry is saying "I fixed
+    the upstream cause; give it a fresh budget."
+
+    finished_at is nulled (a QUEUED row with a finish time reads as a
+    contradiction); error is KEPT — until the next attempt overwrites
+    it, the last real failure reason is the most useful thing
+    GET /jobs/{id} can show an operator watching the retry.
+    """
+    moved = (
+        db.query(IngestJob)
+        .filter(IngestJob.id == job_id, IngestJob.status.in_((JOB_FAILED, JOB_DEAD)))
+        .update(
+            {
+                IngestJob.status: JOB_QUEUED,
+                IngestJob.attempts: 0,
+                IngestJob.finished_at: None,
+            },
+            synchronize_session=False,
+        )
+    )
+    db.commit()
+    return moved == 1
+
+
 def list_ingest_jobs_by_status(db: Session, status: str) -> list[IngestJob]:
     """All jobs in one status, oldest first. The sweep's working set:
     QUEUED/PROCESSING/FAILED populations are small by construction

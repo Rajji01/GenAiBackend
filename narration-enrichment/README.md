@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**459 tests** (measured 2026-11-12), no network calls, no API key required — the
+**468 tests** (measured 2026-11-14), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -451,7 +451,21 @@ curl -H "X-API-Key: $KEY" http://localhost:8000/jobs/<job_id>
 # the backpressure dashboard
 curl -H "X-API-Key: $KEY" http://localhost:8000/ops/ingest
 # → {"queue_depth":0,"dlq_depth":null,"jobs":{"QUEUED":0,...},"oldest_queued_age_seconds":null}
+
+# the operator requeue lever (walk 35): un-park a FAILED|DEAD job
+curl -X POST -H "X-API-Key: $KEY" http://localhost:8000/jobs/<job_id>/retry
+# → 200 {"status":"QUEUED","attempts":0,"error":"<last reason, kept until overwritten>",...}
+# DONE/QUEUED/PROCESSING → 409 (only parked jobs retry); missing → 404
 ```
+
+**DEAD is a shelf, not a shredder** — and `POST /jobs/{id}/retry` is the door
+back out. One CAS UPDATE (`FAILED|DEAD → QUEUED`, race-safe against the sweep
+and the worker), with the attempts budget deliberately reset to 0: a DEAD job
+died AT the budget, so a requeue that kept the counter would be re-DEAD-ed by
+the sweep before the worker ever ran it. The retry bypasses the 429 intake
+valve (no new work is being accepted — the row already exists) and uses the
+same post-commit best-effort enqueue as intake: if the hint fails to send, the
+row sits QUEUED and the sweep re-sends it.
 
 ### The Worker half
 

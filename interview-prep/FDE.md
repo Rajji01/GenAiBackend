@@ -59,10 +59,51 @@ Walk it as an FDE would, in this order (each maps to real code already built):
 | # | Scenario | Maps to | Status |
 |---|---|---|---|
 | S1 | Deploy enrichment+dispute platform for a fintech (the anchor, above) | P2/P3/P4/P5/P6 | drafted 2026-10-25 |
-| S2 | Customer's data is 10× dirtier than demo — how do you not lose rows? | P4 idempotency + DLQ + sweep | stub — expand next FDE walk |
+| **S2** | **Customer's data is 10× dirtier than demo — how do you not lose rows?** | intake walks 1/2 + `pii.py` + P4 pipeline + `/jobs/{id}/retry` (walk 35) | **drafted 2026-11-14** ↓ |
 | **S3** | **"The customer wants their OWN AI agent (Claude Desktop / a copilot they're building) to query our platform — not use our UI."** | MCP arc (§3H) | **drafted 2026-11-03** ↓ |
 | **S4** | **"You put a queue between the customer's services — now THEY have to operate it at 3am."** | Redis Streams EventBus (ticketing walks 20+24) | **drafted 2026-11-08** ↓ |
 | _…_ | _next walk adds one_ | | |
+
+### S2 — "their data is 10× dirtier than the demo" (the no-lost-rows scenario)
+
+> *Week 2 of the embed. The customer's real statement export lands: whitespace-shelled UPI
+> strings, duplicated lines, 2MB "narrations" that are actually pasted PDFs, card numbers in
+> plain text, and a batch upload that times out and gets re-sent three times. Their question:
+> "did we lose anything?" Your answer has to be NO — with receipts.*
+
+The FDE answer is a **ladder of custody** — at every rung, a row is either honestly refused
+(the caller is told, nothing half-exists) or durably owned (a state machine knows about it).
+There is no third state. Anchored rung-by-rung to shipped code:
+
+1. **Refuse at the door, before any spend.** Whitespace/control-char shells are normalized
+   then 422'd; oversized items die per-item in a batch without poisoning their neighbors;
+   N duplicate lines in one batch = 1 LLM call with the result replicated (`batch_dedup
+   saved_calls=` is the receipt). *(walks 1+2, `normalize_narration` + the shared min/max
+   constants both doors read.)* An honest refusal is not a lost row — the caller got told.
+2. **Mask before anything downstream sees it.** `pii.redact()` runs before the LLM, the
+   embedding, the cache key, the row, the logs — dirty data at a fintech includes data you're
+   not allowed to HOLD, and "we never stored it" beats "we deleted it."
+3. **Accepted = durable, immediately.** The async door's 202 means a committed job row —
+   the queue message is a hint, not the truth; a queue outage delays, never loses (the sweep
+   re-sends). The timed-out-and-resent upload costs ONE unit of work: checksum dedup at
+   intake, CAS claim at the worker, idempotency keys on the sync door — three layers, each
+   catching what the previous one can't see.
+4. **Failure is a STATE, not an exception.** Transient failures (429/503/timeouts) burn a
+   bounded retry budget as FAILED; everything else — and budget exhaustion — parks as DEAD
+   with the real error string on the row. DEAD is a shelf, not a shredder: `GET /ops/ingest`
+   shows the count, `GET /jobs/{id}` shows the reason.
+5. **The shelf has a door back out.** `POST /jobs/{id}/retry` (walk 35) — after the human
+   fixes the upstream cause, one authenticated call CAS-moves FAILED|DEAD → QUEUED with a
+   **fresh attempts budget** (without the reset, the sweep would re-DEAD it before the worker
+   ran — retry theater). The 10×-dirty story ends here: *parked, visible, reasoned, and
+   recoverable without anyone hand-editing a database at the customer's site.*
+
+**The one-sentence close for the room:** "every row is either refused-with-a-reason or owned
+by a state machine you can query — 'lost' is not a state this pipeline has."
+
+**Trap Q they'll ask:** *"what if the retry fails again?"* — same ladder, by construction: it
+re-parks as DEAD with the new error string, still visible, still retryable. The system never
+promises success; it promises custody.
 
 ### S3 — "expose the platform to the customer's own agent" (the MCP/FDE scenario)
 

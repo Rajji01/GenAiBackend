@@ -40,6 +40,7 @@ from narration_enrichment.db import (
     count_ingest_backlog,
     count_ingest_jobs_by_status,
     list_ingest_jobs_by_status,
+    requeue_ingest_job,
     create_chat_session,
     create_dispute,
     create_ingest_job,
@@ -937,6 +938,48 @@ def get_job_status(
     job = get_ingest_job(db, job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found.")
+    return IngestJobStatusResponse(
+        job_id=job.id,
+        doc_id=job.doc_id,
+        status=job.status,
+        attempts=job.attempts,
+        error=job.error,
+        created_at=job.created_at,
+        started_at=job.started_at,
+        finished_at=job.finished_at,
+    )
+
+
+@app.post("/jobs/{job_id}/retry", response_model=IngestJobStatusResponse)
+def retry_job(
+    job_id: str,
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> IngestJobStatusResponse:
+    # §3-14 walk 35 — the "no row is ever lost" story gets its second
+    # half. DEAD is a PARKED state, not a dropped one (P4_DESIGN.md §7)
+    # — but until now un-parking it meant hand-editing the DB. This is
+    # the operator lever: FAILED|DEAD → QUEUED via one CAS (racing the
+    # sweep/worker safely), fresh attempts budget, then the same
+    # best-effort post-commit hint as intake. Deliberately BYPASSES the
+    # 429 intake valve: the row already exists (no new work accepted),
+    # and the requeue population is bounded by the DEAD count itself.
+    if not requeue_ingest_job(db, job_id):
+        job = get_ingest_job(db, job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="Job not found.")
+        raise HTTPException(
+            status_code=409,
+            detail=f"Job is {job.status}; only FAILED or DEAD jobs can be retried.",
+        )
+
+    try:
+        job_queue.get_queue().send(job_id)
+    except Exception as exc:  # noqa: BLE001 - row is truth; sweep re-sends the hint
+        logger.warning("retry_enqueue_failed job_id=%s error=%s", job_id, exc)
+
+    job = get_ingest_job(db, job_id)
+    assert job is not None  # the CAS just matched this id
     return IngestJobStatusResponse(
         job_id=job.id,
         doc_id=job.doc_id,

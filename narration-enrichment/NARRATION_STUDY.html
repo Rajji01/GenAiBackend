@@ -1548,6 +1548,29 @@
     <p class="iq-hint">Hint: gates = ≥3 sightings (rhythm exists) + cadence ≥ 7d (daily-order payees exempt by construction — unka rapid pair unka NORMAL hai) + pair ≤ window. Ratio isliye: 2h gap daily payee ke liye noise, monthly ke liye alarm — severity payee ke APNE rhythm ke against judge hoti hai (overdue_ratio ka twin). Naming honesty = §3-6: jo claim data support nahi karta (same transaction twice) wo naam mein nahi aata — "signal, not confirmation" hi product ka trust banata hai.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w35">
+    <h3>§3-14 · W35 — DEAD-job retry lever (POST /jobs/{id}/retry)</h3>
+    <span class="iq-anchor">files: <code>db.py</code> (requeue_ingest_job), <code>main.py</code> (retry_job), <code>tests/test_ingest_async_api.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> DEAD job (attempts=4, max=3+1) pe operator <code>POST /jobs/{id}/retry</code> maarta hai. Trace karo: row pe kya-kya badla (status/attempts/finished_at/error), queue pe kya gaya, aur agar queue down ho to response kya hota hai aur row ka kya hota hai?</p>
+    <p class="iq-hint">Hint: CAS → QUEUED + attempts 0 + finished_at NULL, error KEPT (last reason visible rahe). Hint-send post-commit best-effort — fail pe warning log, phir bhi 200: row durably QUEUED hai aur stale-QUEUED sweep re-send karega (intake wala hi "row is truth, message is hint" contract).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Race reasoning</span>
+    <p class="iq-question"><strong>Q2.</strong> Requeue simple <code>job.status = "QUEUED"; commit()</code> kyu nahi hai — ek UPDATE ... WHERE status IN ('FAILED','DEAD') kyu? Do concurrent operators dono retry maarein to kya hota hai, aur sweep se race ka scenario batao.</p>
+    <p class="iq-hint">Hint: read-then-write mein TOCTOU — read ke baad sweep row ko re-enqueue/DEAD kar sakta hai ya worker claim kar sakta hai; blind write us transition ko overwrite kar deta. CAS mein WHERE hi gate hai: exactly ek caller ka UPDATE 1 row match karta hai, doosre ka 0 → 409. Wahi pattern jo claim_ingest_job (QUEUED|FAILED → PROCESSING) use karta hai — ek hi lesson, do doors.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> Attempts ko 0 reset karna "retry budget cheat" nahi hai? Defend karo — aur ye bhi ki retry route 429 intake valve kyu BYPASS karta hai jab normal ingest usse rukta hai. Dono mein common design principle kya hai?</p>
+    <p class="iq-hint">Hint: budget MACHINE ke automatic retries ka hai (transient storms bounded rahein); reset sirf HUMAN ke explicit act pe hota hai jo keh raha hai "cause fixed" — aur bina reset ke sweep ka FAILED-pass (attempts≥max → DEAD) worker se pehle hi re-DEAD kar deta = lever hi jhootha. Valve bypass: valve NAYA work refuse karta hai; retry koi naya row nahi banata, aur requeue population DEAD count se bounded hai. Common principle: har guard apni ASLI threat ke against — automatic-vs-human, new-vs-existing work alag cheezein hain.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

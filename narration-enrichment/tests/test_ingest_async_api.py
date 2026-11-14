@@ -20,6 +20,7 @@ from sqlalchemy.pool import StaticPool
 
 from narration_enrichment import auth, config, job_queue
 from narration_enrichment.db import (
+    JOB_DEAD,
     JOB_DONE,
     JOB_QUEUED,
     Base,
@@ -286,5 +287,86 @@ def test_queue_send_failure_still_returns_202_with_a_durable_queued_job():
         job = get_ingest_job(db, r.json()["job_id"])
         assert job is not None
         assert job.status == JOB_QUEUED
+    finally:
+        db.close()
+
+
+# --- operator requeue (§3-14 walk 35: POST /jobs/{id}/retry) -------------------
+
+
+def _seed_job(job_id: str, status: str, *, attempts: int = 4, error: str | None = None):
+    db = _TestSessionLocal()
+    try:
+        job = create_ingest_job(
+            db,
+            job_id=job_id,
+            doc_id="d-retry",
+            title="t",
+            content=f"body for {job_id}",
+            checksum=compute_checksum(f"body for {job_id}"),
+        )
+        job.status = status
+        job.attempts = attempts
+        job.error = error
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_retry_requires_api_key():
+    r = client.post("/jobs/whatever/retry")
+    assert r.status_code == 401
+
+
+def test_retry_dead_job_requeues_with_fresh_budget_and_sends_hint():
+    _seed_job("dead-1", JOB_DEAD, attempts=4, error="APIError: 503 x4")
+
+    r = client.post("/jobs/dead-1/retry", headers=HEADERS)
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == JOB_QUEUED
+    # Fresh budget — WITHOUT this reset the sweep's FAILED pass would
+    # re-DEAD the row at attempts>=max before the worker ever ran it.
+    assert body["attempts"] == 0
+    # The last real failure reason stays visible to the operator
+    # watching the retry, until the next attempt overwrites it.
+    assert body["error"] == "APIError: 503 x4"
+    assert job_queue.get_queue().receive()[0].job_id == "dead-1"
+
+
+def test_retry_done_or_inflight_job_is_409_not_a_silent_requeue():
+    _seed_job("done-1", JOB_DONE, attempts=1)
+    _seed_job("queued-1", JOB_QUEUED, attempts=0)
+
+    for job_id, status in (("done-1", JOB_DONE), ("queued-1", JOB_QUEUED)):
+        r = client.post(f"/jobs/{job_id}/retry", headers=HEADERS)
+        assert r.status_code == 409
+        assert status in r.json()["detail"]
+    # Neither 409 touched the queue — a refused retry costs nothing.
+    assert job_queue.get_queue().depth() == 0
+
+
+def test_retry_missing_job_returns_404():
+    r = client.post("/jobs/not-there/retry", headers=HEADERS)
+    assert r.status_code == 404
+
+
+def test_retry_survives_queue_outage_row_queued_sweep_is_the_net():
+    _seed_job("dead-2", JOB_DEAD)
+
+    class ExplodingQueue:
+        def send(self, job_id: str) -> None:
+            raise RuntimeError("queue is down")
+
+    with patch.object(job_queue, "get_queue", return_value=ExplodingQueue()):
+        r = client.post("/jobs/dead-2/retry", headers=HEADERS)
+
+    # Same contract as intake: the CAS committed, so the retry IS
+    # durably accepted; the stale-QUEUED sweep re-sends the hint.
+    assert r.status_code == 200
+    db = _TestSessionLocal()
+    try:
+        assert get_ingest_job(db, "dead-2").status == JOB_QUEUED
     finally:
         db.close()
