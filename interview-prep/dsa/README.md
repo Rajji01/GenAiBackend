@@ -32,7 +32,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 1 | Two pointers / sliding window | `rate_limiter.py` sliding window | 1 | started (#3 HitCounter) |
 | 2 | Hashing / frequency map | dedup by event_id (idempotent consumer) | 0 | not started |
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
-| 4 | Stack / monotonic stack | — | 0 | not started |
+| 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | — | 0 | not started |
 | 6 | Trees / BST / traversal | recovery decision tree (shape only) | 0 | not started |
 | 7 | Graphs (BFS/DFS/topo/union-find) | saga / dispute state machines | 0 | not started |
@@ -165,3 +165,18 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
 - **Repo echoes:** the boundary template is exactly how you'd tune the semantic-cache cosine
   threshold or a load-shed cap against an SLO — feasibility ("p99 < 2s at cap C") is monotonic
   in C, so binary-search the cap and measure per probe.
+
+**#8 · [2026-11-15] Daily Temperatures (LC739, monotonic stack)** — [`stacks/DailyTemperatures.java`](stacks/DailyTemperatures.java)
+(compiled + self-asserting `main` run green — pattern #4 opened)
+- **Trigger:** "for each element, the NEXT greater/smaller to the right/left" ⇒ one pass + a
+  stack kept monotonic. The stack holds **indices** of elements still waiting for their answer;
+  each new element pops everyone it answers.
+- **The complexity sentence to say unprompted:** the nested-looking while is O(n) amortized —
+  every index is pushed once and popped at most once. Without this sentence the interviewer
+  hears O(n²).
+- **Gotchas pinned by the self-asserts:** (1) indices not values (the answer is a DISTANCE);
+  (2) strict comparison — equal temps wait together (`[80,80,85] → [2,1,0]`); (3) leftovers =
+  0 by initialization, no cleanup loop; (4) the all-decreasing and V-shaped inputs exercise
+  the never-answered and burst-pop extremes.
+- **Repo echoes:** "next event that clears me" over a time series (per-payee: the next sighting
+  that un-flags a stopped-charge); the histogram variant (LC84) is the capacity-planning cousin.

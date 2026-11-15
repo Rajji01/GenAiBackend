@@ -376,6 +376,7 @@
       <a class="nav-link" href="#walk-w38"><span class="nav-tag">W38</span>P8 D3 — compose worker + smoke</a>
       <a class="nav-link" href="#walk-w40"><span class="nav-tag">W40</span>P8 D4 — go-live runsheet</a>
       <a class="nav-link" href="#walk-w41"><span class="nav-tag">W41</span>P8 SHIPPED — roadmap complete 🏁</a>
+      <a class="nav-link" href="#walk-w42"><span class="nav-tag">W42</span>SSE progress streaming</a>
     </div>
 
     <div class="nav-group">
@@ -3869,6 +3870,41 @@ SMOKE GREEN — stack wired, zero quota spent ✔ (compose YAML parse OK)</div>
       <div class="terminal">P1 (19 Sep, 68 tests) → … → P8 D5 (15 Nov, 468 tests + 128 ticketing)
 CI: narration-ci ✅ ticketing-ci ✅ (first run, zero secrets)
 Roadmap: COMPLETE · live legs: P8_DEPLOY.md · next: owner's-choice walks</div>
+    </article>
+
+    <article class="card day-card" id="walk-w42">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W42</span>
+        <span class="day-title">SSE progress streaming — "token nahi, KAAM stream karo"</span>
+      </div>
+      <span class="day-files">POST /chat/{id}/stream · chat_service on_event hook · test_chat_api 14→18 · suite 472/472</span>
+
+      <p style="font-size:14.5px;"><strong>Pehla post-roadmap walk (GENAI backlog ka SSE item).</strong> Chat loop
+      seconds leta hai (retrieval + 3 tool iterations tak + final call) — ab wo seconds BLANK nahi: SSE stream
+      <code>retrieval</code> (counts) → <code>thinking</code> (iteration) → <code>tool</code> (naam + ok) →
+      terminal <code>final</code> bhejti hai, jisme EXACTLY wahi ChatReply JSON hai jo /message deta hai (ek reply
+      contract, do transports). <strong>Deliberately TOKEN streaming nahi:</strong> final answer EK
+      Instructor-validated structured object hai jiske citations/tool-trail generation ke BAAD ground truth se
+      overwrite hote hain — tokens stream karna matlab unvalidated, un-earned text bhejke phir usse contradict
+      karna. Agentic surface pe honest latency-win = KAAM dikhana. Mechanics: <code>chat_service.answer_message</code>
+      mein optional <code>on_event</code> sink (fail ho to swallow — plumbing chat ko kabhi nahi tod sakti; None =
+      purane callers byte-identical), route mein queue + worker thread (kaam tab shuru jab client stream consume
+      kare), progress channel mein tool PAYLOAD kabhi nahi (naam + ok only — progress feed doosra data channel
+      nahi ban sakta jo earned-citations rules ko police karna pade).</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — the SSE status-code trap</div>
+        <p>SSE mein status code PEHLE byte ke saath chala jaata hai — uske baad tum 503 nahi bhej sakte. Isliye
+        design: jo bhi refusable hai (401 auth, 404 session) wo stream khulne se PEHLE refuse hota hai; stream
+        khulne ke baad failure ek terminal <code>error</code> EVENT hai 200 stream pe (test-pinned). Ye
+        "mid-stream error ka kya?" har streaming interview ka trap question hai — aur iska jawab transport ki
+        property hai, framework ki nahi.</p>
+      </div>
+
+      <div class="terminal">curl -N POST /chat/{id}/stream →
+event: retrieval {"evidence":3,"policy":1} · event: thinking {"iteration":1}
+event: tool {"tool":"count_transactions","ok":true} · event: final {ChatReply}
+pytest: 4 naye (401-pre-stream · 404-pre-stream · order+shape · error-event-on-200) → 472/472 ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

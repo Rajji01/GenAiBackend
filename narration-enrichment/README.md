@@ -234,6 +234,28 @@ an unmatchable case fails loudly). Runner: `uv run python eval/run_eval_retrieva
 (quota — Rajat's call, rule 3-6). The P7 thesis is pinned in numbers in `tests/test_retrieval_eval.py`:
 dense and lexical each score 0.5 on the exact-token/semantic pair; hybrid covers both → 1.0.
 
+## Chat progress streaming (SSE) — `POST /chat/{id}/stream` (walk 42)
+
+The chat loop can take seconds (retrieval + up to 3 tool iterations + the final call). The
+stream route sends **progress events** over SSE while it runs — `retrieval` (counts) →
+`thinking` (iteration) → `tool` (name + ok, never payloads) → a terminal `final` carrying the
+exact ChatReply JSON `POST /message` returns (one reply contract, two transports). Deliberately
+**not token streaming**: the answer is one Instructor-validated object whose citations and
+tool-trail are earned (overwritten from ground truth) *after* generation — streaming its tokens
+would ship unvalidated text and then contradict it. Everything refusable (401/404) is refused
+before the stream opens; after the first byte, failures arrive as a terminal `error` event on
+the open stream (the SSE status-code trap, designed around, test-pinned).
+
+```bash
+curl -N -X POST http://localhost:8000/chat/<session_id>/stream \
+  -H "X-API-Key: $KEY" -H 'Content-Type: application/json' \
+  -d '{"message":"how many Swiggy transactions do I have?"}'
+# event: retrieval  data: {"evidence":3,"policy":1}
+# event: thinking   data: {"iteration":1}
+# event: tool       data: {"tool":"count_transactions","ok":true}
+# event: final      data: {"answer":"...","cited_enrichment_ids":[...],"tools_used":[...]}
+```
+
 ## Capstone (P8) — the delivery arc
 
 P8 shipped nothing feature-shaped on purpose: the platform existed (every section above);

@@ -7,13 +7,17 @@ same idea as springdoc-openapi in the Java project — free API docs from
 code that already exists, not a hand-maintained spec.)
 """
 
+import json
 import logging
+import queue
+import threading
 
 import hashlib
 import re
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 from google.genai.errors import APIError
 from instructor.core.exceptions import InstructorRetryException
 from pydantic import BaseModel, Field, field_validator
@@ -1169,6 +1173,92 @@ def chat_send_message(
     except Exception as exc:  # noqa: BLE001
         logger.error("chat_unexpected_error", exc_info=exc)
         raise HTTPException(status_code=500, detail="An unexpected error occurred.") from exc
+
+
+@app.post("/chat/{session_id}/stream")
+def chat_stream_message(
+    session_id: str,
+    request: ChatMessageRequest,
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> StreamingResponse:
+    # §3-14 walk 42 — SSE progress streaming for /chat.
+    #
+    # DELIBERATELY progress-events, NOT token streaming (§3-7): the
+    # final answer here is ONE Instructor-validated structured object
+    # whose citations/tool-trail are overwritten from ground truth
+    # AFTER generation — token-streaming it would ship unvalidated,
+    # un-earned text and then contradict it. The honest latency win on
+    # an agentic surface is showing the WORK (retrieval done, thinking,
+    # tool ran) while the ~seconds-long loop runs; the final event is
+    # the exact same ChatReply JSON POST /message returns.
+    #
+    # The SSE trap this route designs around: the status code is sent
+    # with the FIRST byte, so everything refusable must be refused
+    # BEFORE streaming starts (401 via the dependency, 404 below) —
+    # after that, failures become an `error` EVENT on a 200 stream,
+    # never a status code. Clients must treat `error` as terminal.
+    session = get_chat_session_owned_by(db, session_id=session_id, api_key_hash=key_hash)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    message = request.message.strip()
+    append_chat_turn(db, session_id=session_id, role="user", content=message)
+
+    events: queue.Queue = queue.Queue()
+
+    def _work() -> None:
+        # One request = one worker thread = the ONLY toucher of `db`
+        # after the user-turn insert above (SQLite connect_args allow
+        # the handoff; access is sequential, never concurrent).
+        try:
+            reply = chat_service.answer_message(
+                db,
+                session_id=session_id,
+                user_message=message,
+                on_event=lambda kind, data: events.put((kind, data)),
+            )
+            events.put(("final", reply.model_dump()))
+        except CircuitOpenError as exc:
+            events.put((
+                "error",
+                {
+                    "detail": "The chat provider is unavailable (circuit open). Please retry later.",
+                    "retry_after_seconds": int(exc.retry_after_seconds) + 1,
+                },
+            ))
+        except Exception as exc:  # noqa: BLE001 - same bucket the sync route maps to 503
+            logger.warning("chat_stream_failed session_id=%s error=%s", session_id, exc)
+            events.put((
+                "error",
+                {"detail": "The chat provider is temporarily unavailable. Please retry."},
+            ))
+        finally:
+            events.put(None)  # stream-close sentinel, ALWAYS sent
+
+    def _gen():
+        # The worker starts when the response is first consumed, not
+        # at route return — no work happens for a client that never
+        # reads its stream.
+        threading.Thread(target=_work, daemon=True).start()
+        while True:
+            item = events.get()
+            if item is None:
+                break
+            kind, data = item
+            yield f"event: {kind}\ndata: {json.dumps(data)}\n\n"
+
+    return StreamingResponse(
+        _gen(),
+        media_type="text/event-stream",
+        headers={
+            # Both headers exist for proxies: an intermediary that
+            # buffers or caches an event stream silently turns it back
+            # into a (slower) non-streaming response.
+            "Cache-Control": "no-store",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.get("/chat/{session_id}", response_model=ChatSessionHistory)

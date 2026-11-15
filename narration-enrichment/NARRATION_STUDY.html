@@ -1686,6 +1686,29 @@
     <p class="iq-hint">Hint: leverage arithmetic — ek aur feature = +N tests ek corner mein; CI = 468 tests × HAR future commit (walk-29 ne dikhaya tha bina gate ke suite chupchap 6-fail ho chuki thi — wahi class ab structurally impossible on main). Smoke ne live catch diya (GEMINI_API_KEY boot issue) likhte-likhte hi. Aur "works on my machine" gap hi wo jagah hai jahan FDE embeds asli mein marte hain — demo/runbook/cost/runsheet quartet uska jawab hai. Features add karna tab theater hota jab delivery hi broken thi (§3-7 ultimately: highest-value smallest thing).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w42">
+    <h3>§3-14 · W42 — SSE progress streaming (POST /chat/{id}/stream)</h3>
+    <span class="iq-anchor">files: <code>main.py</code> (chat_stream_message), <code>chat_service.py</code> (on_event), <code>tests/test_chat_api.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the plumbing</span>
+    <p class="iq-question"><strong>Q1.</strong> Stream route mein queue + worker-thread kyu chahiye — plain generator se events kyu nahi nikal sakte? Aur worker thread generator ke ANDAR start hota hai, route return se pehle nahi — is placement ka fayda kya hai?</p>
+    <p class="iq-hint">Hint: events answer_message ke BEECH mein emit hote hain (callback se), aur sync code mein callback ke andar se yield nahi kar sakte — isliye callback queue mein daalta hai, generator queue se yield karta hai (standard bridge). Placement: StreamingResponse ka generator tab chalta hai jab client body consume karta hai — thread wahin start karne se jo client stream kabhi padhta hi nahi uske liye LLM-kharcha hota hi nahi.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Contract design</span>
+    <p class="iq-question"><strong>Q2.</strong> `tool` event mein sirf naam + ok kyu hai, result payload kyu nahi? Aur `final` event exactly ChatReply JSON kyu hai (koi naya stream-specific shape kyu nahi)?</p>
+    <p class="iq-hint">Hint: progress feed ko data channel banate hi wo saare audit/earned-citations rules inherit karta jo observations pe lagte hain — naam+ok se blast radius zero rehta hai. Final = ChatReply isliye ki EK reply contract, DO transports: client /message se /stream pe migrate kare to parsing code same; aur tests bhi same shape assert karte hain (set(final) == ChatReply fields).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Humne streaming kyu add ki par TOKEN streaming kyu NahI?" — ye walk ka central decision defend karo. Kis architecture property ne token streaming ko is surface pe dishonest banaya, aur kab (kya badle to) token streaming sahi ho jaayegi?</p>
+    <p class="iq-hint">Hint: final answer = Instructor-validated structured object + POST-generation ground-truth overwrite (earned citations/tool-trail) — tokens stream karo to (a) validation se pehle ka text ship hota hai, (b) jo citations model ne likhe wo overwrite hone wale hain = stream khud se contradict. Flip condition: agar surface plain-prose ho (no structured contract, no post-hoc overwrite) ya provider streaming-with-validated-partials de (Instructor Partial mode) aur earned-fields stream ke END mein ek patch event se aa sakein — tab token streaming honest. Beat: "streaming UX decision nahi, CONTRACT decision hai."</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

@@ -99,7 +99,11 @@ def _mock_chat_service():
     do minus the network.
     """
 
-    def _fake_answer(db, *, session_id, user_message):
+    def _fake_answer(db, *, session_id, user_message, on_event=None):
+        # Walk 42: the stream route passes on_event; mirror the real
+        # service by emitting one progress event when a sink exists.
+        if on_event is not None:
+            on_event("retrieval", {"evidence": 0, "policy": 0})
         reply = ChatReply(
             answer="[mocked-chat] "
                    f"session={session_id[:8]} chars={len(user_message)}",
@@ -359,3 +363,85 @@ def test_last_active_at_updates_on_each_message():
     db.close()
 
     assert updated >= initial
+
+
+# ---------------------------------------------------------------------------
+# SSE progress streaming (§3-14 walk 42: POST /chat/{id}/stream)
+# ---------------------------------------------------------------------------
+
+import json as _json
+
+
+def _parse_sse(text: str) -> list[tuple[str, dict]]:
+    """Minimal SSE parser for the buffered TestClient body: each event
+    is an `event:` line + a `data:` line, blocks separated by a blank
+    line."""
+    events = []
+    for block in text.strip().split("\n\n"):
+        lines = block.split("\n")
+        assert lines[0].startswith("event: "), f"malformed SSE block: {block!r}"
+        assert lines[1].startswith("data: "), f"malformed SSE block: {block!r}"
+        events.append((lines[0][len("event: "):], _json.loads(lines[1][len("data: "):])))
+    return events
+
+
+def test_chat_stream_requires_api_key():
+    r = client.post("/chat/does-not-matter/stream", json={"message": "hi"})
+    assert r.status_code == 401
+
+
+def test_chat_stream_missing_session_is_404_before_any_streaming():
+    # Everything refusable is refused BEFORE the stream starts — the
+    # status code is sent with the first byte, so this must stay a
+    # clean 404, never an error event on a 200.
+    raw = _mint_key()
+    r = client.post("/chat/missing/stream", headers=_headers(raw), json={"message": "hi"})
+    assert r.status_code == 404
+    assert r.json() == {"detail": "Session not found."}
+
+
+def test_chat_stream_emits_progress_then_final_with_the_messages_reply_shape():
+    raw = _mint_key()
+    session_id = client.post("/chat/session", headers=_headers(raw)).json()["session_id"]
+
+    r = client.post(
+        f"/chat/{session_id}/stream", headers=_headers(raw), json={"message": "  hello  "}
+    )
+
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/event-stream")
+    events = _parse_sse(r.text)
+    kinds = [k for k, _ in events]
+    # Progress strictly precedes the terminal event, which is last.
+    assert kinds[0] == "retrieval"
+    assert kinds[-1] == "final"
+    # The final event IS the ChatReply JSON the sync route returns —
+    # one reply contract, two transports.
+    final = events[-1][1]
+    assert set(final) == {"answer", "cited_enrichment_ids", "cited_policy_chunk_ids", "tools_used"}
+    assert final["answer"].startswith("[mocked-chat]")
+    # The user turn was persisted trimmed, same as the sync route.
+    db = _TestSessionLocal()
+    contents = [t.content for t in db.query(ChatTurn).filter(ChatTurn.session_id == session_id)]
+    db.close()
+    assert "hello" in contents
+
+
+def test_chat_stream_failure_is_a_terminal_error_event_on_the_open_stream():
+    raw = _mint_key()
+    session_id = client.post("/chat/session", headers=_headers(raw)).json()["session_id"]
+
+    with patch(
+        "narration_enrichment.main.chat_service.answer_message",
+        side_effect=RuntimeError("provider exploded mid-stream"),
+    ):
+        r = client.post(
+            f"/chat/{session_id}/stream", headers=_headers(raw), json={"message": "hi"}
+        )
+
+    # The stream already committed its 200 — the failure arrives as a
+    # terminal `error` EVENT, and the stream closes cleanly after it.
+    assert r.status_code == 200
+    events = _parse_sse(r.text)
+    assert events[-1][0] == "error"
+    assert "temporarily unavailable" in events[-1][1]["detail"]
