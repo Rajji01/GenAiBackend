@@ -221,6 +221,15 @@ per payee (the tightest pair; `rapid_pairs` counts the rest), sorted by `rhythm_
 cadence ÷ gap (the severity — `overdue_ratio`'s sibling). Inherits walk-9's canonical merchant
 identity: a rapid pair split across spellings still unites. Pure read, auth-gated, zero LLM spend.
 
+**`GET /insights/new` — the new-payee alert (walk 44).** *"Money just went to a payee you've
+NEVER paid before"* — the bank-app fraud-adjacent nudge, and the stopped feed's sibling (one
+watches payees leaving, this watches payees arriving). A payee is new when its **canonical**
+identity's first-ever sighting falls inside `window_days` (7) — an old payee under a new
+SPELLING is not news (test-pinned). The **day-one guard**: with no history older than the
+window, "all your payees are new!" would be 100% false positives, so the feed stays empty with
+`history_before_window=false` ("still learning your payees"). Newest first; same family
+posture — pure read, auth-gated, zero LLM, zero schema change, no amount claims.
+
 ## Retrieval eval — recall@k + MRR, code-graded (`retrieval_eval.py`)
 
 Generation quality is capped by retrieval quality — if the right row never enters the prompt, the

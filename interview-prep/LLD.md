@@ -311,6 +311,38 @@ exactly-once illusion — and the consumer earns it with a key the producer mint
 
 ---
 
+### Card 8 — "Design the OFF switch" (ops levers; §3-14 walk 44 — five shipped anchors)
+
+**The question behind the question:** *"your new feature misbehaves at 3am — what does on-call
+do?"* If the answer involves a deploy, the design is incomplete. Every risky path in this repo
+ships with a **no-deploy lever**, and the lever taxonomy is the card:
+
+| Lever type | What it does | Shipped anchor |
+|---|---|---|
+| **Kill switch** | binary OFF, feature vanishes | `SEMANTIC_CACHE_ENABLED` (walk 29 — born FROM an incident: the cache served wrong answers under mock embeddings; the fix shipped WITH its own disable) |
+| **Feature gate** | new path OFF by default, flip on deliberately | `booking.waitingroom.enabled` (born WITH the feature — a sale-day mechanism must not gate ordinary Tuesdays), `notification.stream.enabled` |
+| **Transport/impl switch** | same contract, different backend | `booking.outbox.transport` http\|stream (`matchIfMissing=http` — absence means the OLD behavior, never the new one) |
+| **Dial** | bounded tuning, not on/off | shed `inflight-cap`, bucket capacity/refill, `SEMANTIC_CACHE_TTL_HOURS` (≤0 doubles as a kill) |
+
+**The four design rules (say these, not the table):**
+1. **New risky path defaults to the OLD behavior.** Absent config = pre-feature semantics
+   (`eventId` absent → walk-26 dedup; transport absent → http). Rollout is opt-in; rollback is
+   deleting a line.
+2. **The lever is config/env, never code** — flipping it must not need a build, and at this
+   repo's scale a restart is acceptable and SAID (a true no-restart flag service is the next
+   rung — name it, don't fake it).
+3. **The lever's STATE is observable.** `/ops/cache` exposes `enabled` + `ttl_hours` — a switch
+   nobody can read is a 3am mystery ("is it off, or broken?"). RUNBOOK row 6 points at it.
+4. **Fail posture is part of the lever.** The waiting room and rate limiter fail OPEN (guard
+   protects capacity; its outage must not lock the door); an eval gate fails CLOSED (exit 1).
+   One sentence each — posture follows what the thing protects.
+
+**Trap Q:** *"why not a feature-flag service (LaunchDarkly)?"* — §3-7: at one deployable with
+env-config restarts, a flag service is ceremony; the flip condition is many services × many
+flags × no-restart requirements × percentage rollouts. Name the upgrade, defend the current rung.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).

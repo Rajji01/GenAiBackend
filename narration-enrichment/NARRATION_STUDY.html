@@ -1709,6 +1709,29 @@
     <p class="iq-hint">Hint: final answer = Instructor-validated structured object + POST-generation ground-truth overwrite (earned citations/tool-trail) — tokens stream karo to (a) validation se pehle ka text ship hota hai, (b) jo citations model ne likhe wo overwrite hone wale hain = stream khud se contradict. Flip condition: agar surface plain-prose ho (no structured contract, no post-hoc overwrite) ya provider streaming-with-validated-partials de (Instructor Partial mode) aur earned-fields stream ke END mein ek patch event se aa sakein — tab token streaming honest. Beat: "streaming UX decision nahi, CONTRACT decision hai."</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w44">
+    <h3>§3-14 · W44 — New-payee alert (GET /insights/new)</h3>
+    <span class="iq-anchor">files: <code>insights.py</code> (new_merchants), <code>main.py</code> (insights_new), <code>interview-prep/LLD.md</code> Card 8</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> Seeded: "Swiggy" 90/60/30 din pehle, "SWIGGY Ltd" 2 din pehle, "Gold Gym" 3 aur 1 din pehle. <code>new_merchants(window_days=7)</code> kya lautayega aur kyu — SWIGGY Ltd feed mein kyu nahi jabki uski first sighting window ke andar hai?</p>
+    <p class="iq-hint">Hint: identity CANONICAL hai — "SWIGGY Ltd" canonicalize hoke "swiggy" ban jaata hai, aur us key ki first-EVER sighting 90 din purani hai → known payee. Sirf "gold gym" aata hai (first_seen 3d, occurrences 2, days_ago 3.0). history_before_window=true kyunki Swiggy ki history cutoff se purani hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Why full history</span>
+    <p class="iq-question"><strong>Q2.</strong> duplicates walk mein <code>get_merchant_sightings(since=...)</code> windowed chal sakta tha, par new_merchants poori history padhta hai — kyu? Windowed slice se "first ever" nikaalne ki koshish karo aur dikha do kahan galat hota hai.</p>
+    <p class="iq-hint">Hint: window ke andar ki pehli sighting ≠ first EVER — 6 mahine purana payee bhi is week charge hua hoga to windowed slice mein uski "pehli" sighting is week dikhegi → sab kuch "new". "First ever" ek global-min property hai; duplicates ko sirf window ke GAPS chahiye the. Scale note: projection 2-column hai, aur prod upgrade = merchant-first-seen materialized table.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Naya-payee alert banao" — teen false-positive classes batao jo naive version ko bharti hain, aur is design ka har guard kis class ko maarta hai. Day-one guard ko "return empty" ke bajaye error ya sab-dikhao se design karna kyu galat hota?</p>
+    <p class="iq-hint">Hint: (1) spelling-churn FP → canonical identity; (2) cold-start FP (fresh account = 100% "new") → history_before_window guard; (3) alert-fatigue FP → conservative window + newest-first FEED (dump nahi). Day-one pe error galat (account ki valid state hai, fault nahi) aur sab-dikhana sabse bura (pehle hi din trust kill — jo alert hamesha chillata hai usse koi nahi sunta). Honest-empty + flag = caller "still learning" dikha sakta hai. LLD Card 8 ka rule-4 echo: posture follows what the thing protects — yahan protect ho raha hai ALERT KA TRUST.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

@@ -377,6 +377,7 @@
       <a class="nav-link" href="#walk-w40"><span class="nav-tag">W40</span>P8 D4 — go-live runsheet</a>
       <a class="nav-link" href="#walk-w41"><span class="nav-tag">W41</span>P8 SHIPPED — roadmap complete 🏁</a>
       <a class="nav-link" href="#walk-w42"><span class="nav-tag">W42</span>SSE progress streaming</a>
+      <a class="nav-link" href="#walk-w44"><span class="nav-tag">W44</span>New-payee alert</a>
     </div>
 
     <div class="nav-group">
@@ -3905,6 +3906,37 @@ Roadmap: COMPLETE · live legs: P8_DEPLOY.md · next: owner's-choice walks</div>
 event: retrieval {"evidence":3,"policy":1} · event: thinking {"iteration":1}
 event: tool {"tool":"count_transactions","ok":true} · event: final {ChatReply}
 pytest: 4 naye (401-pre-stream · 404-pre-stream · order+shape · error-event-on-200) → 472/472 ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w44">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W44</span>
+        <span class="day-title">New-payee alert — "pehli baar is payee ko paisa gaya" (insights #4)</span>
+      </div>
+      <span class="day-files">insights.new_merchants · GET /insights/new · schemas +2 · test_insights 19→23 · suite 476/476</span>
+
+      <p style="font-size:14.5px;"><strong>Stopped feed ka sibling:</strong> wo dekhhta hai kaun GAYA, ye dekhta
+      hai kaun AAYA — "money just went to a payee you've NEVER paid before", har bank app ka fraud-adjacent nudge.
+      Do design decisions hi poora walk hain: (1) <strong>"new" canonical identity pe judge hota hai</strong> —
+      mahino se "Swiggy" wale user ko "SWIGGY Ltd" spelling pehli baar dikhe to wo NAYA payee NahI hai; raw-string
+      version exactly messiest-statement users ko spam karta (test-pinned: Swiggy ki nayi spelling feed mein nahi,
+      Gold Gym hai). (2) <strong>Day-one guard:</strong> fresh account pe HAR payee ki first sighting recent hai —
+      "aapke saare 40 payees naye hain!" signal nahi, noise hai. Isliye feed tabhi fire karti hai jab window se
+      PURANI history exist kare; warna <code>history_before_window=false</code> + khaali feed ("still learning
+      your payees" render karo). Full history padhna zaroori hai — "first EVER" windowed slice se unknowable.
+      Family posture same: pure read, zero LLM, zero schema, auth-gated, newest-first, no amount claims.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — the false-positive budget</div>
+        <p>Alert design ka asli sawaal "kya detect karu" nahi, <strong>"kitne false positives afford kar sakta
+        hoon"</strong> hai. Teeno guards usi ke jawab hain: canonical identity (spelling-FP maare), day-one guard
+        (cold-start-FP maare — 100% FP day pe feature ka trust hamesha ke liye mar jaata), conservative 7d window.
+        Ye walk-32 ke "naming honesty" ka action-twin: jo claim nahi kar sakte wo feed mein nahi aata.</p>
+      </div>
+
+      <div class="terminal">pytest tests/test_insights.py → 23/23 (4 naye) · full suite 476/476:
+new payee fires (2 sightings, days_ago 3.0) · old payee ki nayi spelling ≠ news
+day-one guard → empty + flag false · newest-first · endpoint 401 + guard echo ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

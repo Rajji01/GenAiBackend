@@ -390,3 +390,88 @@ def test_endpoint_is_auth_gated_and_reports_params():
         assert body["signals"][0]["gap_hours"] == pytest.approx(6.0, abs=0.01)
     finally:
         app.dependency_overrides.pop(auth.require_api_key, None)
+
+
+# --- unit: insights.new_merchants (walk 44) -----------------------------------
+
+
+def test_new_payee_fires_and_old_payees_new_spelling_does_not():
+    db = _Session()
+    # Old payee, months of history — under TWO spellings; the second spelling's
+    # first use is RECENT but the canonical identity is old: not news.
+    for days_ago in (90, 60, 30):
+        _add(db, "Swiggy", _NOW - timedelta(days=days_ago))
+    _add(db, "SWIGGY Ltd", _NOW - timedelta(days=2))
+    # The genuinely new payee: first-ever sighting 3 days ago, charged twice.
+    _add(db, "Gold Gym", _NOW - timedelta(days=3), category="fitness")
+    _add(db, "Gold Gym", _NOW - timedelta(days=1), category="fitness")
+    db.commit()
+
+    result = insights.new_merchants(db, window_days=7.0, now=_NOW)
+    db.close()
+
+    assert result["history_before_window"] is True
+    merchants = {s["merchant_key"]: s for s in result["signals"]}
+    assert "gold gym" in merchants
+    # The canonical-identity rule: SWIGGY Ltd's recent first use is NOT a
+    # new payee — a raw-string version would spam the messiest statements.
+    assert "swiggy" not in merchants
+    gym = merchants["gold gym"]
+    assert gym["occurrences"] == 2
+    assert gym["days_ago"] == 3.0
+
+
+def test_day_one_guard_returns_empty_honest_feed():
+    db = _Session()
+    # A freshly-seeded account: EVERYTHING is inside the window.
+    _add(db, "Rent LLC", _NOW - timedelta(days=1))
+    _add(db, "Netflix", _NOW - timedelta(days=2))
+    db.commit()
+
+    result = insights.new_merchants(db, window_days=7.0, now=_NOW)
+    db.close()
+
+    # "All your payees are new!" is noise — the guard keeps the feed empty
+    # and says why, instead of firing 100% false-positive alerts on day one.
+    assert result["history_before_window"] is False
+    assert result["signals"] == []
+
+
+def test_new_feed_is_newest_first():
+    db = _Session()
+    _add(db, "Old Anchor", _NOW - timedelta(days=100))
+    _add(db, "First Cafe", _NOW - timedelta(days=5))
+    _add(db, "Second Cafe", _NOW - timedelta(days=1))
+    db.commit()
+
+    result = insights.new_merchants(db, window_days=7.0, now=_NOW)
+    db.close()
+
+    names = [s["merchant"] for s in result["signals"]]
+    assert names == ["Second Cafe", "First Cafe"]
+
+
+def test_new_endpoint_is_auth_gated_and_reports_the_guard():
+    resp = client.get("/insights/new")
+    assert resp.status_code == 401
+
+    app.dependency_overrides[auth.require_api_key] = lambda: "test-hash"
+    try:
+        db = _Session()
+        # Old anchor far outside any realistic window + one new payee RIGHT
+        # NOW (the endpoint uses the real clock, so seed relative to now).
+        real_now = datetime.now(timezone.utc)
+        _add(db, "Old Anchor", real_now - timedelta(days=400))
+        _add(db, "Fresh Payee", real_now - timedelta(hours=2))
+        db.commit()
+        db.close()
+
+        resp = client.get("/insights/new", params={"window_days": 7})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["window_days"] == 7.0
+        assert body["history_before_window"] is True
+        assert body["count"] == 1
+        assert body["signals"][0]["merchant"] == "Fresh Payee"
+    finally:
+        app.dependency_overrides.pop(auth.require_api_key, None)

@@ -230,6 +230,30 @@ class DuplicateChargesResponse(BaseModel):
     signals: list[DuplicateChargeSignal]
 
 
+class NewMerchantSignal(BaseModel):
+    """Walk 44 — one never-seen-before payee. `occurrences` counts sightings
+    so far (a brand-new payee charged 3× in 2 days is itself notable);
+    identity is canonical (an old payee's new SPELLING is not a new payee)."""
+
+    merchant: str
+    merchant_key: str
+    first_seen: datetime
+    occurrences: int
+    days_ago: float
+
+
+class NewMerchantsResponse(BaseModel):
+    """GET /insights/new — payees whose FIRST canonical sighting falls inside
+    the window, newest first. `history_before_window=False` = the day-one
+    guard fired: the account has no history older than the window, so "every
+    payee is new" would be noise — the feed stays empty and honest."""
+
+    window_days: float
+    history_before_window: bool
+    count: int
+    signals: list[NewMerchantSignal]
+
+
 class StoppedInsightsResponse(BaseModel):
     """GET /insights/stopped — recurring payees whose silence exceeds
     `overdue_factor` × their own cadence, most-overdue first."""

@@ -310,3 +310,68 @@ def stopped_recurring(
     # Most-overdue first — the feed order a notification system would use.
     stopped.sort(key=lambda s: s["overdue_ratio"], reverse=True)
     return stopped
+
+
+def new_merchants(
+    db: Session,
+    *,
+    window_days: float = 7.0,
+    now: datetime | None = None,
+) -> dict:
+    """Walk 44 — the NEW-PAYEE alert (insights family #4). "Money just went to
+    a payee you've NEVER paid before" — the standard bank-app fraud-adjacent
+    nudge, and the natural sibling of walk-6's stopped feed (one watches
+    payees leaving, this watches payees arriving).
+
+    A payee is "new" when its CANONICAL identity's first sighting falls inside
+    the window. Canonical, deliberately: an old payee showing up under a new
+    SPELLING ("SWIGGY Ltd" after months of "Swiggy") is NOT a new payee — a
+    raw-string version of this feature would spam exactly the users with the
+    messiest statements (test-pinned).
+
+    The day-one guard: on a freshly-seeded account EVERY payee's first
+    sighting is recent, and "all 40 of your payees are new!" is noise, not
+    signal. So the feed fires only when history OLDER than the window exists
+    (`history_before_window`); until then it returns an honest empty feed
+    with the flag false — the caller can render "still learning your payees".
+
+    Same contract as the rest of the family: pure read, zero LLM, zero new
+    schema, canonical identity, newest-first feed. No amount column = this
+    cannot and does not claim "suspicious AMOUNT", only "unprecedented payee".
+    """
+    window_days = max(0.1, window_days)
+    current = _as_aware(now) if now is not None else datetime.now(timezone.utc)
+    cutoff = current - timedelta(days=window_days)
+
+    # Full history on purpose — "first ever" is unknowable from a windowed
+    # slice. Same two-column projection as the duplicates walk.
+    timelines: dict[str, dict] = {}
+    for merchant, created_at in db_module.get_merchant_sightings(db):
+        key = merchant_norm.canonicalize(merchant)
+        group = timelines.setdefault(key, {"variants": {}, "times": []})
+        group["variants"][merchant] = group["variants"].get(merchant, 0) + 1
+        group["times"].append(_as_aware(created_at))
+
+    history_before_window = any(
+        min(group["times"]) < cutoff for group in timelines.values()
+    )
+    if not history_before_window:
+        return {"history_before_window": False, "signals": []}
+
+    signals: list[dict] = []
+    for key, group in timelines.items():
+        first_seen = min(group["times"])
+        if first_seen < cutoff:
+            continue  # known payee — possibly under a new spelling; not news
+        signals.append(
+            {
+                "merchant": merchant_norm.display_name(group["variants"]),
+                "merchant_key": key,
+                "first_seen": first_seen,
+                "occurrences": len(group["times"]),
+                "days_ago": round((current - first_seen).total_seconds() / _SECONDS_PER_DAY, 1),
+            }
+        )
+    # Newest arrival first — the feed order a notification system would use.
+    signals.sort(key=lambda s: s["first_seen"], reverse=True)
+    return {"history_before_window": True, "signals": signals}

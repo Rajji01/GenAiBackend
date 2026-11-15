@@ -96,6 +96,8 @@ from narration_enrichment.schemas import (
     IngestAsyncResponse,
     DuplicateChargeSignal,
     DuplicateChargesResponse,
+    NewMerchantSignal,
+    NewMerchantsResponse,
     IngestJobStatusResponse,
     OpsCacheResponse,
     OpsIngestResponse,
@@ -633,6 +635,27 @@ def insights_duplicates(
     return DuplicateChargesResponse(
         window_hours=max(0.1, window_hours),
         min_cadence_days=max(1.0, min_cadence_days),
+        count=len(signals),
+        signals=signals,
+    )
+
+
+@app.get("/insights/new", response_model=NewMerchantsResponse)
+def insights_new(
+    window_days: float = 7.0,
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> NewMerchantsResponse:
+    # Walk 44 — the new-payee alert (insights family #4): "money just went to
+    # a payee you've NEVER paid before", canonical identity (a new SPELLING of
+    # an old payee is not news), newest first. The day-one guard keeps a
+    # freshly-seeded account from reading "all your payees are new!" —
+    # history_before_window=False means the feed is deliberately empty.
+    result = insights.new_merchants(db, window_days=window_days)
+    signals = [NewMerchantSignal(**row) for row in result["signals"]]
+    return NewMerchantsResponse(
+        window_days=max(0.1, window_days),
+        history_before_window=result["history_before_window"],
         count=len(signals),
         signals=signals,
     )
