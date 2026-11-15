@@ -1732,6 +1732,29 @@
     <p class="iq-hint">Hint: (1) spelling-churn FP → canonical identity; (2) cold-start FP (fresh account = 100% "new") → history_before_window guard; (3) alert-fatigue FP → conservative window + newest-first FEED (dump nahi). Day-one pe error galat (account ki valid state hai, fault nahi) aur sab-dikhana sabse bura (pehle hi din trust kill — jo alert hamesha chillata hai usse koi nahi sunta). Honest-empty + flag = caller "still learning" dikha sakta hai. LLD Card 8 ka rule-4 echo: posture follows what the thing protects — yahan protect ho raha hai ALERT KA TRUST.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w47">
+    <h3>§3-14 · W47 — GET /metrics (Prometheus exposition)</h3>
+    <span class="iq-anchor">files: <code>metrics.py</code>, <code>main.py</code> (metrics_endpoint), <code>tests/test_api.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Counter vs gauge</span>
+    <p class="iq-question"><strong>Q1.</strong> Is endpoint ke 8 metrics mein se kaunse counter hain, kaunse gauge — aur agar <code>narration_enrich_in_flight</code> ko galti se counter label kar dein to Grafana pe exact kya nonsense dikhega?</p>
+    <p class="iq-hint">Hint: counters = cache hits/misses/stale_skips (monotonic — rate() meaningful); gauges = enabled, circuit_state, in_flight, in_flight_max, mcp_buckets (up-and-down). Counter-labeled in_flight pe rate() counter-RESET assume karta hai jab value girti hai — har release ke baad "reset" dikhega, rate spikes jo exist hi nahi karte. Mislabel silent hai: scrape pass, graph garbage.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Scope defense</span>
+    <p class="iq-question"><strong>Q2.</strong> /metrics mein DB-derived numbers (total enrichments, job rollups, token spend) deliberately NAHI hain — do reasons batao, aur ye bhi ki wo numbers operator ko milte kahan se hain?</p>
+    <p class="iq-hint">Hint: (1) scrape cadence ~15s = SELECT-per-scrape self-inflicted load, aur scrape ko us incident mein bhi safe rehna chahiye jisko wo observe karta hai; (2) in-process values atomic-cheap hain, DB reads nahi. Wo numbers /stats, /ops/ingest, /ops/llm (JSON, on-demand) pe already hain — do surfaces, do cadences, do cost profiles.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Metrics per-replica hain to N replicas pe hit-rate kaise nikalega?" — aur circuit-state ka 0/1/2 mapping HELP line mein document karke "NEVER reordered" kyu likha hai? Dono jawab ek hi principle se nikaalo.</p>
+    <p class="iq-hint">Hint: principle = <strong>exposition ek CONTRACT hai, snapshot nahi</strong>. Per-replica: Prometheus har instance ko label karta hai; aggregation query-side hota hai (sum(rate(hits))/sum(rate(hits+misses))) — process apni memory report kare, fleet-math scraper ka kaam. Mapping frozen isliye: alert rules (`circuit_state >= 2`) numbers ke against likhe jaate hain — reorder karna silently har alert ka matlab badal deta hai, bina kisi test ke fail hue. Jo cheez doosre systems consume karte hain uska naam/shape/meaning versioned-stable hona chahiye (wahi reason jisse Lesson-13 mein rubric versioned tha).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

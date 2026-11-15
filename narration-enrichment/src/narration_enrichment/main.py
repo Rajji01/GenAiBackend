@@ -661,6 +661,23 @@ def insights_new(
     )
 
 
+@app.get("/metrics")
+def metrics_endpoint(key_hash: str = Depends(auth.require_api_key)) -> Response:
+    # Walk 47 — Prometheus text exposition over the IN-PROCESS signals
+    # (cache counters + kill-switch, circuit state, in-flight vs cap,
+    # MCP bucket population). Zero DB, zero network — a scrape can never
+    # add load during the incident it observes. DB aggregates stay on
+    # /stats and /ops/* (JSON; a SELECT-per-scrape would be self-
+    # inflicted load). Auth-gated per the P3 invariant — a Prometheus
+    # scrape_config carries the key as a custom header (README recipe).
+    from narration_enrichment import metrics as _metrics
+
+    return Response(
+        content=_metrics.render(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}

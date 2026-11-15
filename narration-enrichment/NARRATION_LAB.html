@@ -378,6 +378,7 @@
       <a class="nav-link" href="#walk-w41"><span class="nav-tag">W41</span>P8 SHIPPED — roadmap complete 🏁</a>
       <a class="nav-link" href="#walk-w42"><span class="nav-tag">W42</span>SSE progress streaming</a>
       <a class="nav-link" href="#walk-w44"><span class="nav-tag">W44</span>New-payee alert</a>
+      <a class="nav-link" href="#walk-w47"><span class="nav-tag">W47</span>GET /metrics (Prometheus)</a>
     </div>
 
     <div class="nav-group">
@@ -3937,6 +3938,40 @@ pytest: 4 naye (401-pre-stream · 404-pre-stream · order+shape · error-event-o
       <div class="terminal">pytest tests/test_insights.py → 23/23 (4 naye) · full suite 476/476:
 new payee fires (2 sightings, days_ago 3.0) · old payee ki nayi spelling ≠ news
 day-one guard → empty + flag false · newest-first · endpoint 401 + guard echo ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w47">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W47</span>
+        <span class="day-title">GET /metrics — "scrape kabhi incident mein load add na kare"</span>
+      </div>
+      <span class="day-files">metrics.py (hand-rolled exposition) · main.py route · test_api 19→21 · suite 478/478</span>
+
+      <p style="font-size:14.5px;"><strong>RUNBOOK ke dashboards ab scrape-able hain.</strong> `GET /metrics`
+      Prometheus text exposition deta hai — <strong>sirf in-process signals</strong>: cache hits/misses/stale +
+      walk-29 kill-switch state, circuit state (0=CLOSED/1=HALF/2=OPEN — mapping HELP line mein documented, alert
+      rules iske against likhte hain), enrich in-flight vs cap, MCP bucket population. Teen design decisions:
+      (1) <strong>zero DB per scrape</strong> — DB aggregates /stats aur /ops/* pe JSON mein rehte hain; har-15s
+      SELECT COUNT(*) self-inflicted load hoti. Scrape microseconds ka hai, isliye wo incident ke DAURAN bhi safe
+      hai jisko observe karne ke liye bana hai. (2) <strong>Counter vs gauge discipline</strong> — monotonic
+      (hits/misses) = counter (Prometheus rate() nikalta hai); up-and-down (in-flight, circuit) = gauge; galat
+      label pe rate() chupchap nonsense graph karta hai. (3) <strong>Per-replica by nature</strong> — har value
+      is process ki memory hai; N replicas = N scrapes, summing scraper ka kaam. Hand-rolled format (§3-7 — 6
+      metrics ke liye prometheus_client ceremony hai). Auth-gated (P3 invariant); scrape_config header recipe
+      README mein.</p>
+
+      <div class="why-box">
+        <div class="why-label">Live catch — property vs method</div>
+        <p>Pehla test run laal: <code>llm_breaker.state()</code> likha tha, par <code>state</code>
+        <strong>@property</strong> hai — "'str' object is not callable". Chhota, par exactly wahi bug class jo
+        "tests pehle likho" pakad leta hai: renderer private/foreign attrs padhta hai (docstring mein
+        acknowledged), to naam ya shape badle to YE file loudly toote — isi liye exposition ke saare 8 names
+        test mein pinned hain.</p>
+      </div>
+
+      <div class="terminal">GET /metrics → text/plain; version=0.0.4
+narration_semantic_cache_enabled 0 (suite default) · narration_llm_circuit_state 0
+narration_enrich_in_flight 0 / max 8 · 8 metrics, har ek HELP+TYPE pinned → 478/478 ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

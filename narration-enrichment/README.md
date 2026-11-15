@@ -302,6 +302,25 @@ the SQS leg, then ticketing's Week-4 stack (budget guard + same-day teardown), t
 the honestly-unstarted P7 AWS half. Each step points at its detailed doc; a fail-closed
 eval gate sits before any AWS spend. All legs are [Rajat]'s by standing rule.
 
+## Scrape it — `GET /metrics` (Prometheus, walk 47)
+
+The in-process health signals in standard text exposition: semantic-cache hits/misses/
+stale-skips + the kill-switch state, the LLM circuit state (0/1/2), enrich in-flight vs its
+cap, MCP bucket population. **Zero DB, zero network per scrape** — DB aggregates stay on
+`/stats` and `/ops/*` (a SELECT-per-scrape would be self-inflicted load), and every value is
+per-replica by nature (Prometheus labels by instance; summing is the scraper's job).
+Hand-rolled exposition (§3-7 — six metrics don't justify a client lib). Auth-gated like
+every route; scrape_config carries the key:
+
+```yaml
+scrape_configs:
+  - job_name: narration
+    metrics_path: /metrics
+    static_configs: [{ targets: ["localhost:8000"] }]
+    http_headers:
+      X-API-Key: { values: ["<your key>"] }
+```
+
 ## Operating it — the runbook
 
 **[`RUNBOOK.md`](RUNBOOK.md)** is the on-call one-pager (the FDE hand-off artifact): a "first 5

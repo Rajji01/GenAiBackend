@@ -30,7 +30,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | # | Pattern | Repo echo (if any) | Problems solved | Status |
 |---|---|---|---|---|
 | 1 | Two pointers / sliding window | `rate_limiter.py` sliding window | 1 | started (#3 HitCounter) |
-| 2 | Hashing / frequency map | dedup by event_id (idempotent consumer) | 0 | not started |
+| 2 | Hashing / frequency map | `merchant_norm.canonicalize` (canonical-key grouping); dedup by event_id | 1 | started (#9 Group Anagrams) |
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | — | 0 | not started |
@@ -180,3 +180,17 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   the never-answered and burst-pop extremes.
 - **Repo echoes:** "next event that clears me" over a time series (per-payee: the next sighting
   that un-flags a stopped-charge); the histogram variant (LC84) is the capacity-planning cousin.
+
+**#9 · [2026-11-15] Group Anagrams (LC49, canonical-key hashing)** — [`hashing/GroupAnagrams.java`](hashing/GroupAnagrams.java)
+(compiled + self-asserting `main` run green — pattern #2 opened, BOTH key variants)
+- **Trigger (bigger than the problem):** "group things equivalent under a transformation" ⇒ design
+  a **canonical key** where `canon(a)==canon(b) ⇔ same group`, then one HashMap pass. The skill
+  interviews test is choosing canon(), not writing the loop.
+- **The two keys + the trade:** sorted-chars (O(L log L), any alphabet, debugger-readable) vs
+  26-count signature (O(L), alphabet-locked). **THE TRAP pinned by an assert:** concatenating
+  counts WITHOUT a separator collides (`[1,11]` and `[11,1]` both print "111") — the separator IS
+  the correctness.
+- **Repo echo (shipped, in anger):** `merchant_norm.canonicalize()` is this exact pattern —
+  "Swiggy"/"SWIGGY Ltd" → one key so insights group one payee; too-aggressive canon() = the
+  false-merge bug (same class as the missing separator); keys are for GROUPING, `display_name()`
+  returns a real spelling (this solution likewise returns original words, never keys).

@@ -413,3 +413,47 @@ def test_stats_reflects_persisted_enrichments_and_rate_limiter_headroom():
     # the per-minute window — /stats reporting this without itself
     # calling the LLM is the entire point of exposing rate_limiter.remaining().
     assert body["rate_limit_remaining_this_minute"] == settings.enrich_rate_limit_per_minute - 2
+
+
+# --- GET /metrics (§3-14 walk 47: Prometheus text exposition) ------------------
+
+
+def test_metrics_requires_api_key():
+    from narration_enrichment.main import app as _app
+
+    r = client.get("/metrics")
+    assert r.status_code == 401
+
+
+def test_metrics_renders_prometheus_text_with_the_in_process_signals():
+    from narration_enrichment import auth as _auth
+    from narration_enrichment.main import app as _app
+
+    _app.dependency_overrides[_auth.require_api_key] = lambda: "test-hash"
+    try:
+        r = client.get("/metrics")
+    finally:
+        _app.dependency_overrides.pop(_auth.require_api_key, None)
+
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/plain")
+    body = r.text
+    # Exposition contract: every metric ships its HELP and TYPE lines.
+    for name, metric_type in [
+        ("narration_semantic_cache_hits_total", "counter"),
+        ("narration_semantic_cache_misses_total", "counter"),
+        ("narration_semantic_cache_stale_skips_total", "counter"),
+        ("narration_semantic_cache_enabled", "gauge"),
+        ("narration_llm_circuit_state", "gauge"),
+        ("narration_enrich_in_flight", "gauge"),
+        ("narration_enrich_in_flight_max", "gauge"),
+        ("narration_mcp_buckets", "gauge"),
+    ]:
+        assert f"# TYPE {name} {metric_type}" in body, name
+        assert f"# HELP {name} " in body, name
+    # Suite posture is visible THROUGH the metrics: the conftest default
+    # disables the semantic cache (walk 29), the breaker starts CLOSED,
+    # and nothing is in flight during this GET.
+    assert "narration_semantic_cache_enabled 0" in body
+    assert "narration_llm_circuit_state 0" in body
+    assert "narration_enrich_in_flight 0" in body
