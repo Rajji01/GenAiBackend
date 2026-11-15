@@ -771,8 +771,14 @@ verify, run, deploy."
       health/stats/401-posture×3/docs — **live-verified GREEN against a real
       uvicorn**, incl. a live catch: boot requires `GEMINI_API_KEY` from env —
       this machine's `.env` has it commented out).
-- [ ] **D4** — `P8_DEPLOY.md`: the exact [Rajat] sequence from `terraform apply`
-      to green `verify.sh`, both tracks, P7 AWS-half legs folded in.
+- [x] **D4** — ✅ walk 40: **`P8_DEPLOY.md`** — the go-live runsheet: every
+      accumulated live/cloud leg in ONE ordered checklist (quota-only evals +
+      chaos + MCP drill FIRST → SQS leg → the Week-4 stack with a budget guard
+      + same-day teardown → P7's AWS half honestly marked DESIGN-ONLY/un-started
+      → the not-deploy-shaped parking list), each step pointing at its existing
+      detailed doc (zero duplication §3-7), fail-closed eval gates between
+      phases. Closing contract: "when every box is ticked, nothing in this repo
+      is 'authored but never run'."
 - [ ] **D5** — closeout + the one-paragraph capstone interview story.
 
 ---

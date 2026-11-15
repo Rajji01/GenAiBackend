@@ -374,6 +374,7 @@
       <a class="nav-link" href="#walk-w36"><span class="nav-tag">W36</span>P8 capstone D1 (CI/CD design)</a>
       <a class="nav-link" href="#walk-w37"><span class="nav-tag">W37</span>P8 D2 — CI workflows shipped</a>
       <a class="nav-link" href="#walk-w38"><span class="nav-tag">W38</span>P8 D3 — compose worker + smoke</a>
+      <a class="nav-link" href="#walk-w40"><span class="nav-tag">W40</span>P8 D4 — go-live runsheet</a>
     </div>
 
     <div class="nav-group">
@@ -3805,6 +3806,37 @@ DSA #7 bhi: RotatedSearch.java — java -ea ALL GREEN (Koko ka galat h self-caug
       <div class="terminal">BASE_URL=http://localhost:8001 bash smoke.sh →
 OK health 200 · OK stats 200 · OK 401×3 (insights/ops/jobs) · OK docs 200
 SMOKE GREEN — stack wired, zero quota spent ✔ (compose YAML parse OK)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w40">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W40</span>
+        <span class="day-title">P8 D4 — go-live runsheet ("jo bhi authored-but-never-run hai, uski ek ordered list")</span>
+      </div>
+      <span class="day-files">P8_DEPLOY.md · FDE.md quartet framing (doc walk)</span>
+
+      <p style="font-size:14.5px;"><strong>Mahino se har arc apne live legs chhodta aaya hai</strong> — eval runs
+      (quota), SQS apply, Week-4 AWS stack, chaos drill, MCP Claude-Desktop drill — har ek apni jagah documented,
+      par KOI ek jagah nahi jahan order + cost + gate dikhe. P8_DEPLOY.md wahi hai: <strong>cheapest-first
+      ordering</strong> (Phase 1 = quota-only, zero teardown, terminal band karo aur rollback ho gaya → Phase 2 =
+      SQS, ₹-free tier → Phase 3 = Week-4 stack, METER CHALTA HAI — budget alert pehle, same-day teardown baad),
+      har step apne existing doc ko point karta hai (duplication zero, §3-7), aur phases ke beech <strong>
+      fail-closed eval gates</strong> ("evals hi batate hain deploy worth hai ya nahi — AWS paisa unke green ke
+      baad"). Sabse important honesty: <strong>P7 ka AWS half DESIGN-ONLY marked hai</strong> — wo "blocked on
+      Rajat" nahi, "un-started by choice" hai; dono ko same list mein milana hi dishonesty hoti.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — the closing contract</div>
+        <p>"When every box is ticked, nothing in this repo is <em>authored but never run</em>" — ye ek line is
+        repo ki honesty-ledger ka close hai, aur FDE framing mein embed-trilogy ab QUARTET hai: demo (sell) +
+        runbook (run) + cost model (bill) + <strong>runsheet (deploy)</strong>. Go-live wahi jagah hai jahan
+        embeds marte hain — jis checklist ke har step pe doc + cost + gate likha ho, wahi "deployment day" ko
+        "deployment week" banne se rokta hai.</p>
+      </div>
+
+      <div class="terminal">Phase 0 prereqs → 1 quota-only (evals 1a–1d gate) → 2 SQS (+kill-the-worker)
+→ 3 Week-4 stack (budget alert → verify.sh → task-crash drill → destroy)
+→ 4 P7-AWS = DESIGN-ONLY (decision, not debt) · suite untouched 468/468</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

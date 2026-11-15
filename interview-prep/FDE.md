@@ -252,6 +252,17 @@ moment) and **"if it breaks in the room"** — a 429 or an open circuit is pivot
 the happy path. **FDE framing:** the demo script + runbook + cost model are the embed trilogy —
 sell it, run it, bill it.
 
+## The go-live runsheet (shipped — `narration-enrichment/P8_DEPLOY.md`) · [2026-11-15]
+The embed trilogy becomes the **quartet**: demo (sell it) + runbook (run it) + cost model
+(bill it) + **the go-live runsheet (DEPLOY it)** — every live/cloud leg in one ordered
+checklist, cheapest-first (quota-only evals → the ₹-free SQS leg → the metered Week-4 stack
+with a budget alert + same-day teardown), a fail-closed eval gate before any money ("evals
+answer 'is it worth deploying'"), and the honesty markers an FDE's checklist must carry:
+what is DESIGN-ONLY vs authored-but-unapplied vs done. **FDE framing:** the go-live is where
+embeds die — a runsheet whose every step names its doc, its cost, and its gate is the
+difference between "deployment day" and "deployment week". The closing contract is the
+interview line: *"when every box is ticked, nothing in the platform is authored-but-never-run."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**

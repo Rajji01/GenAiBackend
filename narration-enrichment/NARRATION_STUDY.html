@@ -1640,6 +1640,29 @@
     <p class="iq-hint">Hint: liveness+DB = DB blip par restart storm (orchestrator healthy process maar deta hai jo blip ride kar leta). Smoke+credentials = aisa smoke jo har environment mein nahi chal sakta + ek aur secret surface — zero-quota/zero-creds hi usko "run after every up" banata hai. 401 assert: "secure by default survived the deploy" ek WIRING property hai — misdeployed config jo auth disable kar de wo liveness pass karegi, smoke isi line pe pakdega; wahan 200 milna 500 se zyada bura incident hai.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w40">
+    <h3>§3-14 · W40 — P8 D4: the go-live runsheet (P8_DEPLOY.md)</h3>
+    <span class="iq-anchor">files: <code>P8_DEPLOY.md</code>, <code>infra/README.md</code>, <code>ticketing-platform/infra/terraform/README.md</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Ordering logic</span>
+    <p class="iq-question"><strong>Q1.</strong> Runsheet ka order quota-only evals → SQS → Week-4 stack kyu hai, ulta kyu nahi? Har phase ke liye "agar yahin ruk gaye to kya kharcha/kya risk" batao.</p>
+    <p class="iq-hint">Hint: Phase 1 ka rollback = terminal band (sirf quota gaya, koi standing resource nahi); Phase 2 ke queues free-tier + 2-resource teardown; Phase 3 ka RDS Multi-AZ + NAT + ALB + Fargate = METER — isliye budget alert pehle aur same-day destroy baad. Cheapest-first = har ruk-jaane ka point safe hai. Aur eval gate paisa kharch hone se PEHLE "deploy worth hai?" ka jawab deta hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Honesty taxonomy</span>
+    <p class="iq-question"><strong>Q2.</strong> Runsheet teen alag states distinguish karta hai: "authored-but-unapplied" (SQS/Week-4 Terraform), "DESIGN-ONLY/un-started" (P7 AWS half), aur "not-deploy-shaped" (Spring AI port, interview answers). Teeno ko ek hi TODO list mein milana kyu galat hota?</p>
+    <p class="iq-hint">Hint: authored-unapplied = kaam ready hai, sirf execute karna hai (effort ~minutes-hours, doc exists); un-started = pehle AUTHOR karna padega, aur wo ek DECISION hai (§3-7 — real user ke bina pgvector ceremony ho sakta hai); not-deploy-shaped = cloud day pe inka hona hi distraction hai. Milane se list ka size jhootha signal deta hai aur sabse mehenga item (authoring work) "bas apply kar do" jaisa dikhta hai.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Evals gate releases" (P8 D1) runsheet mein concretely kahan dikhta hai, aur faithfulness runner ko "gate" ke bajaye "CALIBRATION run" kyu kaha gaya hai? Exit-1 fail-closed contract yahan kya role play karta hai?</p>
+    <p class="iq-hint">Hint: Phase-1→Phase-2 gate = "1a–1d green (ya failures understood + logged) se pehle koi AWS paisa nahi" — wahi two-gate line ab ek physical checklist boundary hai. Faithfulness: walk-10 rule — judge pehle labeled cases pe apna human-agreement dikhaye, THEN unlabeled answers gate kare; bina calibration ke judge ka threshold arbitrary hai. Exit-1 = runner ka result script-able hai: red exit "crash" nahi, FINDING hai — aur isi liye future mein workflow_dispatch CI stage ban sakta hai (secret + trigger add karo, contract wahi).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

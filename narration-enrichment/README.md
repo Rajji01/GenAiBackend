@@ -251,6 +251,14 @@ auth-gated routes WITHOUT a key → 401 (the posture survived deployment), /docs
 call, no embedding, no key — free to run in any room. **Live-verified against a real uvicorn:
 SMOKE GREEN.**
 
+## Deploying it — the go-live runsheet
+
+**[`P8_DEPLOY.md`](P8_DEPLOY.md)** (P8 D4) — every accumulated live/cloud leg in one
+ordered checklist, cheapest-first: the quota-only eval runs + chaos + MCP drill, then
+the SQS leg, then ticketing's Week-4 stack (budget guard + same-day teardown), then
+the honestly-unstarted P7 AWS half. Each step points at its detailed doc; a fail-closed
+eval gate sits before any AWS spend. All legs are [Rajat]'s by standing rule.
+
 ## Operating it — the runbook
 
 **[`RUNBOOK.md`](RUNBOOK.md)** is the on-call one-pager (the FDE hand-off artifact): a "first 5
