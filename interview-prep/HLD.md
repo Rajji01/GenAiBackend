@@ -310,6 +310,38 @@ the deploy" is a wiring property, and a 200 there is a worse incident than a 500
 
 ---
 
+## H14 — "What do you put on the dashboard?" (golden signals, drafted — §3-14 walk 48)
+
+The trap is listing every metric you have. The answer is a METHOD, then your metrics fall
+into place:
+
+**RED per service** (request-driven services — all four ticketing services, the narration API):
+- **R**ate — requests/s per route (the saga's POST /bookings is THE one to watch).
+- **E**rrors — but SPLIT BY MEANING, not just status class: a 429/503 from the guard ladder is
+  the system WORKING (graph it as "refusals"), a 500 is the system failing, and a
+  `webhook_state_conflict` is a business anomaly — one "errors" line mixing all three hides
+  every incident inside guard noise.
+- **D**uration — p99, not mean (H-drill: p99 lives in the retry paths).
+
+**Plus the four queue/async gauges** request metrics can't see (USE-flavored): outbox unpublished
+count (lag = delivery stalled), stream PEL size + **DLQ length (the one that pages)**, job-table
+DEAD count, oldest-QUEUED age. A system can serve every request beautifully while its async half
+silently drowns — request dashboards don't show it.
+
+**Plus the guard states** (this repo's specialty): circuit 0/1/2, in-flight vs cap, cache
+hit-rate + kill-switch, waiting-room head/tail gap. These EXPLAIN the RED lines ("errors spiked
+because the breaker opened" is a sentence; two unexplained graphs is an investigation).
+
+**The senior beats:** (1) alerts fire on SYMPTOMS (user-visible: error rate, p99, DLQ growth),
+dashboards explain with CAUSES (guard states) — alerting on causes pages people for self-healing
+events (the RUNBOOK "what self-heals" column IS the don't-alert list); (2) every number must be
+scrape-cheap (walk 47's zero-DB rule) or the dashboard loads the system it watches; (3) one
+dashboard per USER JOURNEY (the booking saga end-to-end, correlation-id linked), not one per
+service — incidents are journey-shaped. *(Anchors: `/metrics`, `/ops/*`, both RUNBOOKs, H13's
+ladder.)*
+
+---
+
 ## HLD estimation drills (backlog — build one per walk)
 - ~~"**10k enrichments/day → token cost/month → which model where?**"~~ ✅ drafted below (walk 30).
 - ~~"**p99 latency budget** for the sync `/enrich` path — where does it go?"~~ ✅ drafted below (walk 30).

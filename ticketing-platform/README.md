@@ -319,6 +319,16 @@ easily hide the exact race condition this project exists to prevent.
   ~~Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.~~ ✅ walk 27;
   the "no event table" §3-7 flag ✅ walk 34 (below).
 
+- **Walk 48 (2026-11-15) — `RUNBOOK.md`: the ticketing on-call one-pager.** Narration's runbook
+  finally has its track-C twin: a first-5-minutes triage (health ×4, saga-status-tells-the-hop,
+  correlation-grep-first) + a 10-row symptom→check→action table where every check is a shipped
+  endpoint/log/redis-cli command (stuck sagas self-heal via the leased sweep; **DLQ growth is the
+  one thing that pages**; 429-vs-waiting-room decision; shed-cap honesty — find the slow hop
+  before raising the cap; reconciliation = report-never-auto-fix) + the "what this platform will
+  NOT do" ghost-hunting killer (no oversell, no silent money loss, no lost events, no locked door
+  on Redis outage) + the escalation packet. Deposited as HLD.md **H14** (golden signals / RED,
+  refusals-vs-failures split, symptom-alerts-cause-dashboards).
+
 - **Walk 45 (2026-11-15) — Postman: the new guards made clickable.** Folder 4's webhook now
   carries a fresh `eventId` per send, plus a new request pinning `eventId=evt_demo_fixed_001` —
   send it twice and watch `duplicate_event` come back from the walk-34 ledger with the state
