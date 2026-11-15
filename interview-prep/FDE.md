@@ -263,6 +263,13 @@ embeds die — a runsheet whose every step names its doc, its cost, and its gate
 difference between "deployment day" and "deployment week". The closing contract is the
 interview line: *"when every box is ticked, nothing in the platform is authored-but-never-run."*
 
+**The self-serve twin (walk 45):** the ticketing Postman collection is the demo script's
+hands-on sibling — every guard is a RUNNABLE drill (429 bucket, signed webhook + the walk-34
+`duplicate_event` replay, the walk-43 waiting-room queue), each request's description carrying
+the talk track. **FDE framing:** a collection the customer's engineers can click through WITHOUT
+you is how a demo survives your flight home — requests-as-documentation is the cheapest
+leave-behind that keeps selling.
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**

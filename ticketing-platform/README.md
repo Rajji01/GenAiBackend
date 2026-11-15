@@ -319,6 +319,14 @@ easily hide the exact race condition this project exists to prevent.
   ~~Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.~~ ✅ walk 27;
   the "no event table" §3-7 flag ✅ walk 34 (below).
 
+- **Walk 45 (2026-11-15) — Postman: the new guards made clickable.** Folder 4's webhook now
+  carries a fresh `eventId` per send, plus a new request pinning `eventId=evt_demo_fixed_001` —
+  send it twice and watch `duplicate_event` come back from the walk-34 ledger with the state
+  machine never consulted (REDELIVERY vs CONTRADICTION, observable). New folder 7 = the walk-43
+  waiting-room drill: enter as A/B, watch `admitted` flip at the release tick, then see an
+  un-admitted client's booking die at the filter with 429 + Retry-After (test-scripted).
+  Collection JSON re-validated.
+
 - **Walk 43 (2026-11-15) — VIRTUAL WAITING ROOM (ROADMAP Phase-4's crown jewel, local-Redis twin).**
   The flash-sale problem the front-door ladder can't finish: shed 503s and the bucket 429s REFUSE
   overload, but on a Coldplay drop 50k *honest* users all deserve in eventually, in arrival order,
