@@ -18,7 +18,7 @@
 | | |
 |---|---|
 | **P1 — Transaction Enrichment API** | ✅ **DONE** (Weeks 1–4, last commit `20cb3c6`) |
-| **Current position** | **P2–P7 + Hardening + MCP (§3H) + §3-12/§3-14 self-walks (intake hardening + semantic cache + PII redaction + recurring-payee insights + stopped-charge alert + retrieval eval + MCP token-bucket budget + merchant normalization + faithfulness judge) code-side DONE (~460 tests — run `uv run pytest` to confirm)** |
+| **Current position** | **P2–P7 + Hardening + MCP (§3H) + §3-12/§3-14 self-walk features code-side DONE — 468 tests MEASURED green, and since 2026-11-14 run on every push by `narration-ci` (first run GREEN)** |
 | **Next work unit** | **P8 (capstone) STARTED — D1 design ✅ (`P8_DESIGN.md`, §3I); D2 = CI workflow.** Rajat's open legs: P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 recall@k + 2nd vendor key + AWS half, **MCP real-transport (`pip install mcp` + FastMCP) + live Claude-Desktop drill + per-key MCP budget**, Spring AI port. |
 | **Anchor stack** | FastAPI + Pydantic + Instructor + Gemini + SQLite + pytest |
 | **AWS touchpoint so far** | none — deliberate. First touch lands in P2 (S3 for policy docs) |
@@ -759,8 +759,10 @@ verify, run, deploy."
       booking subset 16 + test-compile for the Testcontainers-gated rest,
       honestly labeled; `chmod +x mvnw` (committed from Windows, mode 100644);
       zero secrets; uv + maven caches. Root README badges + "what CI proves"
-      block. YAML parse-verified locally; **first green RUN needs a push =
-      [Rajat]** — authored ≠ executed, flagged honestly.
+      block. YAML parse-verified locally; ~~first green RUN needs a push =
+      [Rajat]~~ → **Rajat pushed 2026-11-14 → BOTH workflows GREEN on the
+      first run (`5a33a25`, verified via the GitHub API 2026-11-15). The
+      badges are live; the correctness gate is OPERATING.**
 - [x] **D3** — ✅ walk 38: compose **worker** service (same image, shared
       bind-mounted SQLite, `depends_on: service_healthy` so schema creation has
       one owner) + the honest in-memory-queue note (two processes = two queues;

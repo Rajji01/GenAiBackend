@@ -270,6 +270,47 @@ interface with one impl, no test seam, and no roadmap is ceremony — delete it.
 
 ---
 
+### Card 7 — "Design an idempotent consumer" (§3-14 walk 39; shipped FOUR times in this repo)
+
+**The setup line that frames everything:** every real delivery system is **at-least-once**
+(outbox retries, SQS redelivery, webhook gateways, stream PEL re-reads) — "exactly-once
+delivery" is not a thing you can buy; **exactly-once EFFECT is a thing you build at the
+consumer**. The interview question is: build it.
+
+**The menu (all four shipped here — walk the ladder, cheapest first):**
+1. **Natural idempotency** — make the operation a no-op on repeat (state machine refuses an
+   already-made transition: `Payment` named transitions; a replayed `payment.captured` on a
+   CAPTURED row is clean). Cheapest, but it can't tell *replay* from *contradiction* — both
+   read as "refused".
+2. **Dedup by event id, table-backed** — `notification-service`: fast `findByEventId` skip +
+   the **unique-constraint catch for the race** (two replicas pass the SELECT simultaneously;
+   exactly one INSERT wins, the loser catches and drops). The SELECT is the fast path, the
+   constraint is the correctness path — say both or you've only designed the happy path.
+3. **Status-column CAS as the dedup** — narration `worker.py`: `claim_ingest_job` flips
+   `QUEUED|FAILED → PROCESSING` in ONE UPDATE; a redelivered message matches zero rows and
+   is acked away. No second table — the job row's status column IS the processed-ledger.
+4. **Dedicated event ledger** — payment `webhook_events` (walk 34): event_id PK, checked
+   BEFORE the state machine, so a REDELIVERY acks as `duplicate_event` and never pollutes
+   the `webhook_state_conflict` signal. This is rung 1's missing disambiguation, bought
+   with one table. The subtle beat: **`unknown_ref` is deliberately never recorded** —
+   recording a transient outcome makes the legit retry read as a duplicate forever.
+
+**The probes an interviewer runs (and the shipped answers):**
+- *"Two replicas, same message, same instant?"* — rung 2's constraint catch / rung 3's
+  single-UPDATE CAS: the DB serializes, exactly one winner, by construction not by luck.
+- *"Where does the dedup key come from?"* — the PRODUCER mints it once (outbox row id /
+  gateway event id / client Idempotency-Key), it rides the message; a consumer-side hash of
+  the payload is a trap (two legitimate identical payments hash identical).
+- *"Ack before or after the work?"* — after the idempotent effect COMMITS (stream consumer
+  XACKs post-commit; ack-first = at-most-once, silently lossy).
+- *"Does the ledger grow forever?"* — yes, name it honestly: TTL/partition eviction is the
+  prod upgrade (same answer as H3's idempotency-keys TTL — a product call, not a default).
+
+**One-sentence close:** *"at-least-once delivery + an idempotent consumer = the
+exactly-once illusion — and the consumer earns it with a key the producer minted."*
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).

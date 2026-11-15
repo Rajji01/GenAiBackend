@@ -15,40 +15,45 @@ DoD green na ho."** Same rule for both tracks.
 
 ---
 
-## Where we are RIGHT NOW (2026-10-04)
+## Where we are RIGHT NOW (2026-11-15)
 
 > **Note:** the phase plans below were written at Week-1 time
 > (2026-09-17) and the actual execution diverged — the live sequencing
 > truth is `ticketing-platform/ROADMAP.md` (ticketing) and
 > `narration-enrichment/ROADMAP.md` (narration). Keep this file for the
 > `[PLAN]` extracts and far-horizon `[PROPOSAL]`s; don't treat its
-> week-by-week ordering as current.
+> week-by-week ordering as current. Day-by-day walk history:
+> `JARVIS_CHAIN.md` §3 + `AGENTS.md` §4.
 
-### Ticketing — Weeks 1–3 done, Week 4 (AWS) in flight
+### Ticketing — Weeks 1–4 + post-review hardening done, 128 tests
 
-- inventory → booking saga → payment + outbox + notification all shipped,
-  live-verified, Flyway-hardened. **124 tests green** across 4 services
-  (Week 3 JUnit clean-pass, commit `3344957`).
-- Week 4 Day 1+2 done: `WEEK4_DESIGN.md` + `infra/terraform/` skeleton +
-  `WEEK4_CLOUD.html`. Terraform authored but NOT applied — `init/validate/
-  plan/apply` is Rajat's gate (§3-2).
-- Pending on Rajat: terraform validate+apply, §7 lean confirmations,
-  WEEK3/WEEK4_DESIGN interview answers.
+- inventory → booking saga → payment + outbox + notification shipped,
+  live-verified, Flyway-hardened; then the §9 architecture review's own fixes:
+  load-shed filter, Redis per-client rate limiter (Lua token bucket),
+  SKIP-LOCKED outbox, leased sweeps ×3, Redis Streams EventBus (+ takeover +
+  poison parking), availability cache-aside + stampede defense, gateway
+  webhook (HMAC verify) + webhook_events dedup ledger + gateway-ledger
+  reconciliation. **128 tests green** (payment 41 + booking 42 + inventory 40
+  + notification 5). Postman collection + React TicketDesk frontend + REDIS_LAB.
+- Week 4 AWS: design + Terraform authored; `init/validate/plan/apply` = Rajat (§3-2).
+- Pending on Rajat: terraform apply, §7 lean confirmations, WEEK3/WEEK4 interview answers.
 
-### Narration — P1–P7 + Hardening (P5.5) code-side done, P8 next
+### Narration — P1–P7 + Hardening + MCP + 38 self-walks done; P8 capstone IN FLIGHT
 
-- P1 (enrichment API) + P2 (policy RAG) + P3 (knowledge assistant) + P4 (async
-  doc pipeline: API+Worker, SQS, DLQ/DEAD, recovery) + P5 (tool-calling:
-  whitelisted read-only tools, bounded loop, guardrails) + **P6 (agentic
-  dispute workflow + LLM-as-judge) + Hardening arc P5.5 (circuit breaker,
-  idempotency keys on /enrich, load shedding, chaos suite) + P7 (multi-model
-  platform: hybrid BM25+dense retrieval, LLM telemetry, model routing +
-  fallback)** — all shipped.
-- **360 tests green**, 0 live calls in the suite (SQS via moto). Merged from the
-  `ccr-*` cloud branch + reauthored to Rajat.
-- **P8 (capstone) is next** on Rajat's greenlight. Open legs (Rajat's): P4
-  live-SQS apply, P5 tool-eval, P6 dispute-eval, chaos drill, P7 live recall@k
-  + second vendor key + AWS half, Spring AI port. AWS creation is Rajat's (§3-2).
+- P1–P7 (enrich → policy RAG → chat → async pipeline → tools → agentic
+  disputes + judge → multi-model) + Hardening P5.5 + MCP server + the §3-12/
+  §3-14 walk features (intake hardening, semantic cache + invalidation +
+  kill-switch, PII redaction, insights family recurring/stopped/duplicates,
+  retrieval + faithfulness evals, MCP token bucket, merchant normalization,
+  DEAD-job retry lever) — all shipped. **468 tests green**, zero network/key/
+  Docker in the suite.
+- **P8 (capstone = the DELIVERY arc) D1–D3 done:** `P8_DESIGN.md`, GitHub
+  Actions CI (both workflows **GREEN on the first push, 2026-11-14** — zero
+  secrets), compose worker + `smoke.sh` (live-verified). **Next: D4
+  `P8_DEPLOY.md` + D5 closeout.**
+- Open legs (Rajat's): P4 live-SQS apply, P5 tool-eval, P6 dispute-eval, chaos
+  drill, P7 live recall@k + second vendor key + AWS half, MCP live
+  Claude-Desktop drill, Spring AI port. AWS creation is Rajat's (§3-2).
 
 ---
 
