@@ -67,10 +67,11 @@ Complements LLD track (Strategy → Observer → Prototype → Decorator). LLD =
 
 > **Live status moved:** this section was the kickoff brief. Current
 > position + day-by-day history now live in
-> `narration-enrichment/ROADMAP.md` (status snapshot 2026-11-15: P1–P7 ✅
-> + Hardening P5.5 ✅ + MCP ✅ + §3-12/§3-14 walks ✅ — **468 tests,
-> CI green on GitHub Actions; P8 capstone IN FLIGHT, D1–D3 done**) —
-> that file is the source of truth, not this one.
+> `narration-enrichment/ROADMAP.md` (status snapshot 2026-11-15: P1–P8 ✅
+> — **the whole roadmap is code-side COMPLETE**: 468 tests, zero-secret
+> CI green on GitHub Actions, compose + smoke, go-live runsheet
+> `P8_DEPLOY.md` holding Rajat's live legs) — that file is the source
+> of truth, not this one.
 
 **Goal:** working `POST /enrich` → validated structured JSON. Local, tested, pushed.
 

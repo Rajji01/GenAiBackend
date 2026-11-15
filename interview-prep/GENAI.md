@@ -203,6 +203,13 @@ CI even prove?"* The answer is a **two-gate split**, and this repo ships both ha
 **One-sentence close:** *"deterministic tests block merges; priced, probabilistic evals block
 releases — mixing the two gates breaks both."* Design: `narration-enrichment/P8_DESIGN.md` §3–4.
 
+**The capstone story (P8 closed, walk 41):** the rehearsable "my capstone was the DELIVERY
+arc" paragraph + its fallback one-liner live in `P8_DESIGN.md` §8 — built for the "walk me
+through your project" opener: platform-exists → the two-gate line → zero-secret CI (green on
+its first real run) → compose + zero-quota smoke (the 401 assert) → the go-live runsheet →
+the honest authored-vs-run boundary. Rehearse it as the 60-second version of the FDE anchor
+scenario.
+
 ## The "tell me about a hard bug" bank (real, live-caught — gold in GenAI interviews)
 1. **`InstructorRetryException` masked an exhausted 503 as a 422** — fix inspects `exc.__cause__`. (P1-W3)
 2. **`.env`-at-import broke a fresh clone** — 12 test files died collecting; `conftest` placeholder fix. (portability)

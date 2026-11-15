@@ -234,6 +234,18 @@ an unmatchable case fails loudly). Runner: `uv run python eval/run_eval_retrieva
 (quota — Rajat's call, rule 3-6). The P7 thesis is pinned in numbers in `tests/test_retrieval_eval.py`:
 dense and lexical each score 0.5 on the exact-token/semantic pair; hybrid covers both → 1.0.
 
+## Capstone (P8) — the delivery arc
+
+P8 shipped nothing feature-shaped on purpose: the platform existed (every section above);
+the capstone closed the gap between "works on the author's machine" and "pull, verify,
+run, deploy". Its five days: the design paper with the **tests-gate-commits /
+evals-gate-releases** line ([`P8_DESIGN.md`](P8_DESIGN.md)), the zero-secret GitHub
+Actions CI (**green on its first real run, 2026-11-14** — badges on the root README),
+the compose worker + zero-quota [`smoke.sh`](smoke.sh), the go-live runsheet
+([`P8_DEPLOY.md`](P8_DEPLOY.md)), and the rehearsable capstone story (`P8_DESIGN.md` §8).
+With it, **the P1–P8 roadmap is code-side complete** — what remains live is one ordered
+checklist of [Rajat]'s legs, not scattered flags.
+
 ## Running the whole thing (P8 D3)
 
 `docker compose up` now runs BOTH halves — the API and the **worker** (same image,

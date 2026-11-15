@@ -19,7 +19,7 @@
 |---|---|
 | **P1 — Transaction Enrichment API** | ✅ **DONE** (Weeks 1–4, last commit `20cb3c6`) |
 | **Current position** | **P2–P7 + Hardening + MCP (§3H) + §3-12/§3-14 self-walk features code-side DONE — 468 tests MEASURED green, and since 2026-11-14 run on every push by `narration-ci` (first run GREEN)** |
-| **Next work unit** | **P8 (capstone) STARTED — D1 design ✅ (`P8_DESIGN.md`, §3I); D2 = CI workflow.** Rajat's open legs: P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 recall@k + 2nd vendor key + AWS half, **MCP real-transport (`pip install mcp` + FastMCP) + live Claude-Desktop drill + per-key MCP budget**, Spring AI port. |
+| **Next work unit** | **P8 ✅ code-side DONE (D1–D5, §3I) → the P1–P8 roadmap is code-side COMPLETE. Next walks: post-roadmap techniques + features (owner's call, §3-14) — e.g. SSE streaming on /chat (GENAI.md backlog).** Rajat's open legs (now ONE ordered list: `P8_DEPLOY.md`): P4 live-SQS, P5 tool-eval, P6 dispute-eval, chaos drill, P7 recall@k + 2nd vendor key + AWS half, **MCP real-transport (`pip install mcp` + FastMCP) + live Claude-Desktop drill + per-key MCP budget**, Spring AI port. |
 | **Anchor stack** | FastAPI + Pydantic + Instructor + Gemini + SQLite + pytest |
 | **AWS touchpoint so far** | none — deliberate. First touch lands in P2 (S3 for policy docs) |
 
@@ -779,7 +779,13 @@ verify, run, deploy."
       detailed doc (zero duplication §3-7), fail-closed eval gates between
       phases. Closing contract: "when every box is ticked, nothing in this repo
       is 'authored but never run'."
-- [ ] **D5** — closeout + the one-paragraph capstone interview story.
+- [x] **D5** — ✅ walk 41: closeout — the rehearsable capstone story written
+      (`P8_DESIGN.md` §8: "the delivery arc" paragraph + the fallback one-liner),
+      every state file flipped, GENAI.md capstone card deposited. **P8 code-side
+      DONE → the P1–P8 roadmap is code-side COMPLETE.** What P8 leaves open, by
+      design: the runsheet's boxes (`P8_DEPLOY.md`) are [Rajat]'s live legs; a
+      `workflow_dispatch` eval stage in CI is named-not-built (needs a secret —
+      his call); P7's AWS half remains a decision, not debt.
 
 ---
 

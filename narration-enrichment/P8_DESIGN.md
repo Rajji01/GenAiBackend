@@ -102,7 +102,30 @@ unification across tracks is explicitly NOT a goal (two stacks, two run stories,
 - **D5** — closeout: LAB/STUDY/ROADMAP/AGENTS/CHAIN sync + the capstone interview story
   (one paragraph, rehearsable).
 
-## 8. Interview Qs (6 — answers are the learning, Rajat writes them)
+## 8. The capstone story (D5 — the one paragraph to rehearse cold)
+
+> *"My capstone wasn't another model feature — the platform already existed: enrichment,
+> policy RAG, grounded chat, an async pipeline, tool-calling, an agentic dispute workflow
+> with a structural human gate, hybrid retrieval, model routing, MCP — 468 deterministic
+> tests around it. The capstone made it SHIPPABLE. I drew one line that drives everything:
+> **deterministic tests gate commits, priced evals gate releases** — so CI runs the whole
+> suite on every push with ZERO repository secrets (the suite was built to need no key, no
+> network, no Docker — so the pipeline that can't leak a credential is the one that never
+> holds one; it went green on its first real run), while the five eval harnesses stay
+> deliberate, threshold-checked and fail-closed, because a judge gates nobody until it's
+> calibrated. Then I closed the 'works on my machine' gap: one `docker compose up` runs
+> both halves of the async pipeline, a zero-quota smoke script proves any deployment is
+> wired — including asserting that auth survived the deploy, because a 200 on a gated
+> route is a worse incident than a 500 — and a go-live runsheet orders every remaining
+> live leg cheapest-first with an eval gate before any cloud spend. The honest boundary
+> is part of the design: what's authored-and-verified vs what runs on the customer's
+> trigger is written down, not blurred."*
+
+Fallback one-liner if time is short: **"the capstone is the delivery arc — CI with zero
+secrets gating commits, calibrated evals gating releases, and a runsheet that leaves
+nothing authored-but-never-run."**
+
+## 9. Interview Qs (6 — answers are the learning, Rajat writes them)
 
 1. Your test suite mocks the LLM. What exactly is CI proving, then — and what would a
    green CI + a terrible product look like? (Hint: contract vs quality; §4's line.)

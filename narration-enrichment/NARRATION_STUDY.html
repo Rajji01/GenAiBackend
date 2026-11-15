@@ -1663,6 +1663,29 @@
     <p class="iq-hint">Hint: Phase-1→Phase-2 gate = "1a–1d green (ya failures understood + logged) se pehle koi AWS paisa nahi" — wahi two-gate line ab ek physical checklist boundary hai. Faithfulness: walk-10 rule — judge pehle labeled cases pe apna human-agreement dikhaye, THEN unlabeled answers gate kare; bina calibration ke judge ka threshold arbitrary hai. Exit-1 = runner ka result script-able hai: red exit "crash" nahi, FINDING hai — aur isi liye future mein workflow_dispatch CI stage ban sakta hai (secret + trigger add karo, contract wahi).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w41">
+    <h3>§3-14 · W41 — P8 closeout: the capstone story (roadmap complete 🏁)</h3>
+    <span class="iq-anchor">files: <code>P8_DESIGN.md</code> §8, <code>ROADMAP.md</code> §3I, root <code>README.md</code> badges</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Story structure</span>
+    <p class="iq-question"><strong>Q1.</strong> Capstone story ke 5 beats kya hain (P8_DESIGN §8), aur har beat kis COMMITTED artifact pe khada hai? Bina file-evidence ke story bolne mein kya risk hai?</p>
+    <p class="iq-hint">Hint: (1) platform-exists → 468-test suite, (2) two-gate line → P8_DESIGN §4, (3) zero-secret CI → .github/workflows + first-run green, (4) smoke 401-assert → smoke.sh, (5) runsheet contract → P8_DEPLOY.md. Evidence ke bina ye generic DevOps gyaan lagta hai; har claim pe "yahan file hai, ye run hua" hi senior signal hai — interviewer follow-up pe code kholwa sakta hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Honest scoping</span>
+    <p class="iq-question"><strong>Q2.</strong> "P8 DONE" bolte hue bhi teen cheezein deliberately OPEN hain — kaunsi, aur unka open rehna design kyu hai, failure kyu nahi?</p>
+    <p class="iq-hint">Hint: (1) P8_DEPLOY ke boxes = Rajat ke live legs (§3-2/§3-6 ownership — quota aur AWS uske word pe); (2) CI ka workflow_dispatch eval stage = named-not-built (repo secret chahiye — uska call); (3) P7 AWS half = DESIGN-ONLY, un-started by choice (§3-7 — real user ke bina pgvector ceremony). "Done" ka matlab scope-complete hai, sab-kuch-karne-ka-dhong nahi — boundary likhna hi deliverable ka hissa tha.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Capstone = delivery arc, not a feature" — is framing ko defend karo ek aise interviewer ke saamne jo kehta hai "to tumne 2 hafte mein koi naya capability nahi banayi?" Kya counter-evidence doge ki delivery-work hi highest-leverage tha?</p>
+    <p class="iq-hint">Hint: leverage arithmetic — ek aur feature = +N tests ek corner mein; CI = 468 tests × HAR future commit (walk-29 ne dikhaya tha bina gate ke suite chupchap 6-fail ho chuki thi — wahi class ab structurally impossible on main). Smoke ne live catch diya (GEMINI_API_KEY boot issue) likhte-likhte hi. Aur "works on my machine" gap hi wo jagah hai jahan FDE embeds asli mein marte hain — demo/runbook/cost/runsheet quartet uska jawab hai. Features add karna tab theater hota jab delivery hi broken thi (§3-7 ultimately: highest-value smallest thing).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

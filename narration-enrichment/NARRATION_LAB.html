@@ -375,6 +375,7 @@
       <a class="nav-link" href="#walk-w37"><span class="nav-tag">W37</span>P8 D2 — CI workflows shipped</a>
       <a class="nav-link" href="#walk-w38"><span class="nav-tag">W38</span>P8 D3 — compose worker + smoke</a>
       <a class="nav-link" href="#walk-w40"><span class="nav-tag">W40</span>P8 D4 — go-live runsheet</a>
+      <a class="nav-link" href="#walk-w41"><span class="nav-tag">W41</span>P8 SHIPPED — roadmap complete 🏁</a>
     </div>
 
     <div class="nav-group">
@@ -3837,6 +3838,37 @@ SMOKE GREEN — stack wired, zero quota spent ✔ (compose YAML parse OK)</div>
       <div class="terminal">Phase 0 prereqs → 1 quota-only (evals 1a–1d gate) → 2 SQS (+kill-the-worker)
 → 3 Week-4 stack (budget alert → verify.sh → task-crash drill → destroy)
 → 4 P7-AWS = DESIGN-ONLY (decision, not debt) · suite untouched 468/468</div>
+    </article>
+
+    <article class="card day-card" id="walk-w41">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W41 🏁</span>
+        <span class="day-title">P8 SHIPPED — P1→P8 roadmap code-side COMPLETE</span>
+      </div>
+      <span class="day-files">P8_DESIGN.md §8 (the story) · ROADMAP §3I all-ticked · README "Capstone (P8)" section</span>
+
+      <p style="font-size:14.5px;"><strong>19 September ko P1 ka pehla commit tha; aaj P8 ka aakhri DoD tick
+      laga.</strong> Capstone ne deliberately koi feature nahi banaya — uske paanch din: D1 design (two-gate
+      line), D2 zero-secret CI (<strong>pehli hi real run mein dono workflows GREEN</strong>), D3 compose-worker +
+      zero-quota smoke (401-assert wala), D4 go-live runsheet, D5 ye closeout + <strong>rehearsable capstone
+      story</strong> (P8_DESIGN §8 — "walk me through your project" ka 60-second jawab, fallback one-liner ke
+      saath). Roadmap ab poora: enrich → policy RAG → chat → async → tools → agentic+judge → hardening →
+      multi-model → MCP → 41 walks ke features → delivery. <strong>468 tests, har push pe chalte hain, zero
+      secrets.</strong> Jo bacha hai wo scattered flags nahi — P8_DEPLOY.md ki EK ordered checklist hai (Rajat ke
+      live legs), aur aage ke walks ab post-roadmap owner's-choice techniques hain (§3-14).</p>
+
+      <div class="why-box">
+        <div class="why-label">Revision anchor — the 60-second story</div>
+        <p>Interview opener ke liye P8_DESIGN §8 ratta nahi, STRUCTURE yaad rakh: (1) platform pehle se tha +
+        468 tests, (2) <strong>the line</strong> — tests gate commits / evals gate releases, (3) zero-secret CI
+        kyu possible tha (suite ko key/network/Docker chahiye hi nahi — purani decisions ka dividend), (4) smoke
+        ka 401-assert ("secure-by-default survived the deploy" ek wiring property hai), (5) runsheet ka closing
+        contract — "nothing authored-but-never-run". Har beat ke peeche ek committed file hai.</p>
+      </div>
+
+      <div class="terminal">P1 (19 Sep, 68 tests) → … → P8 D5 (15 Nov, 468 tests + 128 ticketing)
+CI: narration-ci ✅ ticketing-ci ✅ (first run, zero secrets)
+Roadmap: COMPLETE · live legs: P8_DEPLOY.md · next: owner's-choice walks</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">
