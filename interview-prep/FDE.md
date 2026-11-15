@@ -62,6 +62,7 @@ Walk it as an FDE would, in this order (each maps to real code already built):
 | **S2** | **Customer's data is 10× dirtier than demo — how do you not lose rows?** | intake walks 1/2 + `pii.py` + P4 pipeline + `/jobs/{id}/retry` (walk 35) | **drafted 2026-11-14** ↓ |
 | **S3** | **"The customer wants their OWN AI agent (Claude Desktop / a copilot they're building) to query our platform — not use our UI."** | MCP arc (§3H) | **drafted 2026-11-03** ↓ |
 | **S4** | **"You put a queue between the customer's services — now THEY have to operate it at 3am."** | Redis Streams EventBus (ticketing walks 20+24) | **drafted 2026-11-08** ↓ |
+| **S5** | **"A second customer wants it — what changes?"** | config seams + the tenancy honesty | **drafted 2026-11-15** ↓ |
 | _…_ | _next walk adds one_ | | |
 
 ### S2 — "their data is 10× dirtier than the demo" (the no-lost-rows scenario)
@@ -167,6 +168,38 @@ customer's scale, acceptable; at the next scale, the EventBus interface is the K
 **The leave-behind artifact:** this table IS the runbook page — symptom → command → "self-heals
 or pages". Same embed-trilogy move as the narration RUNBOOK.md, applied to infrastructure you
 introduced.
+
+### S5 — "a second customer wants it — what changes?" (the tenancy-honesty scenario)
+
+> *The pilot customer is happy. Sales closes customer #2. The CTO asks: "so we just… give them
+> a login?" What's config, what's code, and what do you say about tenancy?*
+
+The FDE answer has three layers, and the third is the one that wins trust:
+
+1. **What's already config (zero code):** models per surface + fallback chain (`model_router`
+   env), budgets/caps/TTLs (every walk-44-card lever), the queue backend, their own API keys
+   (minted per client, sha256 at rest). The platform was BUILT config-first — a new deployment
+   is a `.env`/secrets file, not a fork.
+2. **What's per-customer by construction:** chat sessions, disputes, tool audit rows, MCP
+   budgets — all keyed to THEIR API key with existence-hiding 404s. Their agents, their
+   conversations, their audit trail: isolated today.
+3. **The honesty that matters:** the enrichment corpus and the policy corpus are
+   **instance-global** — there is no tenant column, BY DESIGN, because the deployment model is
+   **single-tenant: one instance per customer** (the classic FDE/Palantir shape — their data
+   never shares a process, a DB file, or a RAG index with anyone else's). Say it plainly:
+   *"isolation is at the INSTANCE boundary, not the row boundary."* That's a STRONGER guarantee
+   for a regulated fintech (no cross-tenant retrieval bug is even possible — the P2 RAG can't
+   leak customer A's narrations into customer B's citations because A's rows don't exist there),
+   and the zero-secret CI + compose + runsheet (P8) is exactly what makes instance-per-customer
+   cheap to operate.
+4. **When the answer flips:** hundreds of small customers → multi-tenant SaaS becomes the
+   economics; THEN tenant_id lands on enrichments/policies/jobs, every query gains a tenant
+   filter (enforced in one repository layer, not sprinkled), the RAG index partitions, and the
+   noisy-neighbor story (per-tenant quotas — the token bucket already knows how) becomes real
+   work. Name the trigger and the cost; don't pretend the current build secretly supports it.
+
+**The one-liner:** *"today: isolation by instance — stronger and already shippable (P8 made the
+per-customer deploy cheap); at SaaS scale: isolation by row — real work, named, not started."*
 
 ## Compliance / data-residency (shipped — `pii.py`)
 **The question a fintech customer asks first:** "when you send our statements to a third-party LLM,

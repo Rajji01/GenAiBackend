@@ -62,10 +62,13 @@ runs on a slice of THEIR data ingested beforehand.)*
 ```bash
 curl -s "localhost:8000/insights/recurring" -H "X-API-Key: $KEY"
 curl -s "localhost:8000/insights/stopped"  -H "X-API-Key: $KEY"
+curl -s "localhost:8000/insights/new"      -H "X-API-Key: $KEY"   # walk 44
 ```
-Point at: `likely_subscription`, and the stopped feed's `overdue_ratio`. *"This one is the room's
-favorite: the charge that silently STOPPED — cancelled subscription or failed payment — pure DB
-read, zero AI spend, from data you already have."*
+Point at: `likely_subscription`, the stopped feed's `overdue_ratio`, and the new feed's day-one
+guard. *"The room's favorites: the charge that silently STOPPED, and the payee you've NEVER paid
+before — pure DB reads, zero AI spend, from data you already have. And note what the new-payee
+feed does on an empty account: it says 'still learning' instead of crying wolf — alert design is
+false-positive design."*
 
 **3:30 — Your agent can plug in (and can't hurt us).** *"You're building a copilot? Point it here."*
 ```bash
@@ -89,9 +92,15 @@ conversation comes from this endpoint, from YOUR pilot traffic."* Close.
 ## If the room asks for more (each costs quota — judge the moment)
 - **Grounded chat with earned citations:** `POST /chat/session` → `POST /chat/{id}/message` —
   the citation list is overwritten from ground truth in code; the model cannot invent one.
+- **…streamed (walk 42):** the same question via `curl -N POST /chat/{id}/stream` — the room
+  WATCHES retrieval → thinking → tool → final arrive as events. *"We stream the work, not raw
+  tokens — the answer is validated and its citations earned before you see it."*
 - **The dispute agent + the human gate:** create + `/run` a dispute, then show that only a human
   `/approve` moves it — the agent literally has no approve action to emit.
-- **Async ingestion:** `POST /policies/ingest-async` → `GET /jobs/{id}` → `GET /ops/ingest`.
+- **Async ingestion:** `POST /policies/ingest-async` → `GET /jobs/{id}` → `GET /ops/ingest` —
+  and if a doc poisons, `POST /jobs/{id}/retry` un-parks it live (walk 35).
+- **For their SRE in the room (walk 47):** `curl /metrics -H "X-API-Key: $KEY"` — Prometheus
+  exposition, zero DB per scrape; *"your existing Grafana eats this as-is."*
 
 ## If it breaks in the room
 - 429 with Retry-After = the free-tier window doing its job — SAY that, wait it out on the
