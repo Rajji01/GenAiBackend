@@ -319,6 +319,26 @@ easily hide the exact race condition this project exists to prevent.
   ~~Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.~~ ✅ walk 27;
   the "no event table" §3-7 flag ✅ walk 34 (below).
 
+- **Walk 43 (2026-11-15) — VIRTUAL WAITING ROOM (ROADMAP Phase-4's crown jewel, local-Redis twin).**
+  The flash-sale problem the front-door ladder can't finish: shed 503s and the bucket 429s REFUSE
+  overload, but on a Coldplay drop 50k *honest* users all deserve in eventually, in arrival order,
+  without hammering the saga path. The waiting room turns the herd into **a counter in Redis**:
+  `POST /waiting-room/enter` → one atomic Lua call (`redis/waiting_room_enter.lua`) assigns ONE
+  queue number per client (idempotent — polling never re-queues you), judges it against `wr:head`,
+  and on admission mints a TTL'd pass (`wr:pass:<client>`, 5 min to book). A **leased releaser
+  tick** (walk-16's `SweepLease` reused — N replicas, one admit per tick, else the advertised rate
+  silently multiplies) bumps head by `admit-per-tick`: **controlled release — the backend ingests
+  at ITS pace, not the crowd's**; head is clamped to tail (an inflated head would hand the next
+  entrant a queue-skipping free pass). `WaitingRoomFilter` (@Order 4) completes the ladder:
+  correlation(1) → shed(2, process survival) → bucket(3, the scalper's loop) → waiting room(4,
+  sequencing the honest crowd). **OFF by default** (`booking.waitingroom.enabled=false` — outside
+  a sale it's one boolean check); **fail-OPEN** on Redis errors (a cache outage must not lock the
+  door — shed+bucket are the backstops). A waiting user costs O(1) Redis ops and zero DB work.
+  AWS twin (Phase 4 proper) = same design over SQS + API-GW usage plans + DynamoDB-TTL — backend
+  swap, not redesign. **Verified: `test-compile` clean + Docker-free subset 16/16 BUILD SUCCESS;
+  the Redis live drill is scripted in REDIS_LAB drill §7 but NOT run this walk — Docker daemon was
+  down (honest flag; run it next time the container is up).**
+
 - **Walk 34 — webhook event ledger: redelivery vs contradiction, disambiguated.** Walk 26 deduped
   "honestly by the state machine" — but the state machine cannot tell a REDELIVERY from a
   CONTRADICTION: a replayed `capture_failed` landing after the capture read as

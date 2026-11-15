@@ -214,15 +214,27 @@ At-least-once × idempotent consumer = effectively-once.
 **7. The flash-sale front door (4 min)**: filter ladder on POST /bookings — correlation-id →
 load-shed (Semaphore cap, microsecond RFC-7807 503 + Retry-After; GETs stay open so users poll) →
 per-client rate limit (Redis+Lua token bucket, one budget across replicas, 429 + exact Retry-After,
-fail-open with the shed as backstop). Breaks-first ranking if pushed: Tomcat threads → inventory DB
-pool (read half now cached) → double-firing schedulers (leased) → Redis degrade (postures defined).
+fail-open with the shed as backstop) → **virtual waiting room (SHIPPED, walk 43)**. Three guards,
+three different threats — shed = process survival, bucket = the scalper's loop, waiting room =
+sequencing the HONEST crowd (using one for another's job is the junior tell). Breaks-first ranking
+if pushed: Tomcat threads → inventory DB pool (read half now cached) → double-firing schedulers
+(leased) → Redis degrade (postures defined).
+
+**7b. The waiting-room mechanism (1 min, since it's shipped say HOW):** `POST /waiting-room/enter`
+= one atomic Lua call assigning ONE queue number per client (idempotent polling), judged against
+`wr:head`; a **leased tick** (the scheduler_locks machinery reused — unleased, N replicas would
+multiply the advertised admission rate) bumps head by admit-per-tick = **controlled release, the
+backend ingests at ITS pace**; admission mints a TTL'd pass the booking filter checks. A waiting
+user costs O(1) Redis ops and zero DB/saga work — the herd becomes a counter. Fail-open (Redis
+down ≠ locked door; shed + bucket are backstops). AWS twin = same design over SQS + usage plans +
+DynamoDB-TTL (ROADMAP Phase 4) — backend swap, not redesign.
 
 **8. Scale evolution (3 min, close with the roadmap not a rebuild)**: CDN+cache the catalog; the
 booking hop goes queue-decoupled (Streams→SQS/Kafka — same EventBus seam); DB read-replicas then
 shard inventory BY SHOW (seat rows of one show never split — the @Version lock needs one home;
-this is where consistent hashing enters — `dsa/design/ConsistentHashRing.java`); virtual waiting
-room at the very front when demand ≫ seats (honesty > heroics: 50k people for 2k seats is a
-queueing problem, not a throughput problem).
+this is where consistent hashing enters — `dsa/design/ConsistentHashRing.java`); ~~virtual waiting
+room at the very front~~ ✅ shipped (§7b) — when demand ≫ seats, 50k people for 2k seats is a
+queueing problem, not a throughput problem (honesty > heroics).
 
 **Trap Qs:** "Why not lock seats in the DB only?" (TTL self-expiry + hot-row contention off the DB);
 "why not Redis only?" (an eviction/crash un-holds seats — tier 2 is the guarantee); "exactly-once

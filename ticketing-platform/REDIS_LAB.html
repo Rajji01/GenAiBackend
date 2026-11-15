@@ -92,6 +92,7 @@
       <a class="nav-link" href="#c5"><span class="nav-tag">C5</span> Key + TTL hygiene</a>
       <a class="nav-link" href="#c6"><span class="nav-tag">C6</span> Cache-aside (shipped)</a>
       <a class="nav-link" href="#c7"><span class="nav-tag">C7</span> Streams EventBus (shipped)</a>
+      <a class="nav-link" href="#c8"><span class="nav-tag">C8</span> Virtual waiting room (shipped)</a>
     </div>
     <div class="nav-group">
       <div class="nav-group-title">Hands-on</div>
@@ -430,6 +431,49 @@ $ $R XLEN drill.events.dlq                        <span class="dim">→ 1 (poiso
       hai jo HUMAN ko page karti hai (baaki sab self-heals — ghost-hunting killer) → aur SQS/Kafka twin
       batao: SQS redrive-policy maxReceiveCount = yahi park-after-N, managed; Kafka mein khud banana padta
       hai. <span class="mono">(anchors: recoverPending(), FDE.md S4, narration P4 ka DB-DEAD vs SQS-DLQ)</span></p></div>
+    </section>
+
+    <section id="c8" class="card concept">
+      <div class="concept-head"><span class="concept-stamp">C8</span><span class="concept-title">Virtual waiting room — Phase-4 ka crown jewel, local Redis pe — SHIPPED (walk 43)</span></div>
+      <p><strong>Problem jo shed + bucket NAHI solve karte:</strong> Coldplay drop pe 50k HONEST users ek saath
+      aate hain. Shed unhe 503 deta hai, bucket unke retries ko 429 — dono REFUSE karte hain, par sale mein sabko
+      EVENTUALLY andar aana chahiye, arrival order mein, bina saga path ko hammer kiye. Waiting room thundering
+      herd ko <strong>Redis ke ek counter</strong> mein badal deta hai: <code>POST /waiting-room/enter</code> →
+      atomic Lua (<code>waiting_room_enter.lua</code>) tumhe EK queue number deta hai (idempotent — poll karte
+      raho, number wahi rahega), <code>wr:head</code> se judge karta hai, admitted ho to TTL'd pass mint
+      (<code>wr:pass:&lt;client&gt;</code>). <strong>Controlled release:</strong> leased tick (walk-16 ka
+      SweepLease REUSED — N replicas, EK admit per tick, warna advertised rate ×N ho jaata) har second
+      <code>admit-per-tick</code> logon ko andar karta hai — backend APNI speed pe khata hai, crowd ki nahi.
+      <code>WaitingRoomFilter</code> (@Order 4) booking pe pass check karta hai. Ladder complete: shed(2) = process
+      bachao, bucket(3) = scalper ka loop, waiting room(4) = honest crowd ki SEQUENCING. OFF by default; fail-OPEN
+      (Redis down ≠ locked door — backstops neeche khade hain). Head kabhi tail se aage nahi (warna agla entrant
+      free pass leke queue skip kar leta). <strong>AWS twin:</strong> yahi design SQS/API-GW + DynamoDB pe — design
+      same, backend swap (ROADMAP Phase 4).</p>
+      <div class="terminal"><span class="dim"># Drill §7 — Docker up karke chalana (is walk pe daemon down tha — honest flag):</span>
+docker start ticketing-redis && BOOKING_WR_ENABLED=true ./mvnw spring-boot:run
+<span class="dim"># 1. enter × 3 clients (A,B,C) with admit-per-tick=1 → A: position, poll → admitted</span>
+curl -X POST -H "X-Client-Id: A" localhost:8082/waiting-room/enter   <span class="dim"># {"admitted":false,"ahead_of_you":1,...} → next tick true</span>
+<span class="dim"># 2. B books WITHOUT pass → 429 "Waiting room is active"; A books → 201</span>
+<span class="dim"># 3. redis-cli: GET wr:tail / wr:head / TTL wr:pass:A (pass window visible)</span>
+<span class="dim"># 4. re-enter as A after admission → admitted:true (pass exists, number gone)</span>
+<span class="dim"># 5. docker stop redis → enter + booking dono fail-OPEN (log: waiting_room_degraded)</span></div>
+
+      <div class="concept-head" style="margin-top:22px"><span class="concept-stamp">IQ</span><span class="concept-title">Walk 43 — waiting room ke 3 Qs</span></div>
+      <div class="two-col">
+        <div class="mini-card"><h4>Q13 · easy</h4><p>enter ko Lua script kyun chahiye — client-side
+        GET-then-INCR-then-SET kya galat karta? Do concurrent enter (same client) aur enter-vs-releaser race,
+        dono trace karo. <span class="mono">(anchor: waiting_room_enter.lua header comment)</span></p></div>
+        <div class="mini-card"><h4>Q14 · easy</h4><p>releaseTick() leased kyun hai (SweepLease), aur lease
+        TTL tick se CHHOTA (tick−50ms) kyun rakha? Head ko tail pe clamp na karte to exact exploit kya hota?
+        <span class="mono">(anchor: WaitingRoomService.releaseTick() javadoc)</span></p></div>
+      </div>
+      <div class="mini-card" style="margin-top:14px"><h4>Q15 · conceptual (the separator)</h4><p>"50k users,
+      ticket drop — design the front door." Expected beats: teen guards teen ALAG threats pe (shed = process
+      survival, per-client bucket = abuse, waiting room = honest crowd sequencing — ek ko doosre ki jagah
+      use karna hi junior tell hai) → waiting room = counter-based controlled release (O(1) per entrant,
+      zero DB work while waiting) → pass TTL = booking window, position TTL = abandonment cleanup → fail-open
+      with named backstops → AWS version = same design, managed backends (SQS absorb + usage plans + DynamoDB
+      TTL idempotency). <span class="mono">(anchors: WaitingRoomService/Filter/Controller, HLD.md H11 §8)</span></p></div>
     </section>
   </main>
 </div>

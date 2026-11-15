@@ -159,6 +159,9 @@ architect interviews ke ~60% questions isi phase se.
 System ko "toy" se "real ticketing" banata hai. Coldplay/Diljit ticket-drop scenario.
 
 - **Virtual waiting room** — 50k log ek saath → sab andar mat aane do; queue + token + controlled release.
+  ✅ **local-Redis twin SHIPPED (§3-14 walk 43, 2026-11-15):** `POST /waiting-room/enter` (atomic Lua,
+  one number per client) + leased releaser tick + pass-gated `WaitingRoomFilter` (@Order 4), OFF by
+  default, fail-open. AWS version = same design over SQS/usage-plans/DynamoDB — backend swap.
 - **Queue-based load leveling** — spike SQS absorb kare, backend apni speed pe process (backpressure).
 - **Rate limiting / throttling** — API Gateway usage plans, token bucket.
 - **DynamoDB** — idempotency table (TTL auto-cleanup — no reconciliation sweep!) + high-write booking log.

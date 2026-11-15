@@ -90,6 +90,19 @@ booking:
     # client. capacity = honest burst, refill = sustained ceiling.
     capacity: ${BOOKING_RL_CAPACITY:10}
     refill-per-sec: ${BOOKING_RL_REFILL_PER_SEC:2}
+  waitingroom:
+    # §3-14 walk 43: virtual waiting room (ROADMAP Phase-4, local-Redis
+    # twin). OFF by default — flip on for a sale window. Flow: client
+    # POSTs /waiting-room/enter (idempotent — one queue number per
+    # client, atomic Lua) until admitted=true, then books normally; a
+    # leased tick admits admit-per-tick clients per tick-ms (controlled
+    # release — the backend ingests at ITS pace). Fail-OPEN on Redis
+    # errors (shed + the bucket are the backstops).
+    enabled: ${BOOKING_WR_ENABLED:false}
+    admit-per-tick: ${BOOKING_WR_ADMIT_PER_TICK:50}
+    tick-ms: ${BOOKING_WR_TICK_MS:1000}
+    pass-ttl-ms: ${BOOKING_WR_PASS_TTL_MS:300000}
+    position-ttl-ms: ${BOOKING_WR_POSITION_TTL_MS:3600000}
 
 # Retry + circuit breaker on outgoing HTTP calls. TWO independent
 # instances so payment being unhealthy doesn't open inventory's CB and

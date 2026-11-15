@@ -15,7 +15,8 @@ public record BookingProperties(
         Outbox outbox,
         Recovery recovery,
         Shed shed,
-        RateLimit ratelimit
+        RateLimit ratelimit,
+        WaitingRoom waitingroom
 ) {
 
     public BookingProperties {
@@ -25,6 +26,23 @@ public record BookingProperties(
         // `shed().inflightCap()` unconditionally.
         if (shed == null) shed = new Shed(0);
         if (ratelimit == null) ratelimit = new RateLimit(0, 0);
+        if (waitingroom == null) waitingroom = new WaitingRoom(false, 0, 0, 0, 0);
+    }
+
+    // §3-14 walk 43 — the virtual waiting room (ROADMAP Phase-4, local-Redis
+    // twin). DISABLED by default: outside a sale window the gate adds one
+    // boolean check and the releaser returns immediately. admitPerTick ×
+    // (1000/tickMs) = the advertised admission rate the saga path actually
+    // ingests at; passTtl = the window an admitted user has to finish
+    // booking; positionTtl = how long an abandoned queue spot survives.
+    public record WaitingRoom(boolean enabled, int admitPerTick, long tickMs,
+                              long passTtlMs, long positionTtlMs) {
+        public WaitingRoom {
+            if (admitPerTick <= 0) admitPerTick = 50;
+            if (tickMs <= 0) tickMs = 1000;
+            if (passTtlMs <= 0) passTtlMs = 300_000;      // 5 min to book
+            if (positionTtlMs <= 0) positionTtlMs = 3_600_000; // 1 h queue spot
+        }
     }
 
     // §3-14 Redis walk — per-client token bucket on POST /bookings, state in
