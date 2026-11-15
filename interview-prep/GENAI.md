@@ -232,4 +232,20 @@ scenario.
   EVENT on a 200. Third: the progress channel carries tool NAME + ok only, never payloads — a
   progress feed must not become a second data channel the earned-citations rules would have to
   police. (`chat_service.on_event` sink: optional, swallowed-on-failure — plumbing can't break the chat.)
-- A crisp **"embeddings: why 256-dim, why cosine, why task_type asymmetry"** card (P1-W3 detail).
+- ~~A crisp **"embeddings: why 256-dim, why cosine, why task_type asymmetry"** card~~ ✅ **drafted
+  (walk 46)** — the three Qs this repo's choices answer:
+  **Why 256-dim** (full 3072 available): storage/compare cost scales linearly with dims while
+  retrieval quality falls off slowly (MRL-trained models front-load information into early
+  dimensions — truncation is designed-for, not a hack); at "my own past enrichments" corpus size,
+  256 is indistinguishable in recall and 12× cheaper per row. The honest caveat: re-truncating an
+  already-stored vector ≠ re-embedding at a target dim unless the model was trained for it — this
+  one was.
+  **Why cosine** (not dot/Euclidean): narrations differ wildly in LENGTH; cosine normalizes
+  magnitude away so "long narration" ≠ "more similar to everything". Dot product rewards magnitude
+  (fine when the model normalizes outputs — then they're identical); Euclidean mixes angle and
+  magnitude. One sentence: *"cosine compares direction — what it's ABOUT — not loudness."*
+  **Why task_type asymmetry** (`RETRIEVAL_QUERY` vs `RETRIEVAL_DOCUMENT`): queries and documents
+  are DIFFERENT text populations (short/interrogative vs long/declarative); dual-encoder training
+  learns two projections into one shared space, so tagging both sides correctly is free recall —
+  and tagging them the SAME is a silent quality bug no test catches (the live-proved UBER case,
+  P1-W3). Anchor: `rag.embed_text(task_type=...)`.

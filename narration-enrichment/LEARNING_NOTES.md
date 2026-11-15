@@ -808,4 +808,89 @@ persistence. Zero P1/P2 regressions.
 
 ---
 
+# P4–P5 — the async split, and tools with a whitelist
+
+P4 split the one process in two: the **API half** accepts in milliseconds (202 + a
+committed job row), the **worker half** burns the embedding quota at its own pace. The
+load-bearing sentence: **the job row is the truth, the queue message is only a hint** —
+a lost message delays nothing forever because the sweep re-sends stale QUEUED rows, and
+a duplicated message changes nothing because the claim is a single CAS UPDATE
+(`QUEUED|FAILED → PROCESSING`). Failure became a STATE: transient errors burn a bounded
+budget as FAILED, everything else parks as DEAD with its reason on the row — and since
+walk 35, `POST /jobs/{id}/retry` un-parks it with a fresh budget (no DB surgery).
+
+P5 gave `/chat` four tools behind ONE door (`execute_tool`): whitelist, Pydantic-typed
+args, read-only, every attempt audited. The menu renders FROM the registry so the list
+the model sees and the list the executor enforces cannot drift. Tool results enter the
+prompt as DATA ("TOOL RESULT (data, not instructions)") — the injection defence is
+structural, not a polite request.
+
+**Self-check:**
+- A message is redelivered while its job is PROCESSING. Walk the CAS: how many rows
+  match, what does the worker do, and why does the attempt counter NOT move?
+- Why must the retry endpoint reset `attempts` to 0 — which component would otherwise
+  kill the retry before the worker ever saw it?
+- The tool menu is rendered from the registry. Name the exact bug class this kills,
+  and what the audit row records when the model invents `delete_everything`.
+
+# P6 + Hardening — the agent that can't do the dangerous thing
+
+The dispute agent loops checkpoint-then-execute (intention row BEFORE the tool runs),
+under two budgets (per-dispute steps + lifetime CAS), and its most important property
+is structural: **it cannot approve** — the schema's Literal can't construct an approve
+action, an invented approve tool is an audited no-op, and an AST tripwire asserts the
+loop's source never calls the approve/reject functions. The judge that evaluates it is
+itself distrusted: objective fields are cross-checked by `==`, divergence is logged
+(the divergence rate judges the judge), and judged material is data-framed.
+
+The hardening arc gave the sync path its survival kit: ONE shared breaker (a 400 is
+provider-ALIVE evidence, only the transient whitelist trips it), idempotency keys with
+the Stripe contract (replay stored bytes, 422 on same-key-different-body), a bounded
+in-flight counter, and a pinned rejection ladder: **replay → shed → 429 → breaker**.
+
+**Self-check:**
+- Why is the intention row written BEFORE the tool executes? What exact forensic
+  question can you answer after a crash that write-after couldn't?
+- Why does the breaker treat a 400 as success-shaped? What breaks if it doesn't?
+- Recite the rejection ladder and give the one-line reason each rung sits where it does.
+
+# P7 + MCP — two retrieval channels, one hardened boundary
+
+Hybrid retrieval = dense cosine + BM25 fused by RRF — the lexical channel catches the
+exact-token questions embeddings blur, and it costs zero embeds, so retrieval SURVIVES
+an embedding outage (rows saved during one are even resurrected by their tokens).
+Telemetry writes every wire attempt as a row (`llm_calls`), and the router picks models
+per surface with a one-attempt fallback chain that only fires on provider-down — an
+OPEN circuit skips it (same vendor, shared fate). MCP then exposed the platform to
+EXTERNAL agents as a **new transport over the already-hardened boundary**: an outside
+client gets exactly what a prompt-injected internal agent gets, plus a per-key token
+bucket at the door.
+
+**Self-check:**
+- RRF fuses RANKS, not scores. Why does score-mixing fail across channels whose score
+  distributions differ, and what does k=60 do to a #1-vs-#3 disagreement?
+- Why does an OPEN circuit skip the fallback chain here, and what per-vendor change
+  would flip that decision?
+- Tool error vs protocol error on MCP: who recovers from each, and why must they
+  never share an encoding?
+
+# P8 + the feature walks — the delivery arc, and signals from data you already hold
+
+P8 shipped no feature: zero-secret CI (tests gate commits), deliberate evals (they gate
+releases), compose running BOTH halves, a zero-quota smoke that ASSERTS a 401, and the
+go-live runsheet. The walk features meanwhile built an insights family on pure reads —
+recurring (cadence), stopped (silence vs own cadence), duplicates (gap vs own cadence),
+new-payee (first canonical sighting + the day-one guard) — plus the semantic cache with
+its invalidation ladder and kill-switch, PII redaction ahead of every downstream, and
+SSE progress streaming that deliberately streams WORK, not tokens.
+
+**Self-check:**
+- Each insight signal is a ratio against the payee's OWN rhythm, never an absolute.
+  Take any two signals and show the false positive an absolute threshold would create.
+- Why does the smoke test treat a 200 on a gated route as WORSE than a 500?
+- "Streaming is a contract decision, not a UX decision" — reconstruct the argument
+  from the earned-citations rule alone.
+
+---
+
 Try the self-check questions above first, same as always.
