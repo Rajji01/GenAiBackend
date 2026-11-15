@@ -52,7 +52,7 @@ management:
         # Only health + info, not the full Actuator surface (env, beans,
         # heapdump, ...) — those leak internal detail and this service has
         # no auth in front of them yet.
-        include: health,info
+        include: health,info,prometheus  # walk 49: scrape surface; prod puts this behind the network boundary / a management port
 
 logging:
   pattern:

@@ -53,7 +53,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus  # walk 49: scrape surface; prod puts this behind the network boundary / a management port
   health:
     redis:
       # The Redis dep exists ONLY for the optional stream intake — a down

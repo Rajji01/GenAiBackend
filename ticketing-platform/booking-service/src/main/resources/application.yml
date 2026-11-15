@@ -150,7 +150,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus  # walk 49: scrape surface; prod puts this behind the network boundary / a management port
 
 logging:
   pattern:

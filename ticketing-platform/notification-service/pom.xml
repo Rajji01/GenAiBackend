@@ -37,6 +37,15 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- §3-14 walk 49 — /actuator/prometheus (Micrometer registry). The
+		     managed twin of narration's hand-rolled /metrics: Boot auto-wires
+		     JVM/HTTP/datasource metrics into the Prometheus exposition for free;
+		     the trade is a dependency + someone else's metric names. -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+			<scope>runtime</scope>
+		</dependency>
 		<!-- §3-14 walk 20 — Redis Streams consumer (XREADGROUP/XACK). Only
 		     active when notification.stream.enabled=true; the HTTP webhook
 		     stays the default intake and needs none of this. -->

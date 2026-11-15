@@ -319,6 +319,19 @@ easily hide the exact race condition this project exists to prevent.
   ~~Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.~~ ✅ walk 27;
   the "no event table" §3-7 flag ✅ walk 34 (below).
 
+- **Walk 49 (2026-11-15) — `/actuator/prometheus` on all four services (micrometer).** Narration
+  got a hand-rolled `/metrics` in walk 47; the Java track takes the opposite, equally-defensible
+  rung: `micrometer-registry-prometheus` (runtime scope) + `prometheus` added to the management
+  exposure — Boot's auto-config now serves JVM, HTTP-server, datasource-pool and scheduler metrics
+  in Prometheus exposition with ZERO app code. The pairing IS the interview beat (LLD catalog's
+  new **Facade** row): hand-rolled when you own six metrics (§3-7), the facade when you want the
+  ecosystem's free instrumentation and accept a dependency + its metric names. Exposure stays
+  `health,info,prometheus` only (env/beans/heapdump remain closed — the inventory yml's old
+  security comment still governs); prod puts the scrape surface behind the network boundary.
+  **Verified: payment 41/41 + notification 5/5 + booking subset 16/16 + inventory test-compile,
+  all BUILD SUCCESS with the new dependency. A live scrape needs a booted service + DB (§7) —
+  honestly not run; `curl :8082/actuator/prometheus` is the one-liner when the stack is up.**
+
 - **Walk 48 (2026-11-15) — `RUNBOOK.md`: the ticketing on-call one-pager.** Narration's runbook
   finally has its track-C twin: a first-5-minutes triage (health ×4, saga-status-tells-the-hop,
   correlation-grep-first) + a 10-row symptom→check→action table where every check is a shipped
