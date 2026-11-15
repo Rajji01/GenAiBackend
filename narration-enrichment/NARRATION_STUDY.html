@@ -1755,6 +1755,29 @@
     <p class="iq-hint">Hint: principle = <strong>exposition ek CONTRACT hai, snapshot nahi</strong>. Per-replica: Prometheus har instance ko label karta hai; aggregation query-side hota hai (sum(rate(hits))/sum(rate(hits+misses))) — process apni memory report kare, fleet-math scraper ka kaam. Mapping frozen isliye: alert rules (`circuit_state >= 2`) numbers ke against likhe jaate hain — reorder karna silently har alert ka matlab badal deta hai, bina kisi test ke fail hue. Jo cheez doosre systems consume karte hain uska naam/shape/meaning versioned-stable hona chahiye (wahi reason jisse Lesson-13 mein rubric versioned tha).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w51">
+    <h3>§3-14 · W51 — Retrieval query-rewrite (CHAT_QUERY_REWRITE)</h3>
+    <span class="iq-anchor">files: <code>chat_service.py</code> (_rewrite_query), <code>config.py</code>, <code>tests/test_chat_llm.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the split</span>
+    <p class="iq-question"><strong>Q1.</strong> Flag ON, user puchta hai "wait, us food wale ne kitna kaata??". Trace karo: kaunse components REWRITTEN text dekhte hain, kaunse ORIGINAL — aur persisted chat_turn mein kya jaata hai? Ye split todne pe exact kya galat hota?</p>
+    <p class="iq-hint">Hint: rewritten → embed_text + hybrid evidence + hybrid policy (sirf search). Original → prompt, memory block, persisted user turn, SSE final. Split tode (rewritten prompt mein daal do) to model REWRITE ka jawab deta hai, user ke sawaal ka nahi — intent silently badal gaya; aur audit trail bhi jhootha ho jaata (user ne wo pucha hi nahi).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Failure posture</span>
+    <p class="iq-question"><strong>Q2.</strong> _rewrite_query circuit-open pe None kyu deta hai exception ke bajaye, aur max_retries=1 kyu jab main call ko 3 milte hain? Breaker accounting is call mein kaise hoti hai?</p>
+    <p class="iq-hint">Hint: rewrite NICETY hai, correctness nahi — uski failure chat ko nahi rok sakti (degrade-not-fail); circuit open ho to original text se retrieval chal jaati hai (BM25 to embed ke bina bhi zinda hai — P7). max_retries=1: har retry latency + quota hai, nicety us budget ki haqdaar nahi. Breaker: provider-down exception → record_failure (ye bhi usi upstream ka genuine signal hai), warna record_success — wahi _call wala pattern.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> Rewrite vs HyDE vs multi-query — teeno ka cost/benefit batao, aur ye defend karo ki is platform ne rung 1 kyu banaya aur flip-on ka gate kya hai. "Blog ne bola HyDE accha hai" wale engineer se tumhara jawab kaise alag hai?</p>
+    <p class="iq-hint">Hint: rewrite = 1 chhota call, DONO channels (dense+BM25) ko help — is platform mein BM25 first-class hai isliye rung 1 ka leverage double; HyDE = fake answer-doc embed karo (answers answers ke paas rehte hain) — zyada tokens, sirf dense channel; multi-query = N rewrites + RRF (walk-7 ka math) = N× cost. Flip-on gate = apna recall@k eval (walk 7) IS corpus pe — eval-gated adoption hi "blog-driven development" ka antidote (§3-7 + P8 ka evals-gate-releases ek hi family).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

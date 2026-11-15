@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     # conditions. Raised to 20.0 based on that measurement, not a guess.
     request_timeout_seconds: float = 20.0
     max_retries: int = 3
+    # §3-14 walk 51 — chat retrieval query-rewrite, OFF by default (the
+    # Card-8 rule: a new path that adds an LLM call per message ships
+    # dark). ON: one small extra call rewrites the user's question into
+    # retrieval-friendly search text BEFORE embed/BM25; the PROMPT still
+    # sees the original question — rewrite feeds retrieval only.
+    chat_query_rewrite: bool = False
 
     # SQLite by default — one file, zero setup, plenty for this project's
     # scale. A real multi-writer production deployment would reach for

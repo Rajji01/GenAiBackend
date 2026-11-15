@@ -379,6 +379,7 @@
       <a class="nav-link" href="#walk-w42"><span class="nav-tag">W42</span>SSE progress streaming</a>
       <a class="nav-link" href="#walk-w44"><span class="nav-tag">W44</span>New-payee alert</a>
       <a class="nav-link" href="#walk-w47"><span class="nav-tag">W47</span>GET /metrics (Prometheus)</a>
+      <a class="nav-link" href="#walk-w51"><span class="nav-tag">W51</span>Query rewrite (retrieval)</a>
     </div>
 
     <div class="nav-group">
@@ -3972,6 +3973,38 @@ day-one guard → empty + flag false · newest-first · endpoint 401 + guard ech
       <div class="terminal">GET /metrics → text/plain; version=0.0.4
 narration_semantic_cache_enabled 0 (suite default) · narration_llm_circuit_state 0
 narration_enrich_in_flight 0 / max 8 · 8 metrics, har ek HELP+TYPE pinned → 478/478 ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w51">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W51</span>
+        <span class="day-title">Query rewrite — "retrieval smart searche, model asli sawaal ka jawab de"</span>
+      </div>
+      <span class="day-files">chat_service._rewrite_query · config CHAT_QUERY_REWRITE (OFF) · test_chat_llm 5→8 · suite 481/481</span>
+
+      <p style="font-size:14.5px;"><strong>Gap:</strong> user conversational puchta hai ("wait, us food wale ne
+      kitna kaata??"), retrieval declarative match karta hai ("Swiggy food delivery charges"). Walk 51 ek chhota
+      LLM call add karta hai jo sawaal ko keyword-bearing search text banata hai — <strong>sirf retrieval ke
+      liye</strong>: embed + BM25 rewritten text pe chalte hain, par prompt/memory/persisted turn user ka ASLI
+      sawaal rakhte hain (test-pinned: rewritten text embed call mein hai, prompt mein NAHI). Model wahi jawab de
+      jo pucha gaya — retrieval bas smart searche; dono mila do to user ka intent hi rewrite ho jaata hai. Teen
+      discipline beats: (1) <strong>ships OFF</strong> (Card-8 rule — per-message LLM call = cost lever; walk-7
+      ka retrieval eval recall win dikhaye TAB flip karo, blog ne bola isliye nahi §3-7); (2) <strong>degrade-
+      not-fail structurally</strong> — circuit open / error / junk → None → original text searche; retrieval-
+      quality lever kabhi availability liability nahi ban sakta; (3) rewrite ko <code>max_retries=1</code> —
+      nicety ko full retry budget nahi milta. Apni telemetry surface (<code>query_rewrite</code>, routable).</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — the ladder, defend your rung</div>
+        <p>Rewrite (shipped: sasta, dono channels ko help) → HyDE (hypothetical ANSWER embed karo — mehenga,
+        sirf dense) → multi-query + RRF (N× cost, jab ek rewrite kaafi na ho). Senior signal = rung DEFEND karna:
+        "maine 1 isliye banaya kyunki mera BM25 channel bhi hai jisko HyDE help nahi karta, aur flip-on ka gate
+        mera apna recall@k eval hai."</p>
+      </div>
+
+      <div class="terminal">pytest tests/test_chat_llm.py → 8/8 (3 naye) · full suite 481/481:
+OFF by default (rewrite never called) · ON → embed gets rewritten, prompt
+keeps the real question · rewrite dead → original text searches ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

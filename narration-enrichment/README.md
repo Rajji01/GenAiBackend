@@ -302,6 +302,18 @@ the SQS leg, then ticketing's Week-4 stack (budget guard + same-day teardown), t
 the honestly-unstarted P7 AWS half. Each step points at its detailed doc; a fail-closed
 eval gate sits before any AWS spend. All legs are [Rajat]'s by standing rule.
 
+## Retrieval query-rewrite (walk 51, ships OFF)
+
+`CHAT_QUERY_REWRITE=true` adds one small LLM call per chat message that turns the
+conversational question into keyword-bearing search text **for retrieval only** — the prompt,
+memory, and persisted turn keep the user's actual question (test-pinned). Degrade-not-fail:
+circuit open, provider error, or junk output all fall back to searching the original text;
+the rewrite call runs with `max_retries=1` (a nicety never deserves the full retry budget) and
+is telemetered as its own surface (`query_rewrite` — routable via `MODEL_QUERY_REWRITE`).
+OFF by default because it's a cost lever: flip it after `eval/run_eval_retrieval.py` shows the
+recall win on YOUR corpus. The upgrade ladder (HyDE, multi-query+RRF) is named in
+`interview-prep/GENAI.md`, deliberately not built (§3-7).
+
 ## Scrape it — `GET /metrics` (Prometheus, walk 47)
 
 The in-process health signals in standard text exposition: semantic-cache hits/misses/

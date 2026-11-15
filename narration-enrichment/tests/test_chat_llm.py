@@ -283,3 +283,74 @@ def test_embed_failure_degrades_to_empty_context_but_chat_still_runs(db_session)
     #    wins even in the degrade path.
     assert reply.cited_enrichment_ids == []
     assert reply.cited_policy_chunk_ids == []
+
+
+# ---------------------------------------------------------------------------
+# Walk 51 — retrieval query-rewrite (OFF by default; feeds retrieval only)
+# ---------------------------------------------------------------------------
+
+
+def test_rewrite_is_off_by_default_and_never_called(db_session):
+    session_id = _seed_session(db_session)
+    with patch(
+        "narration_enrichment.chat_service._rewrite_query"
+    ) as mock_rewrite, patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="ok"),
+    ):
+        chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+    mock_rewrite.assert_not_called()
+
+
+def test_rewrite_feeds_retrieval_only_prompt_keeps_the_real_question(db_session, monkeypatch):
+    session_id = _seed_session(db_session)
+    monkeypatch.setattr(chat_service._settings, "chat_query_rewrite", True)
+
+    with patch(
+        "narration_enrichment.chat_service._rewrite_query",
+        return_value="Swiggy food delivery charges last month",
+    ), patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ) as mock_embed, patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="ok"),
+    ) as mock_create:
+        chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+
+    # Retrieval searched the REWRITTEN text…
+    assert mock_embed.call_args.args[1] == "Swiggy food delivery charges last month"
+    # …but the model is asked the user's ACTUAL question, verbatim.
+    prompt = mock_create.call_args.kwargs["messages"][0]["content"]
+    assert "what about food?" in prompt
+    assert "Swiggy food delivery charges last month" not in prompt
+
+
+def test_rewrite_failure_degrades_to_the_original_question(db_session, monkeypatch):
+    session_id = _seed_session(db_session)
+    monkeypatch.setattr(chat_service._settings, "chat_query_rewrite", True)
+
+    with patch(
+        "narration_enrichment.chat_service._rewrite_query",
+        return_value=None,  # circuit open / provider error / junk — all map to None
+    ), patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ) as mock_embed, patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="ok"),
+    ):
+        chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+
+    # A retrieval-quality lever must never become an availability
+    # liability: rewrite dead ⇒ retrieval runs on the original text.
+    assert mock_embed.call_args.args[1] == "what about food?"
