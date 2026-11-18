@@ -33,7 +33,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 2 | Hashing / frequency map | `merchant_norm.canonicalize` (canonical-key grouping); dedup by event_id | 1 | started (#9 Group Anagrams) |
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
-| 5 | Linked list | — | 0 | not started |
+| 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
 | 6 | Trees / BST / traversal | recovery decision tree (shape only) | 0 | not started |
 | 7 | Graphs (BFS/DFS/topo/union-find) | saga / dispute state machines | 0 | not started |
 | 8 | Heap / priority queue | worker job prioritisation (conceptual) | 0 | not started |
@@ -194,3 +194,15 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   "Swiggy"/"SWIGGY Ltd" → one key so insights group one payee; too-aggressive canon() = the
   false-merge bug (same class as the missing separator); keys are for GROUPING, `display_name()`
   returns a real spelling (this solution likewise returns original words, never keys).
+
+**#10 · [2026-11-15] Reverse Linked List (LC206) + Cycle Entry (LC141/142, Floyd)** — [`linkedlist/ReverseAndCycle.java`](linkedlist/ReverseAndCycle.java)
+(compiled + self-asserting `main` run green — pattern #5 opened)
+- **Reverse:** the prev/cur/next three-pointer walk; invariant = "left of cur is reversed, prev
+  is its head"; save `next` BEFORE the flip; **the trap: return `prev`, not the null `cur`**.
+- **Floyd:** slow×1/fast×2 meet iff cycle (fast gains exactly 1/step inside the cycle — can't
+  jump over); **phase 2 = the separator:** reset to head, both walk ×1, meet AT the entry
+  because `2(a+b) = a+b+kc ⇒ a = kc−b` — say the algebra, don't just recite the trick.
+  Self-loop + single-node edges asserted.
+- **Repo echoes:** LRUCache's sentinel DLL (the null-check-zoo killer) is the practical
+  linked-list lesson already shipped; cycle detection = "does this state graph loop?" — the
+  dispute machine avoids it structurally (named transitions, terminal-sticky).

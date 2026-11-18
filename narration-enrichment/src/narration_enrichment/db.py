@@ -9,7 +9,7 @@ function, one list function.
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import (
     CheckConstraint,
@@ -867,6 +867,28 @@ class IdempotencyKey(Base):
     request_hash = Column(String, nullable=False)
     response_json = Column(String, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+def purge_expired_idempotency_keys(
+    db: Session, *, ttl_hours: float, now: datetime | None = None
+) -> int:
+    """Walk 52 — the H3-flagged TTL, as a sweep pass. One bulk DELETE of
+    rows older than the cutoff; returns the count for the sweep's action
+    log. Semantics note (why this is env-gated, not default): past the
+    TTL the SAME Idempotency-Key becomes a fresh request — Stripe's own
+    contract (keys expire after 24h there). The caller guards ttl_hours
+    > 0; this function trusts it."""
+    current = now or datetime.now(timezone.utc)
+    cutoff = current - timedelta(hours=ttl_hours)
+    # SQLite stores naive datetimes; compare apples to apples.
+    cutoff_naive = cutoff.replace(tzinfo=None)
+    purged = (
+        db.query(IdempotencyKey)
+        .filter(IdempotencyKey.created_at < cutoff_naive)
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return purged
 
 
 def get_idempotency_record(db: Session, key: str) -> IdempotencyKey | None:

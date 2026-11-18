@@ -180,6 +180,7 @@ def run_sweep(
     stale_processing_seconds: float,
     max_attempts: int,
     now: datetime | None = None,
+    idempotency_ttl_hours: float = 0.0,
 ) -> dict[str, int]:
     """P4 Day 5 — the recovery decision tree (P4_DESIGN.md §10c), the
     Python edition of ticketing's BookingRecoveryService. Repairs the
@@ -208,7 +209,19 @@ def run_sweep(
         "failed_stale_processing": 0,
         "requeued_failed": 0,
         "dead_at_budget": 0,
+        "purged_idempotency_keys": 0,
     }
+
+    # Walk 52 — the H3 idempotency-key TTL, piggybacked on the sweep the
+    # worker already runs (no new scheduler, §3-7). 0 (default) = the
+    # old keep-forever behavior; >0 changes replay semantics (an expired
+    # key = a fresh request), which is exactly why it's opt-in.
+    if idempotency_ttl_hours > 0:
+        from narration_enrichment.db import purge_expired_idempotency_keys
+
+        actions["purged_idempotency_keys"] = purge_expired_idempotency_keys(
+            db, ttl_hours=idempotency_ttl_hours, now=now
+        )
 
     for job in list_ingest_jobs_by_status(db, JOB_QUEUED):
         if (now - _as_utc(job.created_at)).total_seconds() > stale_queued_seconds:
@@ -238,9 +251,10 @@ def run_sweep(
     if any(actions.values()):
         logger.info(
             "sweep_actions requeued_stale_queued=%d failed_stale_processing=%d "
-            "requeued_failed=%d dead_at_budget=%d",
+            "requeued_failed=%d dead_at_budget=%d purged_idempotency_keys=%d",
             actions["requeued_stale_queued"], actions["failed_stale_processing"],
             actions["requeued_failed"], actions["dead_at_budget"],
+            actions["purged_idempotency_keys"],
         )
     return actions
 
@@ -267,6 +281,7 @@ def main() -> None:  # pragma: no cover - thin process wrapper over run_once
                     stale_queued_seconds=settings.sweep_stale_queued_seconds,
                     stale_processing_seconds=settings.sweep_stale_processing_seconds,
                     max_attempts=settings.ingest_max_attempts,
+                    idempotency_ttl_hours=settings.idempotency_ttl_hours,
                 )
                 last_sweep = time.monotonic()
             handled = run_once(

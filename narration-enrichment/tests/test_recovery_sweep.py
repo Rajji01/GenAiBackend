@@ -188,6 +188,7 @@ def test_sweep_on_healthy_state_does_nothing(db):
         "failed_stale_processing": 0,
         "requeued_failed": 0,
         "dead_at_budget": 0,
+        "purged_idempotency_keys": 0,  # walk 52: present, zero at default TTL
     }
     assert queue.depth() == 0
 
@@ -280,3 +281,64 @@ def test_ops_ingest_reports_rollups_and_oldest_queued_age(ops_client, db):
     # age must at least reflect the seeded gap (NOW in this file is
     # in the past relative to datetime.now, so >= 300 holds).
     assert body["oldest_queued_age_seconds"] >= 300
+
+
+# --- walk 52: idempotency-key TTL purge (H3's flagged product call) -----------
+
+
+def _seed_idem_key(db, key: str, *, age_hours: float):
+    from narration_enrichment.db import IdempotencyKey
+
+    db.add(IdempotencyKey(
+        key=key, request_hash="h", response_json="{}",
+        created_at=(NOW - timedelta(hours=age_hours)).replace(tzinfo=None),
+    ))
+    db.commit()
+
+
+def _clean_idem_keys(db):
+    # The module fixture cleans the ingest/api tables only — this table
+    # is walk-52's new concern, so these tests own its hygiene.
+    from narration_enrichment.db import IdempotencyKey
+
+    db.query(IdempotencyKey).delete(synchronize_session=False)
+    db.commit()
+
+
+def test_ttl_zero_default_purges_nothing(db):
+    from narration_enrichment.db import IdempotencyKey
+
+    _clean_idem_keys(db)
+    _seed_idem_key(db, "ancient", age_hours=24 * 365)
+    queue = InMemoryJobQueue()
+
+    actions = _sweep(db, queue)  # no idempotency_ttl_hours arg = default 0
+
+    # The shipped-since-H3 behavior is the default: keys live forever
+    # until the operator opts into expiry (Card-8: absent config = old
+    # semantics, because an expired key turns a replay into a fresh call).
+    assert actions["purged_idempotency_keys"] == 0
+    assert db.query(IdempotencyKey).count() == 1
+
+
+def test_ttl_purges_old_keys_and_keeps_fresh_ones(db):
+    from narration_enrichment.db import IdempotencyKey
+
+    _clean_idem_keys(db)
+    _seed_idem_key(db, "old", age_hours=25)
+    _seed_idem_key(db, "fresh", age_hours=1)
+    queue = InMemoryJobQueue()
+
+    actions = run_sweep(
+        db,
+        queue,
+        stale_queued_seconds=STALE_QUEUED,
+        stale_processing_seconds=STALE_PROCESSING,
+        max_attempts=MAX_ATTEMPTS,
+        now=NOW,
+        idempotency_ttl_hours=24.0,
+    )
+
+    assert actions["purged_idempotency_keys"] == 1
+    remaining = [r.key for r in db.query(IdempotencyKey).all()]
+    assert remaining == ["fresh"]
