@@ -206,4 +206,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 16 — Tool streaming + eager input streaming
+
+**Q1 (easy).** Streaming ON hai phir bhi tool args ruk-ruk ke BURSTS me kyu aate hain? API kis granularity pe flush karta hai?
+<details><summary>answer</summary>Default me API chunks ko BUFFER karta hai jab tak ek poora TOP-LEVEL key-value pair complete na ho, use schema se VALIDATE karta hai, phir us key ke saare chunks ek saath bhejta hai. Isliye `abstract` ki poori value ek burst me aati hai, aur nested `meta.word_count` tab tak nahi milta jab tak POORA meta object complete na ho. Fayda: hamesha valid, parse-able JSON.</details>
+
+**Q2 (easy).** `input_json` event ki `partial_json` vs `snapshot` — kya fark, kaunsi kab use hoti hai? Aur eager mode me `json.loads(snapshot)` mid-stream fail hona BUG hai ya expected?
+<details><summary>answer</summary>`partial_json` = abhi aaya tukda (raw append/pipe ke liye); `snapshot` = ab tak ka cumulative JSON (progress-UI ke liye — "args ab tak kya hain" ek jagah). Eager mode me mid-stream parse fail EXPECTED hai — JSON abhi incomplete hai (ya model ne `undefined` jaisa invalid likha); isliye har parse try/except me, aur crash kabhi nahi — agle snapshot pe phir try, final pe stop_reason check.</details>
+
+**Q3 (conceptual).** Course `fine_grained=True` + beta header sikhata hai — aaj ka API kya hai, trade kya hai, aur tool EXECUTE karne se pehle eager mode me kaunse 2 checks zaroori hain jo default mode me API karta tha? Walk-42 ke SSE se ye kaise ALAG stream hai?
+<details><summary>answer</summary>Current API: tool DEFINITION pe `eager_input_streaming: true`, regular `client.messages.stream()`, KOI beta header nahi (2025 ka fine-grained header legacy) — API-drift ka live example: concept record karo, spelling docs se verify karo. Trade: chunks turant milte hain PAR API-side JSON validation/coercion OFF — to (1) parse guard karo (invalid/truncated JSON possible) aur (2) `stop_reason` check karo (max_tokens pe input AADHA hai — chalana galat). Walk-42 SSE = PROGRESS events stream (retrieval/thinking/tool-naam/final — sasta, provider-agnostic, contract-safe); ye lesson = ARGS-level streaming (Anthropic-specific, validation-trade) — tab hi justify jab arguments khud user-facing content hon (save_article ka abstract live dikhna); chhote args pe ceremony (§3-7).</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
