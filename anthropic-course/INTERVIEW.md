@@ -174,4 +174,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 14 — Tool calling (functions, schemas, multi-block messages)
+
+**Q1 (easy).** Claude "tool call" karta hai to ASLI function kaun chalata hai, aur response me kaunsa field batata hai ki loop continue karna hai?
+<details><summary>answer</summary>Function hamesha TERA code chalata hai — Claude sirf request bhejta hai (`tool_use` block me name + input). Loop ka switch `stop_reason` hai: `"tool_use"` = function chala ke `tool_result` wapas bhejo, `"end_turn"` = final answer mil gaya. Isi "model requests, my code executes" boundary pe P5 ki saari safety (whitelist/validation/audit) lagti hai.</details>
+
+**Q2 (easy).** Multi-block assistant message ko history me sirf TEXT bana ke save kiya — agla API call kyu fail hota hai?
+<details><summary>answer</summary>`tool_result` block pichhle assistant message ke `tool_use` block se `tool_use_id` se LINK hota hai. Text-only save karne se tool_use block history se gir gaya → result orphan → API 400. Rule: `messages.append({"role":"assistant","content": response.content})` — poori LIST, string nahi. (Isi liye course ke purane add_assistant_message helpers update karne padte hain.)</details>
+
+**Q3 (conceptual).** Tool function ka exception catch karke `is_error: true` ke saath result bhejna vs crash hone dena — model behavior me kya fark, aur ye tere `tools.py` me kaise appear hota hai? Schema ki description ko "prompt engineering" kyu kehte hain?
+<details><summary>answer</summary>Error bhejne pe model use PADH ke args theek karke RETRY kar sakta hai ("Claude learns from errors" — e.g. 'Unsupported unit: fortnight' → model weeks me convert karke dubara bulata hai); crash hone pe conversation hi mar jaata hai. `tools.py` me yahi `execute_tool` ka ok=False observation hai — exception kabhi upar nahi jaati, DATA-framed text ban ke model ko milti hai (injection-safe bhi). Description = prompt engineering kyunki model tool CHUNTA hi description padh ke hai — 3-4 sentences + kab use karna + kya return hota + har arg ki detail; chhoti description = galat tool choice. Prod upgrade: schema ko CODE se generate karo (MCP me `args_model.model_json_schema()`) taaki menu aur executor kabhi drift na karein.</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
