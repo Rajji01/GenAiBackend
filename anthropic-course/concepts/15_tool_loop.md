@@ -1,5 +1,10 @@
 # Lesson 15 — The conversation loop + helper refactor (multi-turn tool use)
 
+> **Note:** course ka ye module TEEN chunks mein aaya (loop pattern → helper refactor →
+> complete workflow + routing). Teeno IS one lesson mein hain — content ~same hai, alag
+> files banana duplication hoti (§3-7). Part-3 ke naye beats: §4 ke result-block details
+> + §4b (routing ladder) + loop mein progress-print.
+
 > **Course module:** tool use, part 2 — jab EK sawaal ke liye Claude ko KAI tools
 > chahiye, ek ke baad ek. ("What day is 103 days from today?" → pehle
 > `get_current_datetime`, PHIR uske result pe `add_duration_to_datetime`.)
@@ -129,6 +134,45 @@ def run_tools(message):
 Teen rules jo L14 se carry hote hain: (1) EK response ke SAARE tool_use blocks ka jawab EK
 user message mein, (2) har result `tool_use_id` se linked, (3) exception = `is_error` DATA,
 crash nahi — model padhega aur retry karega.
+
+Part-3 ke teen chhote-but-real details:
+- **`content: json.dumps(tool_output)`** — result hamesha STRING jaata hai. Dict/list/number
+  return karne wale tool ko serialize karna TERA kaam hai; `json.dumps` (ya `str()`) consistent
+  rakhta hai aur model structured output ko aaram se padh leta hai.
+- **Success pe bhi `"is_error": False` explicitly** likhna achhi aadat hai — reader ko dono
+  branches ka symmetric shape dikhta hai (default bhi False hi hai, par explicit > implicit).
+- **Loop ke andar `print(text_from_message(response))`** — har round ka text turant dikhao
+  ("main date nikal raha hoon...") taaki multi-round wait blank na ho. Pehchana? **Ye walk-42
+  ke SSE progress-streaming ka baby version hai** — wahi idea: tokens nahi, KAAM dikhao;
+  prod mein print ki jagah `on_event` sink → SSE events bane.
+
+## 4b. `run_tool` — routing ladder (course ka "scalable" vs asli scalable)
+
+Course routing aise dikhata hai:
+
+```python
+def run_tool(tool_name, tool_input):
+    if tool_name == "get_current_datetime":
+        return get_current_datetime(**tool_input)
+    elif tool_name == "another_tool":
+        return another_tool(**tool_input)
+```
+
+Ye LADDER ka rung 1 hai — aur iski limits turant dikhti hain. Teeno rungs bol ke yaad rakh:
+
+1. **if/elif chain (course):** har naya tool = dispatcher EDIT. 3 tools pe theek, 10 pe
+   copy-paste bugs, aur schema-list alag jagah maintain hoti hai → **menu aur dispatcher
+   DRIFT kar sakte hain** (schema mein tool hai, elif bhool gaye = model ke liye ghost tool).
+2. **dict dispatch (twins mein):** `TOOL_FUNCTIONS[name](**input)` — naya tool = ek dict
+   entry. Unknown name = KeyError → wahi is_error path. Drift ab ek hi dict tak simat gaya.
+3. **registry (P5 `tools.py` — asli scalable):** EK registry jisme function + Pydantic
+   args-model + description sab saath; **menu (`catalog_block()`) aur MCP `inputSchema`
+   REGISTRY SE render hote hain** — schema, dispatcher aur validation ek source se, drift
+   structurally impossible. `execute_tool` = the one door (whitelist + typed args + audit).
+
+Interview beat: *"course ka if/elif chal jaata hai; maine registry isliye banayi ki menu aur
+executor kabhi alag na ho saken — 'scalable routing' ka matlab naya tool add karne pe ZERO
+core-logic edits + ZERO drift surface hai."*
 
 ## 5. Gemini side (twin file mein)
 

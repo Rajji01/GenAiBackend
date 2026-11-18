@@ -127,19 +127,34 @@ TOOLS = [
 
 # --- the worker + the loop ----------------------------------------------------
 
+def run_tool(tool_name, tool_input):
+    """Course part-3's 'scalable routing', one rung up: dict dispatch instead
+    of the if/elif chain (new tool = one dict entry, zero dispatcher edits;
+    unknown name = KeyError -> the is_error path). The REAL scalable rung is
+    P5's registry, where menu + validation + dispatch share one source."""
+    return TOOL_FUNCTIONS[tool_name](**tool_input)
+
+
 def run_tools(message):
+    tool_requests = [b for b in message.content if b.type == "tool_use"]
     results = []
-    for block in message.content:
-        if block.type != "tool_use":
-            continue
-        print(f"  -> round wants {block.name}({json.dumps(block.input)})")
+    for tool_request in tool_requests:
+        print(f"  -> round wants {tool_request.name}({json.dumps(tool_request.input)})")
         try:
-            output = TOOL_FUNCTIONS[block.name](**block.input)
-            results.append({"type": "tool_result", "tool_use_id": block.id,
-                            "content": str(output)})
+            tool_output = run_tool(tool_request.name, tool_request.input)
+            results.append({
+                "type": "tool_result",
+                "tool_use_id": tool_request.id,
+                "content": json.dumps(tool_output),  # result is ALWAYS a string on the wire
+                "is_error": False,                    # explicit > implicit (symmetric branches)
+            })
         except Exception as exc:   # error = data for the model, never a crash
-            results.append({"type": "tool_result", "tool_use_id": block.id,
-                            "content": f"{type(exc).__name__}: {exc}", "is_error": True})
+            results.append({
+                "type": "tool_result",
+                "tool_use_id": tool_request.id,
+                "content": f"Error: {exc}",
+                "is_error": True,
+            })
     return results
 
 
@@ -147,6 +162,11 @@ def run_conversation(messages):
     for _round in range(5):                      # bounded, never while True
         response = chat(messages, tools=TOOLS)
         add_assistant_message(messages, response)   # FULL blocks preserved
+        # Show each round's narration as it happens — the baby version of
+        # walk-42's SSE progress streaming (show the WORK, not raw tokens).
+        round_text = text_from_message(response)
+        if round_text:
+            print(f"  [claude] {round_text}")
         if response.stop_reason != "tool_use":
             return messages                         # done — final answer in history
         add_user_message(messages, run_tools(response))
