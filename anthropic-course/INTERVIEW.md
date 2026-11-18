@@ -187,4 +187,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 15 — The conversation loop (multi-turn tool chaining)
+
+**Q1 (easy).** "What day is 103 days from today?" — Claude dono tools jaanta hai, phir bhi EK round me kyu nahi kar sakta? Loop kitne rounds lega?
+<details><summary>answer</summary>Chaining: `add_duration_to_datetime` ke args PEHLE tool ke RESULT pe depend karte hain (aaj ki date model ko pata hi nahi). Round 1 = get_current_datetime, round 2 = add_duration (result use karke), round 3 = final answer. Planning result ke bina ho hi nahi sakti — isi liye loop chahiye.</details>
+
+**Q2 (easy).** Refactored `add_user_message` me `isinstance(message, Message)` check kya enable karta hai, aur `chat()` ka `tools=None` default kis discipline ka example hai?
+<details><summary>answer</summary>Ab helper TEEN shapes khata hai: string (purana path — backward compatible), blocks ki list (tool_results), ya poora Message object (`.content` nikal leta hai). `tools=None` = absent config → OLD behavior — purane callers byte-identical chalte rehte hain (wahi Card-8/walk-51 rule: naya path opt-in). Return-type string→Message break hota hai, isliye saath me `text_from_message` diya — jisme `block.type == "text"` filter load-bearing hai (tool_use block pe `.text` hai hi nahi).</details>
+
+**Q3 (conceptual).** Course `while True` likhta hai; tera `chat_service.py` kya likhta hai aur KYU? Teen prod arguments de aur budget khatam hone pe kya hota hai batao.
+<details><summary>answer</summary>`for _iteration in range(TOOL_MAX_ITERATIONS)` (3) — bounded. Arguments: (1) COST — har round ek paid API call, confused/adversarial model unbounded bill bana sakta hai; (2) LATENCY — user ke liye har round seconds hai, unbounded = hung request; (3) ADVERSARIAL — injected prompt "keep calling tools" bol ke loop ko DoS bana sakta hai. Budget khatam → FORCED-FINAL call jisme tool catalog WITHHELD hai ("ab jawab do jo hai usse") + kabhi-silent-nahi fallback sentence. Exit guaranteed by construction, model ki marzi se nahi.</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
