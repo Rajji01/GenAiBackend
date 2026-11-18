@@ -232,4 +232,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 18 — The web search tool (server tools)
+
+**Q1 (easy).** Teen-tier tool taxonomy recite kar (schema kiski / execution kiski / example) — aur web search me L15 ka loop kyu NAHI chahiye?
+<details><summary>answer</summary>Custom: schema+execution dono tere (L14 ke date tools). Anthropic-defined: schema unki (stub), execution teri (L17 text editor ka handler). SERVER tool: schema stub + execution ANTHROPIC ke infra pe (web search). Loop isliye nahi: search → results padhna → follow-up searches — sab EK response ke andar server-side ho jaata hai; tere paas sirf final multi-block message aata hai, tool_result kabhi wapas nahi bhejna.</details>
+
+**Q2 (easy).** `web_search_tool_result.content` ko seedha `for r in content` karna kab crash karega? Error kis HTTP code aur kis shakal me aata hai?
+<details><summary>answer</summary>Success pe content LIST hai (web_search_result blocks), par error pe (max_uses_exceeded jaise) content ek ERROR OBJECT hai (`{error_code: ...}`) — HTTP 200 ke saath, koi exception RAISED nahi hoti. Isliye index/iterate se pehle shape-branch (`isinstance(content, list)`) zaroori hai. Server-tool errors response ke ANDAR data ban ke aate hain, transport error nahi.</details>
+
+**Q3 (conceptual).** Anthropic ki web-search citations aur tere P2/P3 earned-citations rule ka common principle kya hai? Aur `max_uses` + `allowed_domains` dono kis-kis repo-pattern ke avatar hain?
+<details><summary>answer</summary>Principle: **citation wo hai jo SYSTEM verify kare, model ka self-report nahi** — tere code me LLM ki cited_* fields ground-truth retrieval se OVERWRITE hoti hain; yahan Anthropic apne search results ke against wahi karta hai (cited_text + url ek alag grounding layer se). max_uses = "agentic loop hai to budget lagao" ka 4th avatar (TOOL_MAX_ITERATIONS, walk-8 token bucket, task budgets ke baad) — follow-up searches model ka call hain aur har ek billed hai. allowed_domains = grounding-quality ka STRUCTURAL lever — prompt me "reliable sources use karo" likhna probabilistic hai, domain filter architectural (wahi P5 ka probabilistic-vs-structural injection-defence distinction, quality pe lagaya hua).</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
