@@ -219,4 +219,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 17 — The text editor tool (Anthropic-defined)
+
+**Q1 (easy).** "Anthropic-defined tool" me kya UNKA hai aur kya TERA — aur stub itna chhota kyu chal jaata hai? Is design ka reliability fayda kya hai?
+<details><summary>answer</summary>Schema/spec model ke TRAINING me baked hai — tu sirf stub bhejta hai (`{"type": "text_editor_20250728", "name": "str_replace_based_edit_tool"}`), model use expand kar leta hai aur is tool ko custom tools se zyada reliably use karta hai (usne iske saath train kiya hai). IMPLEMENTATION poori teri: view/create/str_replace/insert/undo_edit ka handler tu likhta hai. Boundary wahi L14 wali: model REQUEST karta hai, execute tera code.</details>
+
+**Q2 (easy).** `view` numbered lines kyu lautata hai, aur `str_replace` me old_str 2 jagah mile to handler ko kya karna chahiye? Dono rules kis roz-use hone wale tool me dikhte hain?
+<details><summary>answer</summary>Numbered lines se model `insert_line` aur edits PLAN karta hai — bina numbers ke wo andha hai. str_replace ambiguity pe FAIL kare ("not unique - add context") — silent first-replace = silent file corruption; error model-food hai, wo zyada surrounding context leke retry karta hai. Ye EXACTLY Claude Code ke Read (cat -n) aur Edit (old_string must be unique) ke rules hain — ab pata hai roz ke tools andar se aise kyu hain.</details>
+
+**Q3 (conceptual).** Text editor handler ko bina guard ke shipped karo to attacker (ya confused model) kya kar sakta hai — teen concrete examples? Confinement ka one-check design kya hai, aur self-verify ne lstrip wale version me kya pakda?
+<details><summary>answer</summary>(1) `path: "../../.env"` → API keys read (traversal); (2) absolute path (`C:/Users/.../id_rsa`) → sandbox ke bahar read; (3) `create` se kahin bhi write (startup scripts, configs). Guard: `(root / raw).resolve()` + `is_relative_to(root)` — pathlib me absolute path join par root ko REPLACE kar deta hai, isliye ek hi check traversal aur absolute dono ko maarta hai; fail = PermissionError as is_error DATA (model ko "access denied" milta hai). Self-verify catch: pehle version `lstrip("/\\")` karta tha jo absolute paths ko chupke se RELATIVIZE kar deta — safe tha par silent-rewrite; explicit refusal > silent rewrite. Repo echo: P5 whitelist read-only isi blast-radius math se hai — write-tool doge to confinement day-one se.</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
