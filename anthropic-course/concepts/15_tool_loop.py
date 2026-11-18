@@ -41,8 +41,14 @@ def add_duration_to_datetime(datetime_str, duration=0, unit="days", input_format
     raise ValueError(f"Unsupported time unit: {unit}")
 
 
+def set_reminder(content, timestamp):
+    print(f"----\n[FAKE reminder] {timestamp}: {content}\n----")
+    return f"Reminder set for {timestamp}."
+
+
 TOOL_FUNCTIONS = {"get_current_datetime": get_current_datetime,
-                  "add_duration_to_datetime": add_duration_to_datetime}
+                  "add_duration_to_datetime": add_duration_to_datetime,
+                  "set_reminder": set_reminder}
 
 DECLARATIONS = [
     types.FunctionDeclaration(
@@ -64,6 +70,16 @@ DECLARATIONS = [
             "unit": {"type": "string", "description": "'seconds'|'minutes'|'hours'|'days'|'weeks'."},
             "input_format": {"type": "string", "description": "strptime format, default '%Y-%m-%d'."}},
             "required": ["datetime_str"]},
+    ),
+    types.FunctionDeclaration(
+        name="set_reminder",
+        description=("Schedules a reminder for the user at the given ISO-8601 time with the "
+                     "given content; compute the exact timestamp FIRST if the user gave a "
+                     "relative date. Returns a confirmation. Demo stub (prints)."),
+        parameters={"type": "object", "properties": {
+            "content": {"type": "string", "description": "What to remind about."},
+            "timestamp": {"type": "string", "description": "When, ISO 8601."}},
+            "required": ["content", "timestamp"]},
     ),
 ]
 
@@ -103,8 +119,16 @@ def run_conversation(user_text):
 
 
 if __name__ == "__main__":
+    print("=== demo 1: chaining (103 days from today) ===")
     answer, history = run_conversation("What day is 103 days from today? Name the weekday.")
-    print("\n=== final answer ===")
+    print("\n--- final answer ---")
     print(answer)
     rounds = sum(1 for c in history if c.role == "model")
-    print(f"\n(model rounds used: {rounds} — expect 3: get date -> add 103d -> answer)")
+    print(f"(model rounds: {rounds} — expect 3: get date -> add 103d -> answer)")
+
+    print("\n=== demo 2 (part 4): compute THEN act — the 3-tool reminder chain ===")
+    answer, _ = run_conversation(
+        "Set a reminder for my doctor's appointment. It's 177 days after Jan 1st, 2050.")
+    print("\n--- final answer ---")
+    print(answer)
+    # Expect: add_duration('2050-01-01', 177) -> June 27, 2050 -> set_reminder.

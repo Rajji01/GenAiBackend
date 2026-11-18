@@ -83,9 +83,19 @@ def add_duration_to_datetime(datetime_str, duration=0, unit="days", input_format
     raise ValueError(f"Unsupported time unit: {unit}")
 
 
+def set_reminder(content, timestamp):
+    # Demo stub (prints) — the course's part-4 side-effect tool. Note the
+    # chain shape it exists for: COMPUTE first (date math), ACT last.
+    print(f"----\n[FAKE reminder] {timestamp}: {content}\n----")
+    return f"Reminder set for {timestamp}."
+
+
+# Part 4's "add a tool" pattern, dict edition: ONE entry here + one schema
+# below (the course's 4 steps; a registry collapses them to 1 — see .md §4c).
 TOOL_FUNCTIONS = {
     "get_current_datetime": get_current_datetime,
     "add_duration_to_datetime": add_duration_to_datetime,
+    "set_reminder": set_reminder,
 }
 
 TOOLS = [
@@ -120,6 +130,22 @@ TOOLS = [
                                  "description": "strptime format of datetime_str, default '%Y-%m-%d'."},
             },
             "required": ["datetime_str"],
+        },
+    },
+    {
+        "name": "set_reminder",
+        "description": ("Schedules a reminder notification for the user at the given time "
+                        "with the given content. Use it when the user asks to be reminded "
+                        "about something; compute the exact timestamp FIRST if the user gave "
+                        "a relative date. Returns a confirmation. (Demo stub — prints.)"),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "content": {"type": "string", "description": "What to remind the user about."},
+                "timestamp": {"type": "string",
+                              "description": "When to fire, ISO 8601 (YYYY-MM-DDTHH:MM:SS)."},
+            },
+            "required": ["content", "timestamp"],
         },
     },
 ]
@@ -183,12 +209,24 @@ def text_from_history_entry(entry):
 
 
 if __name__ == "__main__":
+    print("=== demo 1: chaining (103 days from today) ===")
     messages = []
     add_user_message(messages, "What day is 103 days from today? Name the weekday.")
     messages = run_conversation(messages)
-
     last_assistant = [m for m in messages if m["role"] == "assistant"][-1]
-    print("\n=== final answer ===")
+    print("\n--- final answer ---")
     print(text_from_history_entry(last_assistant))
     rounds = sum(1 for m in messages if m["role"] == "assistant")
-    print(f"\n(assistant rounds used: {rounds} — expect 3: get date -> add 103d -> answer)")
+    print(f"(assistant rounds: {rounds} — expect 3: get date -> add 103d -> answer)")
+
+    print("\n=== demo 2 (part 4): compute THEN act — the 3-tool reminder chain ===")
+    messages = []
+    add_user_message(messages,
+                     "Set a reminder for my doctor's appointment. "
+                     "It's 177 days after Jan 1st, 2050.")
+    messages = run_conversation(messages)
+    last_assistant = [m for m in messages if m["role"] == "assistant"][-1]
+    print("\n--- final answer ---")
+    print(text_from_history_entry(last_assistant))
+    # Expect: add_duration_to_datetime('2050-01-01', 177) -> June 27, 2050,
+    # then set_reminder for that date — facts first, side effect last.

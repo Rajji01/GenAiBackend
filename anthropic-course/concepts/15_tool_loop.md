@@ -1,9 +1,10 @@
 # Lesson 15 — The conversation loop + helper refactor (multi-turn tool use)
 
-> **Note:** course ka ye module TEEN chunks mein aaya (loop pattern → helper refactor →
-> complete workflow + routing). Teeno IS one lesson mein hain — content ~same hai, alag
-> files banana duplication hoti (§3-7). Part-3 ke naye beats: §4 ke result-block details
-> + §4b (routing ladder) + loop mein progress-print.
+> **Note:** course ka ye module CHAAR chunks mein aaya (loop pattern → helper refactor →
+> complete workflow + routing → multiple tools). Chaaron IS one lesson mein hain — content
+> ~same hai, alag files banana duplication hoti (§3-7). Part-3 ke beats: §4 result-block
+> details + §4b routing ladder + progress-print. Part-4 ke beats: §4c (4-step add-a-tool
+> pattern) + twins ab module ke FINAL 3-tool shape mein hain (177-days reminder demo).
 
 > **Course module:** tool use, part 2 — jab EK sawaal ke liye Claude ko KAI tools
 > chahiye, ek ke baad ek. ("What day is 103 days from today?" → pehle
@@ -173,6 +174,33 @@ Ye LADDER ka rung 1 hai — aur iski limits turant dikhti hain. Teeno rungs bol 
 Interview beat: *"course ka if/elif chal jaata hai; maine registry isliye banayi ki menu aur
 executor kabhi alag na ho saken — 'scalable routing' ka matlab naya tool add karne pe ZERO
 core-logic edits + ZERO drift surface hai."*
+
+## 4c. Naya tool add karne ka pattern (part 4) — 4 steps, aur registry mein 1
+
+Course ka closing checklist — naya tool chahiye to:
+
+1. **Function** likho (implementation)
+2. **Schema** likho (name + description + input_schema)
+3. Schema ko `run_conversation` ki **tools list** mein daalo
+4. `run_tool` mein **elif case** add karo
+
+Chaar steps = chaar jagah jahan bhoolne pe alag-alag bug: (2) bhoole to model ko tool dikhta
+hi nahi; (3) bhoole to bhi wahi; (4) bhoole to **ghost tool** (model maangta hai, executor
+unknown bolta hai). **Registry world (P5) mein ye chaar steps EK ho jaate hain** — ek
+registry entry (function + args-model + description), aur menu/schema/dispatch sab usi se
+nikalte hain. Checklist jitna lamba, drift utna possible — isliye collapse karna hi upgrade hai.
+
+**Part-4 ka demo (twins mein runnable):** *"Set a reminder for my doctor's appointment. It's
+177 days after Jan 1st, 2050."* — ye chain ka BEST test hai kyunki:
+- Pehle COMPUTE (`add_duration_to_datetime("2050-01-01", 177)` → June 27, 2050 — Claude khud
+  date math galat kar deta, isliye tool),
+- PHIR ACT (`set_reminder(content, "2050-06-27...")`) — doosre tool ke args pehle ke result se.
+- **Side-effect tool chain ke END mein hai** — compute-then-act. Ye ordering accident nahi:
+  pehle saare facts, phir action. (Aur yaad rakh — tere P5 whitelist mein side-effect tools
+  hain HI nahi; "no tool sums money / writes" wahan structural posture hai. Course ka
+  set_reminder demo hai; prod mein har side-effect tool = naya blast-radius question.)
+- History mein dikhega: assistant message = TEXT + tool_use EK SAATH (multi-block), phir
+  tool_result, phir agla assistant — wahi L14 ka anatomy, ab 3 tools ke across.
 
 ## 5. Gemini side (twin file mein)
 
