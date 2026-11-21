@@ -35,7 +35,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
 | 6 | Trees / BST / traversal | recovery decision tree (shape only) | 0 | not started |
-| 7 | Graphs (BFS/DFS/topo/union-find) | saga / dispute state machines | 0 | not started |
+| 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction | 1 | started (#12 Number of Islands) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | — | 0 | not started |
 | 10 | Dynamic programming | — | 0 | not started |
@@ -219,3 +219,14 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   a late winner — `[1,2,3,100], k=1`), duplicates are positional not distinct (`[5,5,4]` k=2 → 5).
 - **Repo echoes:** "alert when a value enters the top-k" (p99-ish tracking without sorting the
   world); H14's worst-offenders panel = a bounded leaderboard = this structure.
+
+**#12 · [2026-11-21] Number of Islands (LC200, flood-fill BFS)** — [`graphs/NumberOfIslands.java`](graphs/NumberOfIslands.java)
+(compiled + self-asserting `main` run green — pattern #7 opened)
+- **Trigger:** "connected components in a grid" ⇒ scan; unvisited land = NEW component; flood-fill
+  it so it never recounts. BFS over recursive DFS **and say why unprompted**: DFS depth = island
+  size (a 300×300 all-land grid ≈ 90k frames = StackOverflow; the 200×200 all-land case is asserted).
+- **Traps pinned:** mark **when ENQUEUED** not when dequeued (else a cell enters the queue from two
+  neighbors — duplicate work, exploding queue); `boolean[][] seen` instead of mutating the caller's
+  grid (asserted: counting twice gives the same answer); diagonals don't connect (`101/010/101` = 5).
+- **Repo echoes:** flood-fill = "blast radius" made literal (from this seed, what's reachable?);
+  BFS-with-frontier is the base of every shortest-path variant (rotten oranges, word ladder).
