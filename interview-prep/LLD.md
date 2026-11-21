@@ -411,6 +411,49 @@ can't know; the library earns its place at ~dozens of machines or runtime-config
 
 ---
 
+### Card 11 — "Wrap a flaky third-party API" (§3-14 walk 67 — shipped twice: `service.py` and `PaymentClient`)
+
+**The prompt:** *"Design a client wrapper for a third-party API that times out, rate-limits you,
+and occasionally returns garbage. Your service must survive it."* This repo shipped the answer
+twice — Python around Gemini (`service.py` + friends) and Java around the payment gateway
+(`PaymentClient` + Resilience4j) — and the LAYERS are the design:
+
+1. **Timeout first, always bounded.** Nothing else matters if a call can hang forever: a hung
+   call holds a thread/slot and turns the dependency's latency into YOUR outage. (Gemini client
+   timeout; `RestClient` request-factory timeouts.)
+2. **Retry on a WHITELIST, never a blanket.** Only transient classes retry (429/503/504 +
+   timeouts via tenacity; Resilience4j whitelist). The twice-learned trap (Bug 5 + the
+   `InstructorRetryException` wrap): a blanket retry resubmits caller errors and non-idempotent
+   work; a parent-class match quietly widens the whitelist. Retry count × fan-out is your
+   amplification factor — budget it (`max_retries=1` for the rewrite nicety vs full budget for
+   the main call: the retry budget follows the VALUE of the call).
+3. **Breaker above the retries.** Retries handle a blip; the breaker handles an OUTAGE
+   (fail-fast 503 + Retry-After in microseconds, HALF_OPEN probe). Key decision: what counts as
+   "down" — `counts_as_provider_down` whitelists the same transient classes; a 400 means the
+   provider is ALIVE (records breaker-success). One breaker per shared-fate upstream, not per
+   route.
+4. **Classify errors AT the wrapper boundary.** The wrapper's job is translating "their" errors
+   into YOUR vocabulary (transient / caller-error / provider-down / garbage). Garbage-in-200 is
+   still an error: validate the response shape at the boundary (Instructor/Pydantic; the
+   gateway adapter's response checks) so callers never branch on raw provider exceptions.
+5. **Observability rides along.** Every wire attempt is a telemetry row (`llm_calls`,
+   non-fatally written); the wrapper is the ONE place that sees every call, so cost/latency/
+   outcome accounting lives here, not sprinkled through callers.
+6. **Idempotency where the caller retries.** If the wrapped call MOVES anything (money, spend),
+   the wrapper's caller needs replay protection (Idempotency-Key on /enrich; gateway_ref +
+   state machine on payments) — a perfect retry policy still double-spends without it.
+
+**The order is the design:** timeout ⊂ retry ⊂ breaker ⊂ caller-idempotency — each layer
+assumes the one below is bounded. **Probes:** *"why not retry on every exception?"* (rung 2's
+trap); *"breaker per endpoint or per provider?"* (shared fate); *"the provider returns 200 with
+an empty body?"* (rung 4 — garbage-in-200); *"where do you put the metrics?"* (rung 5 — the
+choke point). **Trap Q:** "just use the SDK's built-in retries?" — fine for rung 2's mechanics,
+but the SDK can't know your whitelist semantics, your breaker's shared fate, or your telemetry
+vocabulary; wrap the SDK, don't scatter it (every caller importing the raw SDK = N copies of
+this card done inconsistently).
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).

@@ -64,10 +64,10 @@ When a pillar file would just duplicate a STUDY entry, **link to it** instead of
 
 | Pillar | Seeded | Depth | Last touched |
 |---|---|---|---|
-| FDE | ✅ anchor + S1–S4 drafted (S2 custody-ladder 2026-11-14) + embed trilogy (runbook/cost model/demo script) | solid | 2026-11-14 |
+| FDE | ✅ anchor + S1–S6 drafted (S6 = the SLA sheet, walk 66) + the embed QUINTET (runbook/cost model/demo/runsheet/SLO) | solid | 2026-11-22 |
 | GenAI | ✅ topic map + LangChain Rosetta + cards + **`GENAI_STUDY.html`** (basics→advanced, **29 cards** — refreshed w58: invalidation+kill-switch, two-gate CI, rewrite ladder, streaming-as-contract, zero-LLM insights) | solid | 2026-11-21 |
-| HLD | ✅ H1–H12 walkthroughs + all 3 estimation drills (queue-depth, p99, token-cost) | solid | 2026-11-12 |
-| LLD | ✅ pattern catalog (+Facade) + Cards 1–10 (CHM, rate limiter, scheduled jobs, cache, webhook receiver, SOLID, idempotent consumer, ops levers, audit log, state machines) | solid | 2026-11-21 |
+| HLD | ✅ H1–H16 walkthroughs (H13 readiness-extended w65) + all 3 estimation drills (queue-depth, p99, token-cost) | solid | 2026-11-22 |
+| LLD | ✅ pattern catalog (+Facade) + Cards 1–11 (CHM, rate limiter, scheduled jobs, cache, webhook receiver, SOLID, idempotent consumer, ops levers, audit log, state machines, flaky-API wrapper) | solid | 2026-11-22 |
 | DSA | ✅ plan + pattern list | **12 solved** (LRU; Top-K; Hit Counter; Hash Ring; Bloom; Intervals ×2; Rotated Search + boundary; Daily Temperatures; Group Anagrams; Reverse + Floyd; Kth Largest + stream; Number of Islands — Java, run-verified; 8 patterns open) | 2026-11-21 |
 
 The project itself is the evidence base: narration P1–P7 + Hardening (360 tests),
