@@ -35,7 +35,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
 | 6 | Trees / BST / traversal | recovery decision tree (shape only) | 0 | not started |
-| 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order | 2 | started (#12 Islands, #13 Course Schedule/topo) |
+| 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock | 3 | started (#12 Islands, #13 topo, #14 multi-source BFS) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | — | 0 | not started |
 | 10 | Dynamic programming | — | 0 | not started |
@@ -245,3 +245,17 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
 - **Repo echoes:** Flyway V1→V2→V3 = enforced topo order (append-only graph); P6 state machine avoids
   cycles BY CONSTRUCTION (cheaper than detecting); compose `depends_on: service_healthy` = Kahn's
   queue with health as the indegree-0 signal.
+
+**#14 · [2026-11-22] Rotting Oranges (LC994, multi-source BFS + level counting)** — [`graphs/RottenOranges.java`](graphs/RottenOranges.java)
+(compiled + self-asserting `main` run green — pattern #7 third entry: BFS as a CLOCK)
+- **Trigger:** "spreads simultaneously from MANY sources, how many steps?" ⇒ seed the queue with ALL
+  sources at tick 0; the frontier IS the clock. One O(V) pass vs O(sources×V) of per-source BFS.
+  (01-Matrix LC542 = same template, distances instead of minutes.)
+- **Traps pinned:** minutes = LEVELS via size-snapshot, counted only when something ROTS (the lone
+  `{2,1}` = 1 not 2); unreachable fresh ⇒ -1 via an up-front fresh COUNT (never re-scan per tick);
+  zero fresh ⇒ 0 before any traversal; rot ON enqueue; the `{2,1,1,1,2}` = 2-not-4 assert IS the
+  multi-source point; 200×200 open grid asserts levels = Manhattan distance.
+- **The ownership beat:** in-place mutation is the TRAP in Islands but the TOOL here — the grid IS
+  the infection state, so the mutation carries the answer's own semantics. Know why the same move flips.
+- **Repo echoes:** the lease rule inverted (N replicas' sweeps = unwanted multi-source; the lease makes
+  one source per tick); "minutes to fully rotten" = the queue-depth drain drill in graph clothing.

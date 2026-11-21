@@ -333,6 +333,9 @@ These have been established across many sessions. Break them and the user will c
 - **Job B (GenAI pillar):** `interview-prep/GENAI_STUDY.html` — 4 levels × 24 cards (foundations → core techniques → real systems → production), each card = easy-Hinglish description + inline-SVG diagram / table / dry-run (RRF, recall@k/MRR, cosine with real arithmetic) + an "interview mein bol" one-liner + a repo code anchor. Complements GENAI.md (role-shaped Q map) — this is the *study/revision* layer under it.
 - Pre-walk git hygiene: main, 0 behind origin (nothing to pull), 28→29 ahead; Rajat's untracked `anthropic-course/002_prompting_completed.ipynb` left alone (§3-13 reactive — awaits his trigger).
 
+**§3-14 Walk 73 — DSA #14: Rotting Oranges (multi-source BFS) — DONE 2026-11-22** (session #15 continued; DSA pillar):
+- **Job B:** `dsa/graphs/RottenOranges.java` — BFS-as-a-clock: all sources seeded at tick 0, frontier = the tick; minutes counted only-when-something-rots (lone `{2,1}`=1 off-by-one pinned); unreachable fresh ⇒ -1 via up-front count; `{2,1,1,1,2}`=2-not-4 assert IS the multi-source point; 200×200 levels=Manhattan assert. **The ownership beat:** in-place mutation = trap in Islands, tool here (the grid IS the state). `java -ea` ALL GREEN; hub → 14 solved.
+
 **§3-14 Walk 72 — LLD Card 12: "how do you make this testable?" — DONE 2026-11-22** (session #15 continued; LLD pillar, rotation due; backlog item struck):
 - **Job B:** LLD.md **Card 12** — the five seams, all shipped: clock seam (breaker/queue/bucket/insights/webhook-verifier), boundary seam (embed_fn/llm — zero-secret CI as the dividend), lifecycle seam (walk-70 `run_forever` + the mocked-PTM Java twin), shared-state hygiene (autouse resets; walk-52's cleanup-list-is-a-contract), and **mock-physics-must-match-prod-physics** (the walk-29 constant-vector false-hit war story). Probes: Testcontainers-vs-targeted-live-evidence; what NOT to mock; the coverage trap-Q.
 
