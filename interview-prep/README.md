@@ -66,7 +66,7 @@ When a pillar file would just duplicate a STUDY entry, **link to it** instead of
 |---|---|---|---|
 | FDE | ✅ anchor + S1–S6 drafted (S6 = the SLA sheet, walk 66) + the embed QUINTET (runbook/cost model/demo/runsheet/SLO) | solid | 2026-11-22 |
 | GenAI | ✅ topic map + LangChain Rosetta + cards (incl. structured-outputs ladder, w69) + **`GENAI_STUDY.html`** (basics→advanced, **30 cards** — w74 added structured-outputs: the 4-rung ladder + "schema sach nahi batata") | solid | 2026-11-22 |
-| HLD | ✅ H1–H16 walkthroughs (H13 readiness-extended w65) + all 3 estimation drills (queue-depth, p99, token-cost) | solid | 2026-11-22 |
+| HLD | ✅ H1–H19 walkthroughs (H17 zero-downtime deploy, H18 DB-scaling ladder, H19 front door) + all 3 estimation drills | solid | 2026-11-22 |
 | LLD | ✅ pattern catalog (+Facade) + Cards 1–14 (CHM, rate limiter, scheduled jobs, cache, webhook receiver, SOLID, idempotent consumer, ops levers, audit log, state machines, flaky-API wrapper, testability, list-endpoint, notification system) | solid | 2026-11-22 |
 | DSA | ✅ plan + pattern list | **16 solved** (LRU; Top-K; Hit Counter; Hash Ring; Bloom; Intervals ×2; Rotated Search; Daily Temperatures; Group Anagrams; Reverse + Floyd; Kth Largest; Islands; Course Schedule; Rotten Oranges; LC3 window; Subarray Sum = K — Java, run-verified; 8 patterns open) | 2026-11-22 |
 

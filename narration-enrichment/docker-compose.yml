@@ -13,6 +13,11 @@ services:
       - ./data:/app/data
     environment:
       - DATABASE_URL=sqlite:///./data/narration_enrichment.db
+      # Walk 79/85 — deploy identification: stamp the build so
+      # GET /ops/version answers with THIS checkout's sha. Launch with
+      #   GIT_SHA=$(git rev-parse --short HEAD) docker compose up
+      # (the runsheet does this); unset = the honest "unknown".
+      - GIT_SHA=${GIT_SHA:-unknown}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s

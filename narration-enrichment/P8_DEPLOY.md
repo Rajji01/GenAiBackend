@@ -30,7 +30,8 @@ matter: each phase has its own "green = proceed" gate.
 ## Phase 1 — quota-only legs (no AWS, no teardown; stop anytime)
 
 Run from `narration-enrichment/`, API up (`uv run uvicorn narration_enrichment.main:app`
-or `docker compose up`), worker up for the async checks. **Each run costs real Gemini
+or `GIT_SHA=$(git rev-parse --short HEAD) docker compose up` — the stamp makes
+`GET /ops/version` answer with THIS checkout, walk 79/85), worker up for the async checks. **Each run costs real Gemini
 quota — free-tier is ~5/min, 20/day on generation: do these on separate days or on a
 paid key.** Every runner exits 1 below its threshold (fail-closed) — a red exit is a
 finding, not a crash.

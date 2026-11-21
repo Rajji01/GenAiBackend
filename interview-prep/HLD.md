@@ -506,6 +506,44 @@ H11 §scale, ConsistentHashRing.java, S5 tenancy.)*
 
 ---
 
+## H19 — "Design the front door" (drafted — §3-14 walk 85; the API-gateway question)
+
+*"N services, one public entry — what sits in front?"* The answer is a RESPONSIBILITY SPLIT,
+not a product name. What belongs AT the gateway vs IN the service, with this repo's shipped
+positions:
+
+**At the gateway (cross-cutting, identical for every service):** TLS termination (SECURITY.md
+honestly points here), routing/path mapping (the React dev-proxy IS a gateway stand-in —
+zero CORS changes to services, one origin for the browser), coarse volumetric protection
+(WAF/IP-level — the stuff that never needs business context), and request-id minting when
+absent.
+
+**In the service (needs business context — this repo deliberately keeps these here):**
+- **AuthN that means something**: the narration key resolves to an OWNER (sessions, disputes,
+  audit) — a gateway can check a key EXISTS, only the service knows what it owns.
+- **Admission control that knows cost**: the H16 ladder lives in the services because each
+  rung prices a different resource (LLM quota, saga work, Redis state) — a gateway rate limit
+  is one blunt rung, not the ladder.
+- **Correlation propagation**: the gateway can mint the id; only services can carry it across
+  outbox/queue/scheduled boundaries (the MDC fix).
+
+**The senior beats:** (1) **the gateway is a single point of failure AND of deploy** — its
+config changes need the same rigor as code (a bad route rule is a total outage; this is why
+"put everything in the gateway" loses); (2) **don't duplicate the check** — if the service
+must re-verify anyway (zero-trust), the gateway's copy is latency + drift, keep it coarse;
+(3) **BFF variant**: one gateway per CLIENT SHAPE (web/mobile) when response shaping diverges —
+named, not needed here (one client); (4) the evolution: dev-proxy → ALB path-routing (WEEK4's
+shipped Terraform) → managed gateway (quotas/keys at the edge — MCP's token bucket would
+MIRROR there, same two-tier shape as the 429 valve mirroring Gemini's quota).
+
+**Trap Q:** *"why not put the waiting room in the gateway?"* — the queue position is BUSINESS
+state (one number per client, Lua-atomic, TTL'd pass) and admission rate is a capacity
+decision made next to the thing it protects; the gateway can HOST the redirect, but the
+sequencer owns the state. *(Anchors: frontend/vite proxy, filter ladder @Order 1–4, ALB
+Terraform, SECURITY.md §7, H16.)*
+
+---
+
 ## HLD estimation drills (backlog — build one per walk)
 - ~~"**10k enrichments/day → token cost/month → which model where?**"~~ ✅ drafted below (walk 30).
 - ~~"**p99 latency budget** for the sync `/enrich` path — where does it go?"~~ ✅ drafted below (walk 30).
