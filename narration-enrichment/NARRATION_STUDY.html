@@ -1916,6 +1916,29 @@
     <p class="iq-hint">Hint: galat = drain ko correctness banana (power loss/OOM/SIGKILL drain nahi puchte). Sahi layering: crash-safety PEHLE (claim-by-CAS + stale-PROCESSING→FAILED sweep + idempotent re-run) — drain uske UPAR cost/latency optimization (attempt nahi jalta, 1800s sweep cliff nahi). Grace period ≥ longest work unit, warna unit checkpoint kare (job row ka status checkpoint hai — chunk-level nahi, job-level; honest granularity). H17 mein poora deploy sequence.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w71">
+    <h3>§3-14 · W71 — SECURITY.md (the questionnaire answer sheet)</h3>
+    <span class="iq-anchor">files: <code>SECURITY.md</code>, <code>interview-prep/FDE.md</code> S7</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Posture</span>
+    <p class="iq-question"><strong>Q1.</strong> "Missing key aur wrong key dono SAME 401 body dete hain" + "not-there aur not-yours dono same 404" — ye do rules kaunse attack class ko marte hain? Ek concrete attacker-move batao jo in rules ke bina possible tha.</p>
+    <p class="iq-hint">Hint: oracle elimination (enumeration). Bina rule: 401-vs-403 difference se attacker valid key prefixes confirm karta; 404-vs-403 se resource IDs enumerate karta ("dispute 123 exist karta hai, bas mera nahi hai" — IDOR recon). Same-response = zero information leak per probe.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Secrets</span>
+    <p class="iq-question"><strong>Q2.</strong> "CI holds zero repository secrets" — ye kaise possible hua, aur iska walk-29 ke `.env` boot-kill bug se kya rishta hai? (Hint: dono ek hi design decision ke do faayde hain.)</p>
+    <p class="iq-hint">Hint: suite har provider boundary mock karti hai → test run ko koi key chahiye hi nahi → workflow jo key hold nahi karta wo leak nahi kar sakta. Walk-29 rishta: conftest placeholder + `extra="ignore"` ne "no key on a fresh machine" ko first-class citizen banaya — wahi property CI ko zero-secret banati hai. Ek decision (mock the boundary), do dividends (portability + CI security).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator section</span>
+    <p class="iq-question"><strong>Q3.</strong> Security review mein "what we do NOT do" section pehle kyu rakhte ho? Aur LLM-specific section mein "structural vs probabilistic defense" ka distinction samjhao — human gate teen layers mein structural kaise hai, prompt-level "please don't approve disputes" kyu nahi?</p>
+    <p class="iq-hint">Hint: (a) reviewer = professional skeptic; self-named gaps = credibility transfer — baaki answers pe interrogation hat jaati hai; aur har named gap ke saath trigger/upgrade hai (rotation jab policy maange, Redis jab multi-replica). (b) Probabilistic = model se request (injection se haar sakta); structural = wo action REPRESENT hi nahi ho sakta: schema Literal approve construct nahi kar sakta + invented tool audited-noop + AST tripwire source pin karta hai. Injection prompt jeet sakta hai, type system nahi.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

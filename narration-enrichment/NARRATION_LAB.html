@@ -386,6 +386,7 @@
       <a class="nav-link" href="#walk-w65"><span class="nav-tag">W65</span>Readiness probe (/health/ready)</a>
       <a class="nav-link" href="#walk-w66"><span class="nav-tag">W66</span>SLO.md — the SLA sheet</a>
       <a class="nav-link" href="#walk-w70"><span class="nav-tag">W70</span>Worker graceful shutdown</a>
+      <a class="nav-link" href="#walk-w71"><span class="nav-tag">W71</span>SECURITY.md — the answer sheet</a>
     </div>
 
     <div class="nav-group">
@@ -4185,6 +4186,34 @@ refusal-budget clause · no-accuracy-SLA clause · suite untouched (doc walk)</d
 
       <div class="terminal">preset-shutdown → zero claims (session factory kabhi call nahi hua) ✔
 SIGTERM mid-job → job DONE + acked, phir exit ✔ · test_worker 16/16 ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w71">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W71</span>
+        <span class="day-title">SECURITY.md — questionnaire ka jawab jo tests cite karta hai</span>
+      </div>
+      <span class="day-files">SECURITY.md (doc walk) · FDE.md S7</span>
+
+      <p style="font-size:14.5px;"><strong>Scenario:</strong> pilot se pehle customer ki security team 40-row
+      questionnaire bhejti hai. <strong>Walk 71 ka jawab-sheet:</strong> har row shipped code YA shipped test
+      cite karti hai — smoke paanch 401 assert karta hai, MCP barrage har table unchanged assert karta hai,
+      earned-citations dono surfaces pe regression-tested. <strong>LLM-specific section hi separator hai:</strong>
+      model = apne hi system ke andar untrusted component — data-framing, citations code se overwrite, teen-layer
+      structural human gate (Literal schema / audited-noop / AST tripwire). Aur <strong>"what we do NOT do"
+      meeting mein PEHLE</strong>: TLS proxy ka kaam, key rotation named-not-built, regex-not-DLP, in-process
+      limits instance-per-customer tenancy se justified — apne gaps khud naam lo to reviewer interrogate karna
+      band karke consult karna shuru karta hai.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — "how do you handle a security review?"</div>
+        <p>Claim vs answer ka farq: answer wo hai jo reviewer VERIFY kar sake. "Har row ek test hai jo tum
+        chala sakte ho" — ye sentence security review ko adversarial se collaborative bana deta hai. Aur
+        drift bhi pakda jaata hai: page jo tests cite karta hai, chupke se jhooth nahi bol sakta.</p>
+      </div>
+
+      <div class="terminal">SECURITY.md: 7 sections, har row code/test-cited · "NOT do" list = trust move
+suite untouched (doc walk) · embed artifact family: demo/runbook/cost/runsheet/SLO/security</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

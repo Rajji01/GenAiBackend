@@ -234,6 +234,32 @@ The FDE answer (the full sheet is `SLO.md` — the embed quartet's fifth page: *
 every signed number already measurable from shipped endpoints (`/metrics`, `/ops/*`, access logs)
 is what makes the customer's SRE team stop fighting you.
 
+### S7 — "the security questionnaire arrives" (shipped — `narration-enrichment/SECURITY.md`, walk 71)
+
+> *Before the pilot, the customer's security team sends the 40-row questionnaire. The sales
+> engineer panics. What do you send back, and what wins the review?*
+
+1. **Answers that cite code, not policy prose.** Every row in `SECURITY.md` points at a shipped
+   mechanism or a shipped TEST (the smoke asserts five 401s; the MCP barrage asserts every
+   table unchanged; earned-citations is regression-tested on both surfaces). A security team
+   can VERIFY these — that's the difference between an answer and a claim.
+2. **The LLM-specific section is what they can't get elsewhere**: the model as an untrusted
+   component — data-framing, earned-citations-overwritten-in-code, the three-layer structural
+   human gate (schema Literal / audited-noop tool / AST tripwire). Most vendors answer the
+   OWASP questions; almost none can answer "what happens when your model lies or is injected" —
+   having a STRUCTURAL answer is the separator.
+3. **The "what we do NOT do" section goes first in the meeting.** No TLS here (proxy's job), no
+   key rotation lever yet (named + trigger), regex-not-DLP PII, in-process limits justified by
+   the instance-per-customer tenancy (S5). Security reviewers are professional skeptics: the
+   vendor who names their own gaps stops being interrogated and starts being consulted.
+4. **The reusable move**: this is the embed artifact pattern again — the questionnaire answered
+   ONCE as a living page beats answering it per-customer from memory (and drift between what
+   you said and what's deployed is itself a finding; a page that cites tests can't drift
+   silently).
+
+**The one-liner:** *"we treat the model as untrusted code inside our own system — and every row
+of that answer is a test you can run."*
+
 ## Compliance / data-residency (shipped — `pii.py`)
 **The question a fintech customer asks first:** "when you send our statements to a third-party LLM,
 does our customers' card/account/PAN data go with it — to the model, your vector store, your logs?"

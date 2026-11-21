@@ -316,6 +316,14 @@ separately from failures**, async signed on 202+durability ("zero silent loss"),
 policy, no supplier out-promising, and quality as an eval-gated process instead of an accuracy
 SLA.
 
+## Reviewing it — the security answer sheet (walk 71)
+
+[`SECURITY.md`](SECURITY.md) — the customer security-questionnaire answers, every row citing
+shipped code or a shipped test: PII-before-everything data flow, timing-safe auth +
+existence-hiding, the LLM-as-untrusted-component section (data-framing, earned citations,
+the structural human gate, read-only tool blast radius), MCP's hardened-boundary story,
+zero-secret CI, audit trails — and the "what we do NOT do" list that wins the meeting.
+
 ## Click it — the Postman collection (walk 60)
 
 [`postman/`](postman/) — DEMO.md's self-serve twin: 17 requests in 5 folders with the quota
