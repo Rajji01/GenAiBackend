@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 84: hygiene close** — full suite **492/492** + booking Docker-free subset green (yml changes ke baad, exit 0); memory/hub synced walks 77–84. Session #15 total walks 53–84, zero 3-11 debt. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 83: bug-bank #1 full STAR** — exhausted-503-as-422 ki poori kahani rehearsable shape mein; one-liner: "wrapper jo failures homogenize kare wo status contract todta hai — cause chain pe classify karo." 3 STARs baki (ek per GenAI walk). Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 82: Postman 19 req + DSA #16 prefix sums** — ready+version collection mein (talk tracks ke saath); LC560: negatives sliding window ko STRUCTURALLY todte hain; `{0:1}` seed; **live-catch: count int-overflow hua 100k pe (assert fail → negative count)** — "answer quadratic ho sakta hai jab algorithm O(n) ho" lesson recorded, closed-form assert. 16 solved. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 81: LLD Card 14 — notification system** — spine (outbox→seam→idempotent consumer) hi hard half hai; poison/overload design inputs; send = Card 11 + (event_id,channel) dedup; what-vs-how split; unbuilt tiers triggers ke saath named. Cards 1–14. Local — say push anytime.
