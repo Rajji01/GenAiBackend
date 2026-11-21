@@ -314,6 +314,13 @@ guessed), `started_at` (process start) and `uptime_seconds`. Verify a rollout by
 `git_sha` to the release — "deploy succeeded" (CI) and "deployed code is running" (only the
 process can say this) are different claims.
 
+## Proving it — the pilot report (walk 80)
+
+[`PILOT.md`](PILOT.md) — the renewal page: success criteria agreed on day 1, each one a number
+a shipped endpoint already reports (works / accurate-on-their-data / cheap / operable), the
+week-1 tasks that make week 4 possible (label a golden set, snapshot the manual baseline,
+stamp the build), and the honest list of what four weeks cannot prove.
+
 ## Signing it — the SLO sheet (walk 66)
 
 [`SLO.md`](SLO.md) — what we'd contractually commit to and what we refuse to sign: per-surface

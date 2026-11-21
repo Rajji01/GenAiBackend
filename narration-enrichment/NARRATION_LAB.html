@@ -388,6 +388,7 @@
       <a class="nav-link" href="#walk-w70"><span class="nav-tag">W70</span>Worker graceful shutdown</a>
       <a class="nav-link" href="#walk-w71"><span class="nav-tag">W71</span>SECURITY.md — the answer sheet</a>
       <a class="nav-link" href="#walk-w79"><span class="nav-tag">W79</span>/ops/version — deploy ID</a>
+      <a class="nav-link" href="#walk-w80"><span class="nav-tag">W80</span>PILOT.md — prove it</a>
     </div>
 
     <div class="nav-group">
@@ -4243,6 +4244,34 @@ suite untouched (doc walk) · embed artifact family: demo/runbook/cost/runsheet/
 
       <div class="terminal">GET /ops/version → {"app":..., "git_sha":"unknown", "started_at":..., "uptime_seconds":...}
 401 w/o key ✔ · started_at stable, uptime monotone ✔ · test_api 25/25 ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w80">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W80</span>
+        <span class="day-title">PILOT.md — renewal numbers se hota hai, opinions se nahi</span>
+      </div>
+      <span class="day-files">PILOT.md (doc walk) · FDE.md S8</span>
+
+      <p style="font-size:14.5px;"><strong>Embed family ka saatwa page (ye RENEW karata hai):</strong> pilot
+      ke success criteria DAY 1 pe sign hote hain, aur har criterion ek number hota hai jo shipped endpoint
+      pehle se report karta hai — works (/stats, /ops/ingest), accurate-on-THEIR-data (week-1 mein unke ~20
+      transactions label karo → week 4 mein WAHI eval rerun = comparable number), cheap (/ops/llm + cache/dedup/
+      replay savings), operable (paged-vs-self-healed, zero silent loss). <strong>Week 1 hi week 4 banata
+      hai:</strong> golden set + manual baseline snapshot ("before" number baad mein unrecoverable) + build
+      stamp (/ops/version). <strong>Honest section deal close karta hai:</strong> 4 hafte scale/unlabeled-accuracy/
+      rare-event-ops prove NAHI kar sakte — har ek ki jagah design evidence (ladders, chaos tests, calibrated
+      judge) offer hota hai.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — "how do you prove a pilot worked?"</div>
+        <p>Measurement retro-fit nahi hota: criterion bina shipped source ke = week 4 mein opinion.
+        FDE discipline = day-1 pe criteria ko unhi endpoints pe utarna jo already measure karte hain —
+        isi liye observability "feature" nahi, RENEWAL infrastructure hai.</p>
+      </div>
+
+      <div class="terminal">PILOT.md: day-1 sheet · 4 value stories (sab shipped sources) · week-1 tasks
+honest "can't prove" section · suite untouched (doc walk)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

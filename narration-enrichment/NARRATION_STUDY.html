@@ -1962,6 +1962,29 @@
     <p class="iq-hint">Hint: (1) image push hui par pod pull/restart nahi hua → sha purana + uptime bahut bada; (2) rollout aadha — kuch replicas naye kuch purane → alag replicas se alag sha (LB ke peeche repeat curl); (3) process crash-loop ke baad PURANI image pe wapas gira (rollback/cache) → sha mismatch. Har case mein smoke 200 de sakta hai — sirf process ka self-report farq dikhata hai. H13 rung-3.5 samjho ise: zero-quota, ek curl.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w80">
+    <h3>§3-14 · W80 — PILOT.md (the renewal report)</h3>
+    <span class="iq-anchor">files: <code>PILOT.md</code>, <code>interview-prep/FDE.md</code> S8</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Measurement design</span>
+    <p class="iq-question"><strong>Q1.</strong> "Criterion bina shipped source ke renegotiate hota hai" — ye rule kyu? Ek example do: customer bolta hai "success = 95% accuracy on all traffic" — PILOT.md ke hisaab se isse kis measurable criterion mein badloge?</p>
+    <p class="iq-hint">Hint: jo measure nahi ho sakta wo week 4 mein opinion-fight banta hai. "All traffic accuracy" unlabeled pe unknowable (kaun judge karega?) → renegotiate: "week-1 labeled golden set (~20 unke transactions) pe eval pass-rate ≥ X, week 4 mein SAME set rerun" — comparable, auditable, unka data. Honest section mein likho: unlabeled accuracy = calibrated-judge process, blanket claim nahi.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The before number</span>
+    <p class="iq-question"><strong>Q2.</strong> Week-1 task "manual baseline snapshot karo" — ye 'unrecoverable later' kyu hai, aur value ka formula isके bina kyu toot jaata hai?</p>
+    <p class="iq-hint">Hint: value = delta (before − after). Pilot ke baad "before" ka data hota hi nahi — process badal chuki, log purane, yaadein biased ("itna bura nahi tha"). Week 4 mein sirf "after" bacha = absolute number bina comparison ke = VP ko story nahi. Baseline = week 1 ka 1-din ka kaam jo poore renewal ka denominator hai.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the embed family</span>
+    <p class="iq-question"><strong>Q3.</strong> Embed artifact family ab 7 pages hai (demo/runbook/cost/runsheet/SLO/security/pilot). Pattern kya hai jo saaton share karte hain — teen properties naam lo — aur "observability is renewal infrastructure" sentence ko defend karo.</p>
+    <p class="iq-hint">Hint: (1) har page ek customer-moment ka jawab hai (sell/run/bill/ship/sign/clear/renew); (2) har claim shipped code/endpoint/test pe khadi hai — verify-able, drift-proof; (3) har page mein honest "what we don't do/can't prove" section — bounded claims = believed claims. Defend: pilot ke chaaron value stories ops endpoints se aati hain (/stats, /ops/llm, /ops/cache, metrics) — wahi surfaces jo 3am debugging ke liye bane the, renewal ka evidence bhi wahi hain; ek investment, do payoffs.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

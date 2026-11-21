@@ -369,6 +369,30 @@ the talk track. **FDE framing:** a collection the customer's engineers can click
 you is how a demo survives your flight home — requests-as-documentation is the cheapest
 leave-behind that keeps selling.
 
+### S8 — "the pilot ends Friday — prove it worked" (shipped — `narration-enrichment/PILOT.md`, walk 80)
+
+> *Four weeks of pilot are ending. The champion needs ammunition for their VP; procurement
+> needs a reason to renew. What lands on the table?*
+
+1. **The criteria were agreed on DAY 1** — metric + shipped source endpoint + target + weekly
+   reader, per criterion. The FDE discipline: a criterion without a shipped measurement source
+   gets renegotiated into one that has it, before traffic flows. (Retro-fitting measurement in
+   week 4 is how pilots end in opinions.)
+2. **Four value stories, each from the customer's OWN instance**: works (`/stats`,
+   `/ops/ingest`), accurate-on-THEIR-data (week-1 labeled golden set → the SAME eval rerun in
+   week 4 — comparable numbers), cheap (`/ops/llm` + the cache/dedup/replay savings counters —
+   the cost model's variables, now filled with THEIR traffic), operable (paged-vs-self-healed,
+   zero silent loss).
+3. **Week 1 does the work week 4 needs**: label ~20 of their transactions, snapshot the manual
+   baseline (the "before" number is unrecoverable later), stamp the build (`/ops/version`).
+4. **The honest section closes the deal**: what 4 weeks CANNOT prove (scale, unlabeled-traffic
+   accuracy, rare-event ops) — each with the design evidence offered in its place. The vendor
+   who bounds their own claim is the one whose other claims get believed (S7's move, applied
+   to value instead of security).
+
+**The one-liner:** *"every number in this report comes from your own instance's endpoints, on
+your own data, tied to a build — and the last page says what it can't prove."*
+
 ## Shipping UPDATES to an embedded deployment (walk 75 — go-live's day-2 sibling)
 
 Go-live happens once; updates happen weekly, at a customer site, often with THEIR ops team
