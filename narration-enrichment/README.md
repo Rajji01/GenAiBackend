@@ -301,6 +301,14 @@ auth-gated routes WITHOUT a key → 401 (the posture survived deployment), /docs
 call, no embedding, no key — free to run in any room. **Live-verified against a real uvicorn:
 SMOKE GREEN.**
 
+## Click it — the Postman collection (walk 60)
+
+[`postman/`](postman/) — DEMO.md's self-serve twin: 17 requests in 5 folders with the quota
+honesty in the folder names (1/3/4/5 are FREE — wiring, insights incl. the digest, MCP incl.
+the refused hostile call, ops; folder 2 is the only one that spends, and its three requests
+ARE the cost story: one real call → idempotent replay → the cache counter moving). Import the
+collection + Local environment, paste a key from `scripts/create_api_key.py`, click through.
+
 ## Deploying it — the go-live runsheet
 
 **[`P8_DEPLOY.md`](P8_DEPLOY.md)** (P8 D4) — every accumulated live/cloud leg in one

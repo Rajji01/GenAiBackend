@@ -303,6 +303,13 @@ embeds die — a runsheet whose every step names its doc, its cost, and its gate
 difference between "deployment day" and "deployment week". The closing contract is the
 interview line: *"when every box is ticked, nothing in the platform is authored-but-never-run."*
 
+**The self-serve twin, track B (walk 60):** narration now has its own collection
+(`narration-enrichment/postman/` — 17 requests, 5 folders) with the quota honesty BUILT INTO the
+folder names: folders 1/3/4/5 are FREE (wiring, insights, MCP incl. the refused hostile call,
+ops), folder 2 is the only one that spends — and its three requests ARE the cost story (one real
+call → the idempotent replay → the cache counter moving). The customer's engineer can run the
+whole demo except one LLM call without asking anyone's permission — which is the point.
+
 **The self-serve twin (walk 45):** the ticketing Postman collection is the demo script's
 hands-on sibling — every guard is a RUNNABLE drill (429 bucket, signed webhook + the walk-34
 `duplicate_event` replay, the walk-43 waiting-room queue), each request's description carrying

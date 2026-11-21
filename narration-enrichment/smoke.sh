@@ -37,8 +37,10 @@ echo "smoke: ${BASE_URL}"
 check "health"                         200 "/health"
 check "stats (DB read, open by P1)"    200 "/stats"
 check "auth posture: insights w/o key" 401 "/insights/recurring"
+check "auth posture: digest w/o key"   401 "/insights/digest"
 check "auth posture: ops w/o key"      401 "/ops/cache"
 check "auth posture: jobs w/o key"     401 "/jobs/smoke-probe"
+check "auth posture: metrics w/o key"  401 "/metrics"
 check "openapi docs"                   200 "/docs"
 
 if [ "$fail" -ne 0 ]; then
