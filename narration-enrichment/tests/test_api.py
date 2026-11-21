@@ -98,6 +98,29 @@ def test_health_check():
     assert response.json() == {"status": "ok"}
 
 
+def test_readiness_is_200_when_db_answers():
+    # Walk 65 — readiness checks the DB (SELECT 1) and nothing priced.
+    response = client.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "db": "ok"}
+
+
+def test_readiness_is_503_when_db_is_unreachable(monkeypatch):
+    # Walk 65 — a dead DB must flip readiness to 503 (take me out of
+    # rotation) while liveness stays 200 (restarting fixes nothing).
+    import narration_enrichment.db as _db
+
+    def _boom():
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(_db, "SessionLocal", _boom)
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json() == {"status": "not_ready", "db": "unreachable"}
+    # liveness is UNAFFECTED — the two probes answer different questions
+    assert client.get("/health").status_code == 200
+
+
 def test_response_carries_a_generated_correlation_id_when_none_was_sent():
     response = client.get("/health")
     correlation_id = response.headers.get("X-Correlation-Id")

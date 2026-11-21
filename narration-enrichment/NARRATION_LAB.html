@@ -383,6 +383,7 @@
       <a class="nav-link" href="#walk-w52"><span class="nav-tag">W52</span>Idempotency-key TTL</a>
       <a class="nav-link" href="#walk-w54"><span class="nav-tag">W54</span>Insights digest (capstone)</a>
       <a class="nav-link" href="#walk-w63"><span class="nav-tag">W60+63</span>Postman twin + rewrite gate</a>
+      <a class="nav-link" href="#walk-w65"><span class="nav-tag">W65</span>Readiness probe (/health/ready)</a>
     </div>
 
     <div class="nav-group">
@@ -4098,6 +4099,33 @@ Netflix recurring+stopped dono mein · Fresh Gym new mein · guard flag true ✔
 
       <div class="terminal">postman: 17 requests JSON-valid · smoke 8 checks syntax-OK
 --rewrite: channels × {raw, _rw} side-by-side · 9 eval tests + full 485/485 ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w65">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W65</span>
+        <span class="day-title">GET /health/ready — liveness aur readiness alag SAWAL hain</span>
+      </div>
+      <span class="day-files">main.py /health/ready · smoke.sh 9 checks · test_api.py 21→23</span>
+
+      <p style="font-size:14.5px;"><strong>Problem:</strong> ab tak ek hi <code>/health</code> tha jo kuch check
+      nahi karta — jaan-boojh kar (liveness jo DB poke kare = DB blip → restart storm). Lekin load balancer ka
+      sawal alag hai: "is instance ko traffic BHEJU?" <strong>Walk 65:</strong> <code>GET /health/ready</code> —
+      ek <code>SELECT 1</code>, DB jawab de to 200, na de to 503 (rotation se bahar). <strong>Design decision jo
+      interview mein bina puche bolna hai:</strong> LLM provider readiness mein DELIBERATELY nahi hai — provider
+      down hone pe bhi instance reads/insights/replay/MCP serve karta hai aur breaker priced paths ko per-request
+      degrade karta hai; provider ko readiness mein daalna matlab har provider blip = orchestrator eviction storm.
+      Rule: readiness mein sirf wo dependency jiske bina instance ko KOI traffic milne ka matlab nahi.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — "what goes in a readiness probe?"</div>
+        <p>Liveness gates RESTARTS (process zinda? kuch mat check karo), readiness gates TRAFFIC (sirf wo
+        check karo jiske bina instance bekaar hai — yahan DB). Priced/external/breaker-guarded dependency
+        kabhi readiness mein nahi — uska degrade story request-path ka kaam hai, orchestrator ka nahi.</p>
+      </div>
+
+      <div class="terminal">GET /health/ready → 200 {"status":"ready","db":"ok"}
+DB down → 503 {"status":"not_ready"} · /health phir bhi 200 (alag sawal) · test_api 23/23 ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

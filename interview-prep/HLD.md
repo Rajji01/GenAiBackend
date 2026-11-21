@@ -289,10 +289,18 @@ question, and conflating them causes real outages. All four rungs are shipped in
    Deliberately checks NOTHING downstream: a liveness probe that queries the DB turns a DB
    blip into a restart storm (the orchestrator kills healthy processes that would have ridden
    it out). *(Anchor: narration `/health`; compose healthcheck polls exactly this.)*
-2. **Readiness/ordering — "can it take traffic / can dependents start?"** compose
-   `depends_on: condition: service_healthy` — the walk-38 worker waits for the healthy API so
-   schema creation has one owner. In K8s terms: readiness gates traffic, liveness gates
-   restarts — different consequences, never one probe for both.
+2. **Readiness/ordering — "can it take traffic / can dependents start?"** Shipped TWICE:
+   compose `depends_on: condition: service_healthy` (the walk-38 worker waits for the healthy
+   API so schema creation has one owner) and, since walk 65, **`GET /health/ready`** — one
+   `SELECT 1` against the DB, 503 when it fails. In K8s terms: readiness gates traffic,
+   liveness gates restarts — different consequences, never one probe for both.
+   **The walk-65 design decision worth saying unprompted:** readiness checks the DB but
+   *deliberately NOT the LLM provider*. The DB down ⇒ this instance is useless, pull it from
+   rotation. The provider down ⇒ the instance still serves reads/insights/replay/MCP and the
+   breaker already degrades the priced paths per-request — wiring a priced, external, flaky
+   dependency into readiness turns every provider blip into an orchestrator eviction storm.
+   Rule of thumb: readiness lists the dependencies *without which this instance has no reason
+   to receive ANY traffic* — nothing more.
 3. **Smoke — "is the DEPLOYMENT wired?"** `smoke.sh`: a handful of requests proving the
    routes exist, the DB answers (`/stats`), and **the auth posture survived the deploy**
    (gated routes answer 401 without a key — a misdeployed config that disables auth passes

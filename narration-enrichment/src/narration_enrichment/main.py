@@ -697,6 +697,43 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/health/ready")
+def health_ready() -> Response:
+    # Walk 65 — liveness vs readiness are DIFFERENT questions. /health
+    # answers "is the process alive?" (checks NOTHING — restarting won't
+    # fix a dead dependency). /health/ready answers "should a load
+    # balancer send me traffic?" and checks exactly ONE thing: the DB,
+    # with the cheapest possible probe. The LLM provider is DELIBERATELY
+    # not checked: it's a priced, external, breaker-guarded dependency —
+    # a provider outage makes requests degrade per-request (open circuit
+    # -> fast 503s), it does NOT make this instance useless (reads,
+    # insights, replay, MCP all still work). Wiring the provider into
+    # readiness would turn every provider blip into an orchestrator
+    # restart/eviction storm — the health check itself becomes the
+    # outage amplifier (HLD H13's rung-1 lesson, inverted).
+    from sqlalchemy import text as _sql_text
+
+    from narration_enrichment.db import SessionLocal as _SessionLocal
+
+    try:
+        db = _SessionLocal()
+        try:
+            db.execute(_sql_text("SELECT 1"))
+        finally:
+            db.close()
+    except Exception:
+        logger.warning("readiness_check_failed reason=db_unreachable")
+        return Response(
+            content=json.dumps({"status": "not_ready", "db": "unreachable"}),
+            status_code=503,
+            media_type="application/json",
+        )
+    return Response(
+        content=json.dumps({"status": "ready", "db": "ok"}),
+        media_type="application/json",
+    )
+
+
 # --- MCP arc Day 4: the HTTP transport (streamable-HTTP shape) -----------
 #
 # POST /mcp is the remote transport over the pure protocol core

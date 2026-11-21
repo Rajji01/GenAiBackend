@@ -333,6 +333,10 @@ These have been established across many sessions. Break them and the user will c
 - **Job B (GenAI pillar):** `interview-prep/GENAI_STUDY.html` — 4 levels × 24 cards (foundations → core techniques → real systems → production), each card = easy-Hinglish description + inline-SVG diagram / table / dry-run (RRF, recall@k/MRR, cosine with real arithmetic) + an "interview mein bol" one-liner + a repo code anchor. Complements GENAI.md (role-shaped Q map) — this is the *study/revision* layer under it.
 - Pre-walk git hygiene: main, 0 behind origin (nothing to pull), 28→29 ahead; Rajat's untracked `anthropic-course/002_prompting_completed.ipynb` left alone (§3-13 reactive — awaits his trigger).
 
+**§3-14 Walk 65 — NARRATION: `GET /health/ready` (liveness/readiness split) — DONE 2026-11-22** (session #15 continued; HLD pillar, rotation due):
+- **Job A:** `/health/ready` — one `SELECT 1`, 200/503; own `SessionLocal` (not `Depends(get_db)` — so the suite's dependency-override can't mask a DB-down simulation, and the probe uses the real engine). **The LLM provider is deliberately NOT in readiness** — breaker degrades priced paths per-request; provider-in-readiness = every blip an eviction storm (the health check as outage amplifier). `/health` unchanged (liveness checks nothing). smoke.sh 8→9 checks. 2 tests in existing test_api.py (21→23).
+- **Job B (HLD):** H13 rung-2 extended — readiness now SHIPPED code; the "readiness lists only the dependencies without which the instance deserves NO traffic" rule + the K8s liveness-gates-restarts/readiness-gates-traffic split.
+
 **§3-14 Walk 64 — 3-11 hygiene for w60+63 + full-suite confirm — DONE 2026-11-21** (session #15): combined LAB `walk-w63` card (W60+63: quota-honesty-as-folder-names + the cost-story trio; the gate as "eval-gated adoption: sentence → command") + STUDY `iq-walk-w63` 3 Qs (artifact design / gate-measures-the-real-lever / the reproducible-decision beat tying to P8's two-gate line). **Full suite re-confirmed 485/485.** No new 3-11 debt left in session #15.
 
 **§3-14 Walk 63 — walk-51's eval gate made RUNNABLE (`--rewrite`) — DONE 2026-11-21** (session #15; GenAI pillar, rotation due):

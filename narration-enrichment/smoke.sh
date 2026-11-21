@@ -34,7 +34,8 @@ check() { # check <name> <expected_status> <path>
 }
 
 echo "smoke: ${BASE_URL}"
-check "health"                         200 "/health"
+check "health (liveness)"              200 "/health"
+check "readiness (DB-checked)"         200 "/health/ready"
 check "stats (DB read, open by P1)"    200 "/stats"
 check "auth posture: insights w/o key" 401 "/insights/recurring"
 check "auth posture: digest w/o key"   401 "/insights/digest"

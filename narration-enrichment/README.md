@@ -296,10 +296,17 @@ delivery. Note: the app needs `GEMINI_API_KEY` from `.env` or the OS environment
 caught live during the walk-38 smoke run (this machine's `.env` has it commented out).
 
 **`./smoke.sh`** — the zero-quota wiring check (run it after any `up`, or
-`BASE_URL=... ./smoke.sh` against any deployment): /health 200, /stats 200 (DB read), three
-auth-gated routes WITHOUT a key → 401 (the posture survived deployment), /docs 200. No LLM
-call, no embedding, no key — free to run in any room. **Live-verified against a real uvicorn:
-SMOKE GREEN.**
+`BASE_URL=... ./smoke.sh` against any deployment): /health 200, /health/ready 200 (DB-checked),
+/stats 200 (DB read), five auth-gated routes WITHOUT a key → 401 (the posture survived
+deployment), /docs 200. No LLM call, no embedding, no key — free to run in any room.
+**Live-verified against a real uvicorn: SMOKE GREEN.**
+
+**Liveness vs readiness (walk 65):** `GET /health` answers "is the process alive?" and checks
+NOTHING (restarting won't fix a dead dependency). `GET /health/ready` answers "send me
+traffic?" with one `SELECT 1` — 503 when the DB is unreachable. The LLM provider is
+deliberately NOT in readiness: the breaker degrades priced paths per-request, and a provider
+blip must never become an orchestrator eviction storm. Point your load balancer / K8s
+`readinessProbe` at `/health/ready`, `livenessProbe` at `/health`.
 
 ## Click it — the Postman collection (walk 60)
 

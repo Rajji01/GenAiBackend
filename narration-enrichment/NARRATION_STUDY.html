@@ -1847,6 +1847,29 @@
     <p class="iq-hint">Hint: reproducibility — koi BHI (tu, reviewer, future-tu) wahi command chala ke wahi decision dubara le sakta hai; criterion runner mein hai to goalpost shift nahi hota; aur corpus BADLE to re-run = re-decision (adoption reversible evidence pe tiki hai, memory pe nahi). P8 rishta: wahi "evals gate releases" ka micro-version — yahan eval ek FLAG ko gate karti hai; dono mein gate deliberate, priced, fail-honest.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w65">
+    <h3>§3-14 · W65 — Readiness probe (/health/ready)</h3>
+    <span class="iq-anchor">files: <code>main.py</code> (/health/ready), <code>smoke.sh</code>, <code>tests/test_api.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> `/health/ready` apna session khud banata hai (`SessionLocal()`) instead of `Depends(get_db)` — aur test DB-failure ko `monkeypatch.setattr(_db, "SessionLocal", _boom)` se simulate karta hai. Trace karo: dono baatein kaise judi hain, aur `Depends(get_db)` use karte to test mein kya dikkat aati?</p>
+    <p class="iq-hint">Hint: route runtime pe `_db.SessionLocal` module attribute padhta hai → monkeypatch usi ko replace karta hai → route ke try/except mein RuntimeError girti hai → 503. `Depends(get_db)` hota to test-suite ka dependency-override (jo in-memory test DB deta hai) readiness ko BHI healthy bana deta — DB-down case simulate karna FastAPI override ke against ladna ban jaata.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · HTTP semantics</span>
+    <p class="iq-question"><strong>Q2.</strong> DB down hone pe `/health/ready` 503 deta hai lekin `/health` phir bhi 200 — test isi ko explicitly assert karta hai. Ye "inconsistency" feature kyu hai, bug kyu nahi?</p>
+    <p class="iq-hint">Hint: do probe, do consumer, do action. Liveness ka consumer = orchestrator restart-decision (process zinda hai, restart se DB theek nahi hota — 503 wahan = restart storm). Readiness ka consumer = load balancer routing-decision (traffic mat bhejo, instance ko zinda rehne do taaki DB wapas aate hi serve kare). Same status dono pe = ek consumer galat action lega.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the dependency list</span>
+    <p class="iq-question"><strong>Q3.</strong> "Readiness probe mein kya-kya check karoge?" — is platform ke liye poora jawab do: DB kyu HAAN, Gemini kyu NAHI, aur semantic-cache/Redis-jaisi optional dependency ka general rule kya hai? (Ticketing twin bhi naam lo.)</p>
+    <p class="iq-hint">Hint: rule = "sirf wo dependency jiske bina instance ko koi traffic milne ka matlab nahi." DB ke bina SAB routes bekaar → check. Gemini ke bina reads/insights/replay/MCP chalte hain + breaker priced paths ko per-request degrade karta hai → readiness mein daalna = provider blip pe eviction storm (health check khud outage amplifier). Optional/degradable deps (cache, Redis) kabhi nahi — unka degrade-not-fail story request path mein shipped hai. Ticketing twin: notification-service ka Redis health indicator OFF by default (walk 20) — wahi rule, Java mein.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>
