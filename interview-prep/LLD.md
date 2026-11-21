@@ -379,6 +379,38 @@ the right number of audit tables is the number of distinct write-postures you ne
 
 ---
 
+### Card 10 — "Design a state machine" (§3-14 walk 61 — three shipped machines, one discipline)
+
+Every junior draws the circles-and-arrows; the interview is in the ENFORCEMENT. Three shipped
+machines, each adding one rule:
+
+| Machine | States | The rule it teaches |
+|---|---|---|
+| `Payment` (W3 + walk 12) | CREATED→AUTHORIZED→CAPTURED / FAILED / REFUND_PENDING→REFUNDED | **Named transitions only + guard ORDER is law**: `markFailed()` checks money-moved BEFORE terminal — reversed, REFUND_PENDING could silently flip to FAILED and erase a refund obligation (the walk-12 caught bug) |
+| `disputes` (P6) | OPEN→EVIDENCE_GATHERED→PROPOSED→APPROVED/REJECTED/ESCALATED | **A state can be a STRUCTURAL permission**: APPROVED is reachable only through the human route — the agent's schema cannot construct the transition (3-layer proof incl. the AST tripwire) |
+| `ingest_jobs` (P4) | QUEUED→PROCESSING→DONE/FAILED/DEAD (+ walk-35 un-park) | **The status column can BE the lock**: claim = one CAS UPDATE whose WHERE lists legal source states — dedup, concurrency control, and the transition rule in a single statement |
+
+**The enforcement ladder (say it bottom-up):**
+1. **Methods, not setters** — `markCaptured()`, never `setStatus(...)`: the transition rule
+   lives WITH the transition; a setter is a state machine on the honor system.
+2. **Illegal transitions THROW** (with an actionable message — "already CAPTURED; use the
+   refund path"): silence is how money bugs hide.
+3. **Terminal states are sticky** — define `isTerminal()` once; every mutator consults it.
+4. **DB-level CHECK constraint on the status column** — a typo'd state string fails at write
+   time, not as a row the sweep silently never matches (jobs + disputes both ship this).
+5. **Concurrent transitions = CAS**, not read-modify-write: `UPDATE ... WHERE status IN
+   (legal_sources)` — zero rows touched means someone else won; that's an answer, not an error.
+
+**The probes:** *"who may trigger each transition?"* (dispute's human gate — actor is part of
+the transition's signature); *"what does a crash between decide and act leave?"* (P6's
+checkpoint-then-execute: the intention row tells you); *"history?"* (every machine here pairs
+with an append-only log — Card 9; the state row is the PRESENT, the log is the PAST).
+**Trap Q:** "why not a generic state-machine library?" — the rules above are 30 lines per
+entity and each machine's hard part is DOMAIN (guard order, the human gate), which a library
+can't know; the library earns its place at ~dozens of machines or runtime-configurable flows (§3-7).
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
