@@ -575,6 +575,45 @@ notify) — the outbox exists precisely because this shortcut fails both ways.
 
 ---
 
+### Card 15 — "Design an ID generator" (§3-14 walk 87 — five ID types already shipped, each for a reason)
+
+**The prompt:** *"we need unique IDs — design the generator."* The counter-question that shows
+seniority: **unique for WHOM, minted by WHOM, and does ordering matter?** This repo ships five
+different answers because those answers differ:
+
+1. **Random, server-minted (UUIDv4)** — chat sessions, disputes, ingest jobs. No coordination,
+   no information leak (a sequential id leaks volume and invites enumeration — the
+   existence-hiding 404s would be half-defeated by guessable ids). Cost: 128 bits, no ordering,
+   index-page scatter at serious write rates (name time-ordered UUIDv7 as the fix).
+2. **Content-derived (checksum)** — policy ingest identity. The ID IS the dedup: same bytes,
+   same id, idempotent re-ingest with zero stored state. Use when "same thing again" must be
+   detectable without asking anyone.
+3. **Client-minted (Idempotency-Key, event_id)** — the ONLY party who knows "this is the same
+   attempt" is the one retrying; the server minting it would be a contradiction. Design burden
+   shifts to validation (key reuse with a different body = 422) and retention (walk-52 TTL).
+4. **Foreign/reference (gateway_ref)** — someone else's ID stored for correlation; never
+   assume its format, never mint lookalikes (`unknown_ref` handling exists BECAUSE their id
+   arrives before our commit sometimes).
+5. **DB sequence (auto-increment PKs)** — internal rows where locality and JOIN cheapness win
+   and the id never leaves the system. The rule: sequences INSIDE, opaque ids AT the boundary
+   (and the walk-29 pagination tiebreaker shows even internal sequences earn contract duties).
+
+**The distributed question ("snowflake?"):** sequence needs coordination across nodes →
+snowflake-style = timestamp + node-id + per-node counter (sortable, coordination-free, but
+clock-skew and node-id assignment become YOUR problems — the consistent-hash ring's lesson:
+infrastructure you mint, you operate). This repo deliberately never needed it: UUIDs for
+boundary ids + single-writer DB for internal ones (§3-7 — name the rung, don't build it).
+
+**Probes:** *"why not auto-increment for session ids?"* (enumeration + volume leak + multi-node
+later); *"two clients send the same UUID?"* (collision ≈ never by math, but HOSTILE duplicates
+are an idempotency question, not a probability question — the PK race's winner-stays rule);
+*"sortable ids?"* (UUIDv7/snowflake — say what you'd pay: time leaks into the id). **Trap Q:**
+"one global ID service for everything?" — now every mint is a network hop with a SPOF, and the
+five jobs above WANTED different properties; the generator was never the design — the
+unique-for-whom table was.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
