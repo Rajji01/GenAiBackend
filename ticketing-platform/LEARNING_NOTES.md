@@ -284,4 +284,103 @@ actual bar interviews test.
 
 ---
 
-*Weeks 1 + 2 covered. Update this file at the end of each new week.*
+## Week 3 — payment, the outbox, and crash-shaped thinking
+
+Payment is a two-phase state machine (authorize → capture) with **named transitions only** —
+illegal moves throw, terminal states are sticky, and the money rule is absolute: CAPTURED's
+only exit is the refund path (walk 12 later proved why guard ORDER matters: the money-moved
+check must run before the terminal check, or REFUND_PENDING could be silently flipped to
+FAILED and a refund obligation erased). The outbox defeated the dual-write problem: state
+change + event row in ONE transaction, a poller publishes later — at-least-once by design,
+made safe by the consumer deduping on event_id (fast SELECT + the unique-constraint catch
+for the race). The recovery sweep is the janitor for crash windows the happy path can't see:
+dangling sagas get rolled back by their STATUS, not by guesswork.
+
+**Self-check:**
+- Why can't "publish the event, then commit the DB" (or the reverse) ever be made safe
+  without an outbox? Name both failure orderings.
+- The consumer dedups twice (SELECT, then constraint-catch). Which one is the fast path,
+  which one is correctness, and what exact race does the second one close?
+- A booking sits in PAYMENT_INITIATED forever. Walk the recovery sweep's decision for it,
+  and explain why the sweep never touches bookings younger than 2 minutes.
+
+## Post-review hardening — the §9 findings, shipped
+
+The Phase-1 architecture review (ROADMAP §9) didn't stay advice. The front door grew a
+ladder — correlation(1) → load-shed(2, total in-flight, 503) → per-client Redis+Lua token
+bucket(3, 429) → waiting room(4, sale-day arrival order) — **three guards, three different
+threats** (process survival / the scalper's loop / sequencing the honest crowd). Every
+scheduled job went replica-safe: the outbox poller claims rows with SKIP LOCKED (the row
+lock IS the lease, held only across a bounded batch), while the janitors take a
+`scheduler_locks` LEASE instead (they do HTTP per row — holding row locks across network
+I/O invites lock-timeout storms). Latent find of the arc: `protected @Transactional`
+self-invoked methods were proxy-bypassed — annotations that LIE are worse than none.
+
+**Self-check:**
+- Why do the janitors use a lease but the outbox uses row-claims? What property of each
+  job's WORK decides it?
+- The lease is 55s under a 60s tick. What does each of those two numbers protect against?
+- Two replicas, rate limiter in-process instead of Redis: what does the client actually
+  experience, and why is it worse than "a bit more traffic"?
+
+## The Redis arc — streams, cache-aside, the waiting room
+
+The EventBus became an interface (http | stream): Redis Streams brought consumer groups
+(work-split, not fan-out — a SECOND group fans out), PEL re-reads for crash recovery, XACK
+only AFTER the idempotent receive commits (ack-first = at-most-once), dead-consumer takeover
+(XPENDING idle > 30s → race-safe XCLAIM), and poison parking after N deliveries into a DLQ
+stream — **DLQ growth is the one thing that pages; everything else self-heals.** The
+availability cache is cache-aside with a single-flight fill lock (SETNX + own TTL as the
+lease) and delete-AFTER-commit invalidation; it can serve stale within TTL but can never
+oversell — truth lives at hold/confirm. The waiting room turned the flash-sale herd into a
+counter: one atomic Lua enter (one queue number per client, idempotent polling), a leased
+releaser bumping `wr:head` (controlled release — the backend ingests at ITS pace), a TTL'd
+pass the booking filter checks. Everything Redis fails OPEN here: these guards protect
+capacity, and shed is the in-process backstop Redis can't take down.
+
+**Self-check:**
+- XACK before vs after the DB commit — trace one crash in each ordering and name what's lost.
+- The fill lock has its own TTL and losers fall through to the DB after a bounded wait.
+  What failure does each half prevent?
+- Why does the waiting room clamp head to tail, and what does an un-clamped head hand to
+  the next entrant?
+
+## Money meets the outside world — webhooks, the event ledger, reconciliation
+
+The gateway webhook receiver verifies the RAW body (HMAC over `<ts>.<body>`, constant-time
+compare, ±300s replay window) BEFORE parsing; forged/stale/missing all get the same 401;
+authentic-but-weird gets ACKed and logged (gateways redeliver non-2xx forever). The
+`webhook_events` ledger (event_id PK) separates REDELIVERY from CONTRADICTION — a seen id
+acks as `duplicate_event` without touching the state machine, and `unknown_ref` is
+deliberately never recorded (recording a transient outcome would make the legit retry read
+as a duplicate forever). Reconciliation compares our books to the gateway's ledger daily
+(a DECORATOR records gateway successes; auditing ≠ moving money) and **reports, never
+auto-fixes** — a money contradiction pages a human.
+
+**Self-check:**
+- Why must signature verification run on the raw bytes, before JSON parsing? What breaks
+  if you parse first?
+- Name the three reconciliation discrepancy classes and which direction of money risk each
+  one carries.
+- Why would recording `unknown_ref` in the ledger be a bug and not extra safety?
+
+## Observability — from free metrics to the one line that pages
+
+Walk 49 took micrometer's facade (JVM/HTTP/pool metrics free, `/actuator/prometheus` on all
+four services); walk 55 added the numbers request metrics can't see: outbox lag (scrape-time
+COUNT; DB down = NaN gap, which IS the signal) and stream/DLQ lengths (Redis down = -1 —
+on an OPTIONAL intake, "unreadable" must stay distinct from "empty"). The dashboard ships as
+JSON with the H14 design: RED per service with refusals (429/503 = the guards WORKING) split
+from failures (5xx), p99 from real histogram buckets, and a red threshold AT DLQ=1. The
+runbook's "what self-heals" column is the don't-alert list.
+
+**Self-check:**
+- A gauge whose read fails: when is NaN-gap the right degrade and when is -1? Which one did
+  each of our two gauges pick, and why?
+- Why does one mixed "errors" line hide incidents? Give the flash-sale example.
+- `"[http.server.requests]"` — why the brackets, and what silently goes wrong without them?
+
+---
+
+*Weeks 1–4 + the hardening/Redis/webhook/observability arcs covered (caught up §3-14 walk 59).
+Update at the end of each arc — a revision file frozen two arcs back is debt, not docs.*

@@ -381,6 +381,39 @@ four scans are free.
 
 ---
 
+## H16 — "Design admission control, end to end" (drafted — §3-14 walk 59; five shipped limiters, one framework)
+
+"Rate limiting" questions are usually asked small and answered small. The senior answer is a
+FRAMEWORK: admission control is a LADDER of refusals, and each rung is chosen by **what it
+protects, who it refuses, and what it costs to ask**. This repo ships five rungs across two
+tracks — recite them as one system:
+
+| Rung | Shipped as | Protects | Refuses | Algorithm & why |
+|---|---|---|---|---|
+| In-process shed | narration H4 (8), booking `LoadShedFilter` (16) | THE PROCESS (threads/memory) | everyone past the cap, microseconds, 503 | semaphore/counter — must work when everything else is down; the backstop nothing external can take out |
+| Per-client budget | booking Redis+Lua bucket; MCP `token_bucket.py` | capacity from ABUSE | the greedy client only (429 + exact Retry-After) | token bucket — honest burst + bounded sustain matches the abuse shape; Redis Lua = one budget across replicas |
+| Upstream-quota mirror | narration `rate_limiter.py` (5/min window) | the PROVIDER relationship | callers beyond the hard external quota | sliding window — mirrors the quota's own shape; refusing locally is cheaper than a 429 from the vendor |
+| Queue valve | `INGEST_MAX_BACKLOG` 429 | the async pipeline's honesty | new work when the backlog can't be served | bounded queue — an unbounded queue in front of a 5/min worker is a promise you can't keep |
+| Sequencer | the waiting room (walk 43) | arrival-order FAIRNESS at demand ≫ capacity | nobody permanently — everyone, in order | counter + leased release — sequencing beats rationing for honest crowds |
+
+**The four questions that pick a rung (the framework to say):**
+1. **What breaks if this guard is missing?** (process death / bill / vendor ban / queue lie /
+   mob unfairness — different failures, different rungs.)
+2. **Who should feel the refusal?** everyone (shed), the abuser (bucket), the newcomer
+   (valve), no one permanently (waiting room).
+3. **What may the check cost?** the shed must be nanoseconds and in-process; the bucket may
+   afford a Redis hop — ORDER follows cost (cheap checks first: correlation → shed → bucket
+   → room; narration pins replay → shed → 429 → breaker).
+4. **Fail posture?** capacity guards fail OPEN (Redis down ≠ locked door; the shed backstops);
+   billing/quota gates fail CLOSED. Posture follows what the thing protects.
+
+**Trap Qs:** "why not one limiter with the union of the rules?" — the rungs differ in state
+locality (in-process vs shared), identity (global vs per-client), and posture; merging forces
+one choice on all. "Retry-After on which refusals?" — every 429/503 carries it, and the
+bucket's is EXACT arithmetic, not a guess. *(Anchors: LLD Card 2, H11 §7, RUNBOOK rows 4–6.)*
+
+---
+
 ## HLD estimation drills (backlog — build one per walk)
 - ~~"**10k enrichments/day → token cost/month → which model where?**"~~ ✅ drafted below (walk 30).
 - ~~"**p99 latency budget** for the sync `/enrich` path — where does it go?"~~ ✅ drafted below (walk 30).
