@@ -422,7 +422,48 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
 </div>
 
 <div class="card">
-  <h3><span class="qno">24.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
+  <h3><span class="qno">24.</span>Semantic cache — invalidation ladder + kill-switch (the hard 20%)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Cache banana easy tha (cosine ≥ 0.985 → stored answer, zero LLM spend); <b>taaza rakhna</b> asli kaam hai. Ladder: (1) <b>TTL</b> — time ka bound (168h: itna purana answer reuse mat karo); (2) <b>version-key bust</b> — GROUND TRUTH badla to sab bust (har policy ingest ke baad usse purane answers ineligible — ek timestamp compare, zero schema; deliberate OVER-invalidation kyunki false hit recompute se mehenga hai); (3) per-entry dependency tracking — mehenga end jo is scale pe kisi ko nahi chahiye. Aur har risky cheez ka <b>kill-switch</b>: <code>SEMANTIC_CACHE_ENABLED=false</code> = no-deploy OFF lever, state <code>/ops/cache</code> pe VISIBLE (jo switch padha na ja sake wo 3am ka mystery hai).</p>
+  <div class="dia"><svg viewBox="0 0 820 110" role="img" aria-label="invalidation ladder">
+    <rect class="box" x="10" y="35" width="200" height="40" rx="7"/><text x="110" y="60" text-anchor="middle">TTL (time bound)</text>
+    <rect class="box" x="300" y="35" width="230" height="40" rx="7"/><text x="415" y="54" text-anchor="middle">version-key bust</text><text x="415" y="70" text-anchor="middle" font-size="11">(corpus badla → sab bust)</text>
+    <rect class="box warn" x="620" y="35" width="190" height="40" rx="7"/><text x="715" y="54" text-anchor="middle">per-entry deps</text><text x="715" y="70" text-anchor="middle" font-size="11">(yahan mat jao §3-7)</text>
+    <path class="arrow" d="M210 55 H295"/><path class="arrow" d="M530 55 H615"/>
+  </svg></div>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Caching mein mushkil INVALIDATION hai: maine TTL (drift bound) + policy-version bust (corpus-state bound) liya, deliberately over-invalidate karta hoon kyunki ek false hit ek recompute se mehenga hai. Aur cache apne kill-switch ke saath ship hua — hamari suite ke constant mock-vectors ne 6 unrelated tests false-hit karaye the; fix test-hack nahi, PROD lever bana (ops 3am pe cache band kar sakta hai, deploy ke bina)."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>semantic_cache.py</code> (walks 3+25+29) · <code>/ops/cache</code> (`enabled`, `stale_skips`) · LLD Card 8 (OFF-switch taxonomy).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">25.</span>CI for an LLM system — tests gate commits, evals gate releases</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> "Model mocked hai to CI kya prove karta hai?" — <b>the cage, not the animal.</b> Gate 1 (har commit, free): deterministic tests jo model ke CHAROn-TARAF ka contract pin karte hain — auth posture, earned citations, budgets, breaker whitelist, human gate. Zero network/key/Docker ⇒ <b>CI mein zero secrets</b> (jo pipeline key hold nahi karti wo leak nahi kar sakti). Gate 2 (release pe, deliberate): priced, probabilistic EVALS — threshold + exit-1 fail-closed, judge pehle CALIBRATE hota hai. Evals ko PR-gate banao to CI flaky + slow + secret-holding + quota-bankrupt.</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Deterministic tests block merges; priced probabilistic evals block releases — dono gates milana dono ko todta hai. Green CI + terrible product possible hai — isi liye doosra gate exist karta hai, aur judge kisi ko gate NAHI karta jab tak labeled cases pe uska human-agreement na dikh jaye."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>.github/workflows/</code> (pehli hi run GREEN) · <code>P8_DESIGN.md</code> §3–4 · eval runners (exit-1 contract).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">26.</span>Query rewriting — retrieval-quality ladder (defend your rung)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> User conversational puchta hai ("us food wale ne kitna kaata??"), retrieval declarative match karta hai. Rung 1 <b>rewrite</b>: ek chhota LLM call sawaal ko keyword-bearing search text banata hai — sasta, DONO channels (dense + BM25) ko help. Rung 2 <b>HyDE</b>: fake ANSWER-document embed karo — mehenga, sirf dense. Rung 3 <b>multi-query + RRF</b>: N rewrites fuse — N× cost. Teen disciplines: rewrite sirf RETRIEVAL ko feed ho (prompt user ka ASLI sawaal rakhe — intent kabhi rewrite nahi hota), degrade-not-fail (rewrite mare to original text searche), aur <b>ships OFF</b> — flip tab jab APNA recall@k eval win dikhaye, blog ne bola isliye nahi.</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Maine rung 1 isliye banaya kyunki mere paas BM25 channel bhi hai jisko HyDE help nahi karta — aur adoption eval-gated hai: retrieval eval recall-win dikhaye to flag ON hota hai. Streaming ki tarah ye bhi contract decision hai: rewrite model ke SEARCH ko badalta hai, user ke QUESTION ko kabhi nahi."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>chat_service._rewrite_query</code> + <code>CHAT_QUERY_REWRITE</code> (walk 51) · <code>eval/run_eval_retrieval.py</code> (the gate).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">27.</span>Streaming is a CONTRACT decision — progress vs tokens vs args</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Teen alag streams, teen alag decisions: (a) <b>Progress events</b> (SSE: retrieval → thinking → tool-naam → final) — sasta, provider-agnostic, contract-safe; agentic surface ka default. (b) <b>Token streaming</b> — tab DISHONEST jab answer validated-structured ho aur citations/trail generation ke BAAD earn hote hon: tokens stream karna = unvalidated text bhejke phir contradict karna. (c) <b>Arg-streaming</b> (eager input streaming) — tool ke arguments live; Anthropic-specific, validation OFF (guard every parse), sirf tab jab args KHUD user-facing content hon. Plus SSE ka structural trap: status code PEHLE byte ke saath jaata hai — refusables stream se pehle, failures = terminal error EVENT on 200.</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Streaming UX decision nahi, contract decision hai: mera /chat progress stream karta hai tokens nahi, kyunki earned-citations rule generation ke baad chalta hai — jo text abhi earn nahi hua wo user ko nahi dikhna chahiye. Mid-stream error ka jawab transport ki property hai: 200 ja chuka hai, ab error EVENT hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>POST /chat/{id}/stream</code> (walk 42) · course L16 (eager input streaming + drift catch) · GENAI.md SSE card.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">28.</span>Zero-LLM AI features — the insights family (sabse sasta "AI")</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Enriched data jama hone ke baad sabse valuable features अक्सर <b>pure reads</b> hote hain: recurring (cadence), stopped (silence vs APNI cadence), duplicates (gap vs APNI cadence), new-payee (first canonical sighting). Teen design rules: (1) har signal <b>payee ke APNE rhythm ka ratio</b> hai, absolute threshold nahi (daily payee ka 2h gap noise, monthly ka alarm); (2) <b>false-positive budget hi design hai</b> — canonical identity (spelling-FP), day-one guard (cold-start-FP: "sab 40 payees naye!" bolne wala alert day-one pe trust kho deta hai), conservative floors; (3) <b>digest mein honesty flags propagate</b> hote hain — composition kabhi guarded-empty ko confident-empty mein launder nahi karti. Zero tokens, zero latency-risk, demo ka opener.</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "LLM ne data STRUCTURE kiya; uske baad ke best features DB reads hain — mera cost model isi liye kehta hai 'the cheapest AI features cost no tokens'. Aur alert design = false-positive design: jo claim data support nahi karta (amounts!) wo naam tak mein nahi aata — 'duplicate' nahi, 'rhythm-break signal'."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>insights.py</code> (walks 5/6/32/44/54) · <code>GET /insights/digest</code> · HLD H9+H15.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">29.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
   <table>
     <tr><th>Sawal</th><th>Ek-line jawab</th></tr>
     <tr><td>Hallucination kya hai?</td><td>Confident galat output — model probability complete kar raha hai, fact-check nahi; ilaaj: grounding (RAG) + earned citations + faithfulness eval, "prompt mein mana karna" nahi.</td></tr>
@@ -436,7 +477,7 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
   </table>
 </div>
 
-<p class="foot">Banaya: 2026-11-11 (§3-14 walk) · Anchors is repo ke asli code pe — padho, phir code kholo, phir khud ko explain karo. Bhai-style revision loop: card ka EASY WAY padho → diagram/dry-run apne haath se dobara banao → INTERVIEW MEIN BOL ko bina dekhe bolo.</p>
+<p class="foot">Banaya: 2026-11-11 · Refreshed: 2026-11-21 (walk 58 — cards 24–28: invalidation+kill-switch, two-gate CI, query-rewrite ladder, streaming-as-contract, zero-LLM insights) · Anchors is repo ke asli code pe — padho, phir code kholo, phir khud ko explain karo. Bhai-style revision loop: card ka EASY WAY padho → diagram/dry-run apne haath se dobara banao → INTERVIEW MEIN BOL ko bina dekhe bolo.</p>
 
 </div>
 </body>
