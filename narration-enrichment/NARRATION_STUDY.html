@@ -1893,6 +1893,29 @@
     <p class="iq-hint">Hint: probabilistic quality ka uptime-shaped number = unkeepable (corpus drift, model update, unlabeled traffic pe "sahi" kaun judge karega — walk-10 ka calibration rule: uncalibrated judge kisi ko gate nahi karta). Offer: eval-gated PROCESS commitment — golden sets + calibrated judge + fail-closed release gates + shared reports (keepable, auditable). Parallel: supplier pass-through — hamara SLA ≤ jo SLA hum khareedte hain; dono clauses ek hi honesty hain: "wo promise nahi jo hum control nahi karte."</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w70">
+    <h3>§3-14 · W70 — Worker graceful shutdown (SIGTERM drain)</h3>
+    <span class="iq-anchor">files: <code>worker.py</code> (run_forever, request_shutdown), <code>tests/test_worker.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> Idle sleep `time.sleep(poll_interval)` se `stop.wait(poll_interval)` kyu bana? Ek concrete deploy scenario batao jahan purana sleep dard deta — aur `wait()` ka return value yahan kyu ignore ho sakta hai?</p>
+    <p class="iq-hint">Hint: SIGTERM idle worker pe aaye to `time.sleep(10)` poora sota — har replica deploy mein 10s tak stall (×N replicas rolling mein). `Event.wait(timeout)` signal aate hi turant return karta hai. Return value (True=set/False=timeout) ignore theek hai kyunki agli loop condition `stop.is_set()` hi check karti hai — do jagah same decision duplicate mat karo.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Test design</span>
+    <p class="iq-question"><strong>Q2.</strong> Drain-contract ke do tests signals use hi nahi karte — ek preset Event + ek embed_fn jo mid-job Event set karta hai. Ye design kaise possible hua (kaunsa refactor), aur preset-test mein "session factory raises AssertionError" wali trick kya prove karti hai?</p>
+    <p class="iq-hint">Hint: loop `main()` se `run_forever(..., shutdown=event, session_factory=...)` mein extract hua — dono ab INJECTABLE hain (wahi injectable-clock pattern, ab lifecycle pe). Raising factory = "shutdown ke baad loop ne ek iteration bhi nahi liya" ka structural proof — flag-check ke timing pe assert karne se zyada strong: koi naya kaam CLAIM ho hi nahi sakta.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · drain vs crash-safety</span>
+    <p class="iq-question"><strong>Q3.</strong> "Humara worker graceful shutdown karta hai, isliye jobs safe hain" — is sentence mein kya galat hai? Is repo ka sahi layering batao, aur K8s `terminationGracePeriodSeconds` ka tumhare job sizes se kya contract hai?</p>
+    <p class="iq-hint">Hint: galat = drain ko correctness banana (power loss/OOM/SIGKILL drain nahi puchte). Sahi layering: crash-safety PEHLE (claim-by-CAS + stale-PROCESSING→FAILED sweep + idempotent re-run) — drain uske UPAR cost/latency optimization (attempt nahi jalta, 1800s sweep cliff nahi). Grace period ≥ longest work unit, warna unit checkpoint kare (job row ka status checkpoint hai — chunk-level nahi, job-level; honest granularity). H17 mein poora deploy sequence.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

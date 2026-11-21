@@ -422,6 +422,48 @@ bucket's is EXACT arithmetic, not a guess. *(Anchors: LLD Card 2, H11 §7, RUNBO
 
 ---
 
+## H17 — "Design a zero-downtime deploy" (drafted — §3-14 walk 70; every piece shipped)
+
+*"You deploy 3× a day. How does a deploy drop zero requests and lose zero jobs?"* The answer is
+a SEQUENCE, and each step exists in this repo:
+
+1. **Migrations run first, and they're backward-compatible.** Flyway `validate` + versioned
+   migrations (§3-10): the OLD code must run against the NEW schema during the overlap window —
+   so additive-only per deploy (add nullable column now, enforce/drop in a LATER deploy: the
+   expand/contract two-step; V3's nullable `failure_reason` is the shape). A migration the old
+   code can't live with makes "rolling" a lie.
+2. **New replica comes up, but takes traffic only on readiness.** `/health/ready` (walk 65) —
+   the LB adds the instance when the DB answers, not when the process starts. Liveness stays
+   separate (restart ≠ route).
+3. **Old replica drains, never dies mid-work.** SIGTERM → stop claiming, finish in-flight,
+   ack, exit (walk 70's `run_forever` drain contract). For the API half: LB stops sending
+   (readiness flips / deregistration delay), in-flight requests complete within the grace
+   period. **The honesty beat: drain is an optimization, not the correctness story** — a
+   SIGKILL at grace-period-end still self-heals (stale-PROCESSING sweep, idempotent consumers,
+   at-least-once outbox) — graceful drain just avoids burning retry attempts and latency cliffs
+   on ROUTINE deploys. Crash-safety first, drain on top.
+4. **Two versions overlap, so everything shared must tolerate both.** The replica-safety work
+   IS zero-downtime work: leased sweeps (one janitor per tick), SKIP-LOCKED outbox claims
+   (disjoint rows), idempotent consumers (a redelivery landing on the other version), config
+   defaults = old behavior (Card 8 — the new version's flags ship OFF).
+5. **Verify before declaring done.** smoke.sh against the new deployment (zero-quota, asserts
+   the 401 posture survived) — H13's ladder, run at step 5 not step 0.
+
+**Rollback is the same machine backwards:** old image + flags OFF + backward-compatible schema
+means rollback = deploy of the previous version, no migration down-scripts in the hot path
+(down-migrations on real data are where rollbacks die — expand/contract exists so you never
+need one in an emergency).
+
+**Trap Qs:** *"blue-green vs rolling?"* — same five steps, different overlap granularity
+(whole-fleet vs per-replica); the schema/drain/idempotency requirements are IDENTICAL, so
+build those first and the strategy becomes a dial. *"What about the worker's 30-min job?"* —
+grace period must cover the longest unit of work, or the unit must checkpoint (the job row's
+status IS the checkpoint); K8s `terminationGracePeriodSeconds` is a contract with your own
+job sizes. *(Anchors: `run_forever`/`request_shutdown`, `/health/ready`, Flyway V1→V3,
+`scheduler_locks`, smoke.sh, Card 8.)*
+
+---
+
 ## HLD estimation drills (backlog — build one per walk)
 - ~~"**10k enrichments/day → token cost/month → which model where?**"~~ ✅ drafted below (walk 30).
 - ~~"**p99 latency budget** for the sync `/enrich` path — where does it go?"~~ ✅ drafted below (walk 30).

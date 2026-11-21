@@ -301,3 +301,80 @@ def test_non_transient_api_error_code_goes_dead(db):
     outcome = process_one_message(db, queue, msg, embed_fn=_bad_request_embed, max_attempts=MAX_ATTEMPTS)
 
     assert outcome == JOB_DEAD
+
+
+# --- graceful shutdown (§3-14 walk 70) ----------------------------------------
+
+
+def test_run_forever_with_shutdown_preset_claims_nothing():
+    # The drain contract, half 1: once shutdown is requested, NO new
+    # work is claimed — a pre-set event means zero loop iterations, so
+    # the session factory must never even be called.
+    import threading
+
+    from narration_enrichment.worker import run_forever
+
+    stop = threading.Event()
+    stop.set()
+
+    def _forbidden_factory():
+        raise AssertionError("loop iterated after shutdown was requested")
+
+    run_forever(
+        InMemoryJobQueue(),
+        embed_fn=_ok_embed,
+        max_attempts=MAX_ATTEMPTS,
+        poll_interval_seconds=0.01,
+        sweep_interval_seconds=10_000,
+        sweep_stale_queued_seconds=10_000,
+        sweep_stale_processing_seconds=10_000,
+        session_factory=_forbidden_factory,
+        shutdown=stop,
+    )  # returning at all IS the assertion (no hang, no claim)
+
+
+def test_run_forever_finishes_the_inflight_job_before_exiting(db):
+    # The drain contract, half 2: a signal landing MID-JOB never kills
+    # the job — the in-flight work records its outcome and acks, THEN
+    # the loop exits. Simulated by an embed_fn that requests shutdown
+    # while the job is being processed.
+    import threading
+
+    from narration_enrichment.worker import run_forever
+
+    stop = threading.Event()
+    queue = InMemoryJobQueue()
+    job = _seed(db, content="B" * 600)
+    queue.send(job.id)
+
+    def _embed_then_shutdown(text: str) -> list[float]:
+        stop.set()  # the "SIGTERM arrived while working" moment
+        return FAKE_EMBEDDING
+
+    run_forever(
+        queue,
+        embed_fn=_embed_then_shutdown,
+        max_attempts=MAX_ATTEMPTS,
+        poll_interval_seconds=0.01,
+        sweep_interval_seconds=10_000,
+        sweep_stale_queued_seconds=10_000,
+        sweep_stale_processing_seconds=10_000,
+        session_factory=_TestSessionLocal,
+        shutdown=stop,
+    )
+
+    row = get_ingest_job(db, job.id)
+    db.refresh(row)
+    assert row.status == JOB_DONE  # finished, not abandoned mid-flight
+    assert queue.depth() == 0  # acked — no redelivery owed
+
+
+def test_request_shutdown_sets_the_module_event():
+    from narration_enrichment import worker
+
+    assert not worker._shutdown.is_set()
+    try:
+        worker.request_shutdown(signum=15)
+        assert worker._shutdown.is_set()
+    finally:
+        worker._shutdown.clear()  # module-level state: leave it clean

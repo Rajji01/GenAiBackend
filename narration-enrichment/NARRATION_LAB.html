@@ -385,6 +385,7 @@
       <a class="nav-link" href="#walk-w63"><span class="nav-tag">W60+63</span>Postman twin + rewrite gate</a>
       <a class="nav-link" href="#walk-w65"><span class="nav-tag">W65</span>Readiness probe (/health/ready)</a>
       <a class="nav-link" href="#walk-w66"><span class="nav-tag">W66</span>SLO.md — the SLA sheet</a>
+      <a class="nav-link" href="#walk-w70"><span class="nav-tag">W70</span>Worker graceful shutdown</a>
     </div>
 
     <div class="nav-group">
@@ -4155,6 +4156,35 @@ DB down → 503 {"status":"not_ready"} · /health phir bhi 200 (alag sawal) · t
 
       <div class="terminal">SLO.md: 5 SLIs (sab shipped surfaces se) · 4 surface classes · error-budget policy
 refusal-budget clause · no-accuracy-SLA clause · suite untouched (doc walk)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w70">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W70</span>
+        <span class="day-title">Worker graceful shutdown — SIGTERM pe drain, kabhi mid-job kill nahi</span>
+      </div>
+      <span class="day-files">worker.py run_forever/request_shutdown · test_worker.py 13→16</span>
+
+      <p style="font-size:14.5px;"><strong>Deploy ka sach:</strong> K8s/`docker stop`/systemd SIGTERM bhejte
+      hain, phir grace period, phir SIGKILL. Ab tak worker ka loop `while True` tha — kill hamesha "hard" tha.
+      <strong>Walk 70:</strong> `request_shutdown` (signal-handler shaped, directly callable — isliye testable
+      bina signals ke) ek `threading.Event` set karta hai; loop extract hua `run_forever` mein jo (a) event set
+      hote hi NAYA kaam claim karna band, (b) in-flight job apna outcome record + ack karke hi exit, (c) idle
+      sleep `stop.wait(interval)` hai — signal aate hi turant uthta hai, poora poll interval nahi sota.
+      <strong>Honesty beat:</strong> hard kill PEHLE se self-heal karta tha (stale-PROCESSING→FAILED sweep) —
+      drain correctness nahi, COST optimization hai: routine deploy ko retry attempt nahi jalana chahiye na
+      job ko 30-min sweep cliff pe park karna chahiye. Crash-safety pehle, drain uske upar.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — "what happens to in-flight work on deploy?"</div>
+        <p>Teen-layer jawab: (1) drain — SIGTERM pe naya kaam band, current poora; (2) grace period sabse
+        lambe work unit se bada ho (ya unit checkpoint kare — job row ka status HI checkpoint hai);
+        (3) SIGKILL pe bhi theek — sweep + idempotency net hai. "Graceful shutdown" jo crash-safety ki
+        JAGAH ho, wo bug hai; jo uske UPAR ho, wo engineering hai.</p>
+      </div>
+
+      <div class="terminal">preset-shutdown → zero claims (session factory kabhi call nahi hua) ✔
+SIGTERM mid-job → job DONE + acked, phir exit ✔ · test_worker 16/16 ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

@@ -621,6 +621,14 @@ on the first attempt. A recovery sweep repairs the crash windows:
 stale QUEUED hints re-sent, stale PROCESSING marked FAILED, FAILED
 re-armed up to `INGEST_MAX_ATTEMPTS` then DEAD.
 
+**Graceful shutdown (walk 70):** SIGTERM/SIGINT → the loop stops claiming new work, the
+in-flight job records its outcome and acks, then the process exits (the idle sleep is an
+interruptible `Event.wait`, so a signal never waits out a poll interval). Drain is a
+cost/latency optimization ON TOP of crash-safety, not instead of it — a SIGKILL still
+self-heals via the sweep; drain just means a routine deploy burns no retry attempt and parks
+nothing on the 1800s stale-PROCESSING cliff. Point K8s `terminationGracePeriodSeconds` above
+your longest single-job time.
+
 ### The queue
 
 `INGEST_QUEUE_URL` empty (default) = in-memory queue with SQS-shaped

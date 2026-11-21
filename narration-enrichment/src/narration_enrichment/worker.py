@@ -38,6 +38,8 @@ The loop's contract per message, in order:
 """
 
 import logging
+import signal
+import threading
 import time
 from datetime import datetime, timezone
 
@@ -259,7 +261,90 @@ def run_sweep(
     return actions
 
 
-def main() -> None:  # pragma: no cover - thin process wrapper over run_once
+# --- Graceful shutdown (§3-14 walk 70) ------------------------------------
+#
+# The drain contract: on SIGTERM/SIGINT the loop stops claiming NEW work
+# and exits after the in-flight job records its outcome and acks — never
+# mid-job. Why this matters even though a hard kill already self-heals
+# (stale-PROCESSING -> FAILED via the sweep): the kill path BURNS an
+# attempt and parks the job for up to sweep_stale_processing_seconds
+# (1800s) — a routine deploy should not spend retry budget or add a
+# half-hour latency cliff to whatever was mid-flight. Graceful drain is
+# a cost/latency optimization on top of crash-correctness, not a
+# replacement for it (the sweep stays the net).
+#
+# The flag is a threading.Event so the idle sleep is interruptible:
+# _shutdown.wait(poll_interval) returns the instant the signal lands
+# instead of finishing a full sleep (a 10s poll interval must not mean
+# "up to 10s of deploy stall per replica").
+
+_shutdown = threading.Event()
+
+
+def request_shutdown(signum: int | None = None, frame: object | None = None) -> None:
+    """Signal-handler shaped, but callable directly (tests, embedders)."""
+    logger.info("worker_shutdown_requested signum=%s", signum)
+    _shutdown.set()
+
+
+def install_signal_handlers() -> None:  # pragma: no cover - process wiring
+    # SIGINT = ctrl-C / compose stop fallback; SIGTERM = what K8s,
+    # `docker stop`, and systemd actually send. Both mean "drain".
+    signal.signal(signal.SIGINT, request_shutdown)
+    try:
+        signal.signal(signal.SIGTERM, request_shutdown)
+    except (OSError, ValueError, AttributeError):
+        # Non-main thread or an OS without SIGTERM delivery (Windows
+        # delivers it only via signal.raise_); SIGINT still covers dev.
+        logger.warning("worker_sigterm_handler_unavailable")
+
+
+def run_forever(
+    queue: JobQueue,
+    *,
+    embed_fn: EmbedFn,
+    max_attempts: int,
+    poll_interval_seconds: float,
+    sweep_interval_seconds: float,
+    sweep_stale_queued_seconds: float,
+    sweep_stale_processing_seconds: float,
+    idempotency_ttl_hours: float = 0.0,
+    session_factory=SessionLocal,
+    shutdown: threading.Event | None = None,
+) -> None:
+    """The worker loop, extracted from main() so the shutdown contract is
+    testable with injected fakes (no signals, no subprocess)."""
+    stop = shutdown if shutdown is not None else _shutdown
+    last_sweep = 0.0
+    while not stop.is_set():
+        db = session_factory()
+        try:
+            if time.monotonic() - last_sweep >= sweep_interval_seconds:
+                run_sweep(
+                    db,
+                    queue,
+                    stale_queued_seconds=sweep_stale_queued_seconds,
+                    stale_processing_seconds=sweep_stale_processing_seconds,
+                    max_attempts=max_attempts,
+                    idempotency_ttl_hours=idempotency_ttl_hours,
+                )
+                last_sweep = time.monotonic()
+            handled = run_once(
+                db,
+                queue,
+                embed_fn=embed_fn,
+                max_attempts=max_attempts,
+            )
+        finally:
+            db.close()
+        if handled == 0:
+            # Interruptible idle wait — returns early the moment a
+            # shutdown is requested.
+            stop.wait(poll_interval_seconds)
+    logger.info("worker_stopped reason=shutdown_requested")
+
+
+def main() -> None:  # pragma: no cover - thin process wrapper over run_forever
     from narration_enrichment.service import get_raw_client
 
     settings = get_settings()
@@ -268,32 +353,19 @@ def main() -> None:  # pragma: no cover - thin process wrapper over run_once
     def _embed(text: str) -> list[float]:
         return rag.embed_text(raw_client, text, task_type="RETRIEVAL_DOCUMENT")
 
+    install_signal_handlers()
     queue = get_queue()
     logger.info("worker_started poll_interval=%ss", settings.worker_poll_interval_seconds)
-    last_sweep = 0.0
-    while True:
-        db = SessionLocal()
-        try:
-            if time.monotonic() - last_sweep >= settings.sweep_interval_seconds:
-                run_sweep(
-                    db,
-                    queue,
-                    stale_queued_seconds=settings.sweep_stale_queued_seconds,
-                    stale_processing_seconds=settings.sweep_stale_processing_seconds,
-                    max_attempts=settings.ingest_max_attempts,
-                    idempotency_ttl_hours=settings.idempotency_ttl_hours,
-                )
-                last_sweep = time.monotonic()
-            handled = run_once(
-                db,
-                queue,
-                embed_fn=_embed,
-                max_attempts=settings.ingest_max_attempts,
-            )
-        finally:
-            db.close()
-        if handled == 0:
-            time.sleep(settings.worker_poll_interval_seconds)
+    run_forever(
+        queue,
+        embed_fn=_embed,
+        max_attempts=settings.ingest_max_attempts,
+        poll_interval_seconds=settings.worker_poll_interval_seconds,
+        sweep_interval_seconds=settings.sweep_interval_seconds,
+        sweep_stale_queued_seconds=settings.sweep_stale_queued_seconds,
+        sweep_stale_processing_seconds=settings.sweep_stale_processing_seconds,
+        idempotency_ttl_hours=settings.idempotency_ttl_hours,
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover
