@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 86: FDE S9 — unknown-format onboarding** — sample-first, format=adapter (core untouched = architecture ka test), idempotency = bina darr iteration, vocabulary = RAG+golden-set, unknowns = honest review list. S1–S9. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 85: compose GIT_SHA + HLD H19** — build stamp compose/runsheet mein wired (walk-79 loop complete); **H19 front door**: gateway-vs-service responsibility split (gateway coarse/identical cheezein, service ownership+cost-aware admission+correlation), SPOF-and-deploy beat, dev-proxy→ALB→managed evolution. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 84: hygiene close** — full suite **492/492** + booking Docker-free subset green (yml changes ke baad, exit 0); memory/hub synced walks 77–84. Session #15 total walks 53–84, zero 3-11 debt. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 83: bug-bank #1 full STAR** — exhausted-503-as-422 ki poori kahani rehearsable shape mein; one-liner: "wrapper jo failures homogenize kare wo status contract todta hai — cause chain pe classify karo." 3 STARs baki (ek per GenAI walk). Local — say push anytime.

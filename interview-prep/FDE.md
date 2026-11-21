@@ -393,6 +393,40 @@ leave-behind that keeps selling.
 **The one-liner:** *"every number in this report comes from your own instance's endpoints, on
 your own data, tied to a build — and the last page says what it can't prove."*
 
+### S9 — "their data is a format you've never seen" (walk 86 — the onboarding playbook)
+
+> *Day 2 at the customer. The "transaction narrations" turn out to be a nightly dump from a
+> 1996 core-banking system: fixed-width fields, bank-internal codes, three encodings in one
+> file. The demo corpus never looked like this. What's the playbook?*
+
+1. **Get a real sample FIRST, size the gap honestly.** Not the schema doc — 500 real rows
+   (PII-handled: redact at ingest is already the pipeline's first step, so the sample can flow
+   through the real `pii.redact()` path immediately). Most "unknown format" panics decompose
+   into: container format (fixed-width/CSV/XML — an adapter), field semantics (which column IS
+   the narration — a mapping), and vocabulary (bank-internal codes — the actual work).
+2. **Adapt at the EDGE, never in the core.** The pipeline's contract is "a narration string in,
+   structured JSON out" — write a thin extractor to that contract (the P2 chunker + walk-1
+   `normalize_narration` already absorb whitespace/control-char junk; the EnrichRequest door
+   422s garbage BEFORE spend). The core staying untouched is the architecture's test: a new
+   format is an adapter, not a fork — same rule as `PaymentGateway` adapters and the
+   `EventBus` seam.
+3. **Idempotency makes iteration SAFE.** Checksum-keyed ingest + in-batch dedup + idempotency
+   keys mean re-running the whole dump after every extractor fix costs nothing and corrupts
+   nothing — "re-ingest freely" is what makes format iteration fast at a customer site
+   (S2's ladder of custody doing onboarding work).
+4. **Their vocabulary becomes retrieval + evals, not prompt hacks.** Bank-internal codes
+   ("TRF/NEFT/ACH-RET") go in as policy docs / seeded examples so RAG grounds the model in
+   THEIR language (the P2 design reason, now a deployment move), and ~20 labeled rows become
+   the golden set (PILOT.md week-1 task) so "it understands our data" is a pass-rate by
+   Friday, not a feeling.
+5. **Say what stays unknown**: codes nobody can explain get enriched with honest low
+   confidence, not guessed mappings — surface them as a review list (the day-one-guard
+   instinct: a wrong confident answer on day 2 costs more trust than "these 40 codes need
+   your ops team's glossary").
+
+**The one-liner:** *"the format is an adapter, the vocabulary is retrieval + a golden set, and
+idempotency is what lets me iterate on your real dump all afternoon without fear."*
+
 ## Shipping UPDATES to an embedded deployment (walk 75 — go-live's day-2 sibling)
 
 Go-live happens once; updates happen weekly, at a customer site, often with THEIR ops team
