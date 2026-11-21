@@ -382,6 +382,7 @@
       <a class="nav-link" href="#walk-w51"><span class="nav-tag">W51</span>Query rewrite (retrieval)</a>
       <a class="nav-link" href="#walk-w52"><span class="nav-tag">W52</span>Idempotency-key TTL</a>
       <a class="nav-link" href="#walk-w54"><span class="nav-tag">W54</span>Insights digest (capstone)</a>
+      <a class="nav-link" href="#walk-w63"><span class="nav-tag">W60+63</span>Postman twin + rewrite gate</a>
     </div>
 
     <div class="nav-group">
@@ -4067,6 +4068,36 @@ TTL=24h → 25h-old purged, 1h-old stays, action counted ✔</div>
       <div class="terminal">pytest tests/test_insights.py → 25/25 (2 naye) · full suite 485/485:
 Netflix recurring+stopped dono mein · Fresh Gym new mein · guard flag true ✔
 401 bina key · per_section 0→1, 999→20 (clamp, no dump) ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w63">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W60+63</span>
+        <span class="day-title">Postman self-serve twin + "--rewrite": eval gate ab ek COMMAND hai</span>
+      </div>
+      <span class="day-files">postman/ (17 req, 5 folders) · smoke +2 checks · eval/run_eval_retrieval.py --rewrite · suite 485/485</span>
+
+      <p style="font-size:14.5px;"><strong>W60 — Postman:</strong> narration ko DEMO.md ka clickable twin mila —
+      <strong>quota honesty folder-NAAMON mein</strong>: 1/3/4/5 FREE (wiring + metrics-401-is-the-assertion,
+      poori insights family + digest, MCP + refused `delete_everything`, ops + retry lever); folder 2 akela
+      spender hai aur uske 3 requests hi COST STORY hain (real call → idempotent replay → cache counter). Customer
+      ka engineer bina permission ke poora demo chala sakta hai, minus one LLM call. smoke.sh mein +2 posture
+      checks (digest, metrics). <strong>W63 — the gate:</strong> walk-51 ne kaha tha "flip tab jab apna eval win
+      dikhaye" — ab wo sentence ek command hai: <code>--rewrite</code> har channel ko DO baar naapta hai (raw vs
+      rewritten query), <strong>PRODUCTION `_rewrite_query` se hi</strong> (gate asli lever naape, copy nahi);
+      failed rewrite raw pe degrade (dead provider run nahi maarta); runner khud closing contract print karta
+      hai. Eval-gated adoption: sentence → command.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — "how do you decide to turn a feature on?"</div>
+        <p>Teen-step jawab jo ab poora shipped hai: (1) feature ships OFF (Card-8), (2) uska apna eval gate
+        RUNNABLE hai (ek flag, apne corpus pe, production code-path se), (3) flip ka criterion runner khud
+        print karta hai — decision reproducible hai, vibes nahi. "Blog-driven development" ka poora antidote
+        ek pipeline mein.</p>
+      </div>
+
+      <div class="terminal">postman: 17 requests JSON-valid · smoke 8 checks syntax-OK
+--rewrite: channels × {raw, _rw} side-by-side · 9 eval tests + full 485/485 ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

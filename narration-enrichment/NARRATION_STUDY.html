@@ -1824,6 +1824,29 @@
     <p class="iq-hint">Hint: flag ke bina UI "koi naya payee nahi" dikhata (confident-empty) jabki sach "abhi pata hi nahi" hai (guarded-empty) — alert ka trust wahi day-one pe marta jo walk-44 ne बचाया tha; aggregator ne source ka uncertainty LAUNDER kar diya hota. General rule: composition data ke saath uski epistemic state (guards, staleness, partial-failure flags) bhi carry kare — warna har aggregator ek jhooth-amplifier hai. Agla rung: cached digest (60s TTL — teaser pe staleness free hai), phir precomputed aggregates, phir fan-out-on-write.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w63">
+    <h3>§3-14 · W60+63 — Postman twin + the runnable rewrite gate</h3>
+    <span class="iq-anchor">files: <code>postman/</code>, <code>smoke.sh</code>, <code>eval/run_eval_retrieval.py</code> (--rewrite)</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Artifact design</span>
+    <p class="iq-question"><strong>Q1.</strong> Postman collection mein quota honesty folder-NAAMON mein kyu rakhi (descriptions mein nahi)? Aur folder 2 ke teen requests ko "the cost story" kyu kaha?</p>
+    <p class="iq-hint">Hint: naam wo cheez hai jo bina khole dikhti hai — engineer sidebar dekh ke hi jaanta hai kya free hai; description tab padhi jaati jab click ho chuka (late warning). Cost story: real call (baseline cost) → SAME key replay (zero — H3) → near-identical text pe cache hit (zero — walk 3) = "bill calls-that-reach-the-model se banta hai" LIVE dikh jaata hai, teen clicks mein.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Gate mechanics</span>
+    <p class="iq-question"><strong>Q2.</strong> `--rewrite` production `_rewrite_query` ko hi kyu call karta hai — eval ke liye ek simple local rewrite likhna kya kharab karta? Aur failed rewrite pe `*_rw` rows ka kya hota hai?</p>
+    <p class="iq-hint">Hint: gate ka kaam ASLI lever ko naapna hai — alag eval-rewrite = jo measure kiya wo deploy nahi hota (drift: prompt/model/max_retries sab alag ho sakte). Failed rewrite → raw query pe degrade → `*_rw` rows raw ki copies ban jaati hain (run marta nahi; aur "no difference" khud ek honest reading hai — provider down tha).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Feature ON karne ka decision process batao" — ships-OFF + runnable-gate + printed-criterion teeno milake kya solve karte hain jo sirf "humne eval kiya tha" nahi karta? P8 ke two-gate line se iska rishta?</p>
+    <p class="iq-hint">Hint: reproducibility — koi BHI (tu, reviewer, future-tu) wahi command chala ke wahi decision dubara le sakta hai; criterion runner mein hai to goalpost shift nahi hota; aur corpus BADLE to re-run = re-decision (adoption reversible evidence pe tiki hai, memory pe nahi). P8 rishta: wahi "evals gate releases" ka micro-version — yahan eval ek FLAG ko gate karti hai; dono mein gate deliberate, priced, fail-honest.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>
