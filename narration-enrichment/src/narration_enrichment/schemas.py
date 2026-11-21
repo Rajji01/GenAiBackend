@@ -254,6 +254,26 @@ class NewMerchantsResponse(BaseModel):
     signals: list[NewMerchantSignal]
 
 
+class InsightsDigestResponse(BaseModel):
+    """Walk 54 — GET /insights/digest: the four feeds composed for a home
+    screen, one call. Sections are capped teasers (`per_section`, each
+    feed keeps its own endpoint for the full list), keep their source
+    feed's severity ordering, and carry the honesty flags along
+    (`new_history_before_window` — a digest must not launder a
+    day-one-guarded empty feed into a confident empty)."""
+
+    per_section: int
+    recurring_total: int
+    recurring: list[RecurringMerchant]
+    stopped_total: int
+    stopped: list[StoppedRecurringMerchant]
+    duplicates_total: int
+    duplicates: list[DuplicateChargeSignal]
+    new_history_before_window: bool
+    new_total: int
+    new: list[NewMerchantSignal]
+
+
 class StoppedInsightsResponse(BaseModel):
     """GET /insights/stopped — recurring payees whose silence exceeds
     `overdue_factor` × their own cadence, most-overdue first."""

@@ -1801,6 +1801,29 @@
     <p class="iq-hint">Hint: module ka autouse cleanup-fixture sirf apne concern ki tables (ingest_jobs/api_keys) delete karta tha — idempotency_keys list mein nahi thi, to pehle test ki seeded row doosre me LEAK hui. Class: fixture ka cleanup-list ek silent CONTRACT hai jo naye table pe automatically extend nahi hota. Options: (a) module fixture ki list extend karo — har test pe cost, aur ye file ka core concern nahi; (b) naye tests apni hygiene khud karein (_clean_idem_keys) — localized, zero impact on 8 purane tests. (b) liya: ownership wahi rakho jahan concern hai. Walk-29 ke suite-bugs ki yaad: isolation bugs हमेशा "kaun kya saaf karta hai" ke unwritten contracts se nikalte hain.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w54">
+    <h3>§3-14 · W54 — Insights digest (GET /insights/digest)</h3>
+    <span class="iq-anchor">files: <code>insights.py</code> (digest), <code>main.py</code>, <code>interview-prep/HLD.md</code> H15</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The §3-7 probe</span>
+    <p class="iq-question"><strong>Q1.</strong> Chaaron feeds pehle se apne endpoints pe the — composition endpoint "convenience" se zyada kya deta hai? Do concrete wins bata jo ise ceremony hone se bachate hain.</p>
+    <p class="iq-hint">Hint: (a) mobile pe 4 auth'd round-trips → 1 (latency/radio); (b) EK consistent snapshot — 4 alag calls ke beech naya enrichment aa jaaye to sections aapas mein contradict kar sakte hain (recurring mein payee hai, new mein bhi!) — server-side composition sab sections ko same instant pe padhta hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Contract rules</span>
+    <p class="iq-question"><strong>Q2.</strong> per_section=999 bhejne par kya milta hai aur ye design 400-error ya full-dump dono se better kyu? Aur digest sections ko re-sort kyu NAHI karta?</p>
+    <p class="iq-hint">Hint: clamp → 20 (hostile/buggy client ko best-effort teaser milta hai; 400 = home screen blank, full-dump = wo slow query jo home screen ko maar deti). Re-sort nahi kyunki ordering har signal ka CONTRACT hai — overdue_ratio/rhythm_break_ratio/first_seen hi severity hai; digest ka re-sort us contract ko todta.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Honesty flags propagate" rule generalize kar: aggregator apne sources ki epistemics forward kyu kare? Fresh account pe digest ka `new` section khaali hai — flag ke BINA us emptiness ka misread kya hota, aur H15 ladder mein agla rung kya hai?</p>
+    <p class="iq-hint">Hint: flag ke bina UI "koi naya payee nahi" dikhata (confident-empty) jabki sach "abhi pata hi nahi" hai (guarded-empty) — alert ka trust wahi day-one pe marta jo walk-44 ne बचाया tha; aggregator ne source ka uncertainty LAUNDER kar diya hota. General rule: composition data ke saath uski epistemic state (guards, staleness, partial-failure flags) bhi carry kare — warna har aggregator ek jhooth-amplifier hai. Agla rung: cached digest (60s TTL — teaser pe staleness free hai), phir precomputed aggregates, phir fan-out-on-write.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

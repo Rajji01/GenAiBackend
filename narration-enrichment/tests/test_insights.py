@@ -475,3 +475,50 @@ def test_new_endpoint_is_auth_gated_and_reports_the_guard():
         assert body["signals"][0]["merchant"] == "Fresh Payee"
     finally:
         app.dependency_overrides.pop(auth.require_api_key, None)
+
+
+# --- walk 54: GET /insights/digest (the family capstone, pure composition) ----
+
+
+def test_digest_composes_all_four_feeds_with_caps_and_flags():
+    db = _Session()
+    # Old anchor so the new-payee guard passes; a recurring monthly payee
+    # that is ALSO long-silent (fires recurring + stopped); a brand-new payee.
+    for days_ago in (150, 120, 90):
+        _add(db, "Netflix", _NOW - timedelta(days=days_ago), category="entertainment")
+    real_now = datetime.now(timezone.utc)
+    _add(db, "Fresh Gym", real_now - timedelta(hours=3), category="fitness")
+    db.commit()
+    db.close()
+
+    app.dependency_overrides[auth.require_api_key] = lambda: "test-hash"
+    try:
+        resp = client.get("/insights/digest", params={"per_section": 2})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["per_section"] == 2
+        # Composition: each section mirrors its source feed on this data.
+        assert body["recurring_total"] >= 1
+        assert any(m["merchant"] == "Netflix" for m in body["recurring"])
+        assert any(m["merchant"] == "Netflix" for m in body["stopped"])
+        assert body["duplicates_total"] == 0 and body["duplicates"] == []
+        # The honesty flag rides along: history older than the window exists.
+        assert body["new_history_before_window"] is True
+        assert any(m["merchant"] == "Fresh Gym" for m in body["new"])
+        # Caps: no section exceeds per_section even if totals do.
+        for section in ("recurring", "stopped", "duplicates", "new"):
+            assert len(body[section]) <= 2
+    finally:
+        app.dependency_overrides.pop(auth.require_api_key, None)
+
+
+def test_digest_requires_api_key_and_clamps_per_section():
+    assert client.get("/insights/digest").status_code == 401
+
+    app.dependency_overrides[auth.require_api_key] = lambda: "test-hash"
+    try:
+        # Hostile params clamp instead of erroring or dumping everything.
+        assert client.get("/insights/digest", params={"per_section": 0}).json()["per_section"] == 1
+        assert client.get("/insights/digest", params={"per_section": 999}).json()["per_section"] == 20
+    finally:
+        app.dependency_overrides.pop(auth.require_api_key, None)

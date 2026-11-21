@@ -342,6 +342,45 @@ ladder.)*
 
 ---
 
+## H15 — "Design the home-screen digest / feed endpoint" (drafted — §3-14 walk 54, shipped as `GET /insights/digest`)
+
+The ask behind every bank/social/news app: *one call that fills the home screen.* The shipped
+version is the smallest honest rung; the ladder above it is the interview.
+
+**1. When does a composition endpoint EARN its existence (§3-7 probe)?** Not "convenience" —
+two concrete wins: (a) N auth'd round-trips → 1 (mobile radio/latency), (b) **one consistent
+snapshot** — four separate calls can read four slightly different moments; composed server-side,
+all sections see the same instant. If neither applies, it's ceremony.
+
+**2. The three contract rules the shipped version pins:**
+- **Caps are part of the API** (`per_section`, clamped 1..20): a digest is a TEASER — every
+  section keeps its full-list endpoint; uncapped "digests" become the slow query that kills
+  the home screen. Hostile params clamp, never error, never dump (test-pinned).
+- **Section order = the source feed's severity ranking** — the digest never re-sorts;
+  ordering is each signal's contract (overdue_ratio, rhythm_break_ratio, first_seen).
+- **Honesty flags propagate** — the new-payee day-one guard rides into the digest
+  (`new_history_before_window`): composition must never launder a guarded-empty feed into a
+  confident-empty one. (The generalized rule: aggregators forward their sources' epistemics.)
+
+**3. The scale ladder (say the rungs, defend your rung):**
+1. **Compute-on-read** (shipped): 4 pure reads over one table per request. Fine while
+   reads/user/day are small and the table is thousands of rows.
+2. **Cache the digest** per user with a short TTL (it's a teaser — 60s staleness is free
+   quality budget); invalidate on new enrichment writes (walk-21's delete-after-commit shape).
+3. **Precompute/materialize** per-payee aggregates (first_seen, count, cadence) on the write
+   path — the insights functions become index lookups (H9's materialized-view story).
+4. **Fan-out-on-write** (the Twitter-feed answer): write-time append into each user's feed
+   store — only when reads ≫ writes and latency SLAs demand it; brings the celebrity/hot-key
+   problem with it.
+
+**4. The N+1-shaped probe:** the shipped digest runs four scans of the same table — honest at
+this scale, and the named upgrade is ONE shared timeline pass feeding all four signal
+functions (they already consume the same `(merchant, created_at)` shape). Saying "I know
+where the redundant read is and what the single-pass refactor looks like" beats pretending
+four scans are free.
+
+---
+
 ## HLD estimation drills (backlog — build one per walk)
 - ~~"**10k enrichments/day → token cost/month → which model where?**"~~ ✅ drafted below (walk 30).
 - ~~"**p99 latency budget** for the sync `/enrich` path — where does it go?"~~ ✅ drafted below (walk 30).

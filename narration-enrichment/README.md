@@ -230,6 +230,13 @@ window, "all your payees are new!" would be 100% false positives, so the feed st
 `history_before_window=false` ("still learning your payees"). Newest first; same family
 posture — pure read, auth-gated, zero LLM, zero schema change, no amount claims.
 
+**`GET /insights/digest` — the family capstone (walk 54).** One call for a home screen: all
+four feeds composed server-side (N round-trips → 1, and one CONSISTENT snapshot — four separate
+calls can read four different moments). Sections are capped teasers (`per_section`, clamped
+1..20 — hostile params clamp, never dump), keep their source feed's severity ordering, and the
+new-payee day-one guard rides along (`new_history_before_window` — composition never launders a
+guarded-empty feed into a confident-empty one). Zero new signal logic — pure composition.
+
 ## Retrieval eval — recall@k + MRR, code-graded (`retrieval_eval.py`)
 
 Generation quality is capped by retrieval quality — if the right row never enters the prompt, the

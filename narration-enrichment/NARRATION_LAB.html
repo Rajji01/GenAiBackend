@@ -381,6 +381,7 @@
       <a class="nav-link" href="#walk-w47"><span class="nav-tag">W47</span>GET /metrics (Prometheus)</a>
       <a class="nav-link" href="#walk-w51"><span class="nav-tag">W51</span>Query rewrite (retrieval)</a>
       <a class="nav-link" href="#walk-w52"><span class="nav-tag">W52</span>Idempotency-key TTL</a>
+      <a class="nav-link" href="#walk-w54"><span class="nav-tag">W54</span>Insights digest (capstone)</a>
     </div>
 
     <div class="nav-group">
@@ -4037,6 +4038,35 @@ keeps the real question · rewrite dead → original text searches ✔</div>
       <div class="terminal">pytest tests/test_recovery_sweep.py → 10/10 (2 naye + 1 adapted) · full 483/483:
 TTL=0 (default) → ancient key SURVIVES (old semantics intact) ✔
 TTL=24h → 25h-old purged, 1h-old stays, action counted ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w54">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W54</span>
+        <span class="day-title">Insights digest — "home screen ka EK call" (family capstone)</span>
+      </div>
+      <span class="day-files">insights.digest · GET /insights/digest · InsightsDigestResponse · test_insights 23→25 · suite 485/485</span>
+
+      <p style="font-size:14.5px;"><strong>Chaaron feeds (recurring / stopped / duplicates / new) ab EK call mein</strong> —
+      bank-app home screen ka shape. Zero nayi signal logic (pure composition), aur §3-7 ka POSITIVE case: endpoint
+      isliye earn karta hai kyunki (a) mobile ke 4 auth'd round-trips → 1, (b) <strong>ek CONSISTENT snapshot</strong> —
+      alag-alag 4 calls 4 alag moments padh sakti hain. Teen contract rules: (1) <strong>caps API ka hissa hain</strong>
+      (`per_section` clamp 1..20; hostile param clamp hota hai, error ya full-dump nahi — test-pinned) — digest TEASER
+      hai, full list har feed ke apne endpoint pe; (2) <strong>section order = source feed ki severity ranking</strong> —
+      digest kabhi re-sort nahi karta; (3) <strong>honesty flags propagate</strong> — new-payee ka day-one guard digest
+      mein bhi aata hai: composition kabhi guarded-empty ko confident-empty mein launder nahi karti.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — the feed ladder (HLD H15)</div>
+        <p>Compute-on-read (shipped, 4 scans ek table ke) → cached digest (60s TTL = free quality budget) →
+        precomputed per-payee aggregates (write-path pe) → fan-out-on-write (Twitter answer, celebrity problem
+        samet). Apna rung defend karo + naam lo ki redundant read kahan hai (chaaron functions same timeline
+        padhte hain — single-pass refactor ka shape pata hona chahiye).</p>
+      </div>
+
+      <div class="terminal">pytest tests/test_insights.py → 25/25 (2 naye) · full suite 485/485:
+Netflix recurring+stopped dono mein · Fresh Gym new mein · guard flag true ✔
+401 bina key · per_section 0→1, 999→20 (clamp, no dump) ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

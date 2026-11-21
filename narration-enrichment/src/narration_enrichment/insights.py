@@ -375,3 +375,35 @@ def new_merchants(
     # Newest arrival first — the feed order a notification system would use.
     signals.sort(key=lambda s: s["first_seen"], reverse=True)
     return {"history_before_window": True, "signals": signals}
+
+
+def digest(db: Session, *, per_section: int = 5, now: datetime | None = None) -> dict:
+    """Walk 54 — the family capstone: ONE call for a home-screen digest.
+
+    Pure COMPOSITION, zero new signal logic (§3-7's positive case: the
+    endpoint earns its existence because a UI home screen otherwise makes
+    FOUR auth'd round-trips and can get four slightly-inconsistent
+    snapshots; composing server-side gives one trip, one read, one moment).
+    Each section is CAPPED (a digest is a teaser, not a dump — every feed
+    keeps its own endpoint for the full list) and every section keeps its
+    source feed's ORDER (that order is the signal's severity ranking) and
+    its honesty flags (the new-payee day-one guard rides along — a digest
+    must not launder a guarded-empty feed into a confident-empty one).
+    """
+    per_section = max(1, min(per_section, 20))
+    recurring = recurring_merchants(db)
+    stopped = stopped_recurring(db, now=now)
+    dupes = duplicate_charges(db)
+    new = new_merchants(db, now=now)
+    return {
+        "per_section": per_section,
+        "recurring_total": len(recurring),
+        "recurring": recurring[:per_section],
+        "stopped_total": len(stopped),
+        "stopped": stopped[:per_section],
+        "duplicates_total": len(dupes),
+        "duplicates": dupes[:per_section],
+        "new_history_before_window": new["history_before_window"],
+        "new_total": len(new["signals"]),
+        "new": new["signals"][:per_section],
+    }

@@ -96,6 +96,7 @@ from narration_enrichment.schemas import (
     IngestAsyncResponse,
     DuplicateChargeSignal,
     DuplicateChargesResponse,
+    InsightsDigestResponse,
     NewMerchantSignal,
     NewMerchantsResponse,
     IngestJobStatusResponse,
@@ -638,6 +639,19 @@ def insights_duplicates(
         count=len(signals),
         signals=signals,
     )
+
+
+@app.get("/insights/digest", response_model=InsightsDigestResponse)
+def insights_digest(
+    per_section: int = 5,
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> InsightsDigestResponse:
+    # Walk 54 — the family capstone: one call for a home-screen digest.
+    # Pure composition of the four shipped feeds (zero new signal logic);
+    # capped teasers in each section, source ordering preserved, the
+    # new-payee day-one guard carried through.
+    return InsightsDigestResponse(**insights.digest(db, per_section=per_section))
 
 
 @app.get("/insights/new", response_model=NewMerchantsResponse)
