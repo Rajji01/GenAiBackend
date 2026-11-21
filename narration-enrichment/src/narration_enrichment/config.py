@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     # hours — after which the SAME key is a fresh request, not a replay:
     # that semantic change is exactly why the default stays off.
     idempotency_ttl_hours: float = 0.0
+    # §3-14 walk 79 — deploy identification: CI/compose/the runsheet inject
+    # GIT_SHA at build/deploy time; "unknown" is the honest default (a
+    # missing stamp should be VISIBLE on /ops/version, never guessed).
+    git_sha: str = "unknown"
 
     # SQLite by default — one file, zero setup, plenty for this project's
     # scale. A real multi-writer production deployment would reach for

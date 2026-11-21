@@ -1939,6 +1939,29 @@
     <p class="iq-hint">Hint: (a) reviewer = professional skeptic; self-named gaps = credibility transfer — baaki answers pe interrogation hat jaati hai; aur har named gap ke saath trigger/upgrade hai (rotation jab policy maange, Redis jab multi-replica). (b) Probabilistic = model se request (injection se haar sakta); structural = wo action REPRESENT hi nahi ho sakta: schema Literal approve construct nahi kar sakta + invented tool audited-noop + AST tripwire source pin karta hai. Injection prompt jeet sakta hai, type system nahi.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w79">
+    <h3>§3-14 · W79 — /ops/version (deploy identification)</h3>
+    <span class="iq-anchor">files: <code>main.py</code> (/ops/version), <code>schemas.py</code>, <code>config.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> `_PROCESS_STARTED_AT` module level pe capture hota hai, route ke andar nahi — aur test assert karta hai ki do calls mein `started_at` identical ho. Ye dono ek hi design decision ke pehlu kaise hain, aur route ke andar `datetime.now()` likhne se kya toot-ta?</p>
+    <p class="iq-hint">Hint: import time = process start — "ye PROCESS kab utha" ek FACT hai jo request pe nahi badalta. Route ke andar now() likhte to started_at har call pe badalta = uptime hamesha ~0 = failed-rollout detection (purana pod jo kabhi restart nahi hua) impossible. Test ka identical-assert isi invariant ko pin karta hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Config honesty</span>
+    <p class="iq-question"><strong>Q2.</strong> `git_sha` ka default "unknown" kyu hai — build time pe `git rev-parse HEAD` chala ke bake kyu nahi kiya? Aur suite mein ye default hi assert kyu hota hai?</p>
+    <p class="iq-hint">Hint: Card-8 ka honest-default rule observability pe: jo stamp deploy ne inject NAHI kiya, use guess karna = jhooth jo incident mein mislead karega ("sha dikh raha hai, match bhi karta hai" — par wo source-tree ka tha, running image ka nahi). "unknown" VISIBLE gap hai → runsheet mein fix ek env var hai. Suite assert = no-injection path ka contract pinned.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · rollout verification</span>
+    <p class="iq-question"><strong>Q3.</strong> "Deploy succeeded" (CI green) aur "deployed code is running" do alag claims kyu hain? Teen concrete failure shapes batao jahan pehla sach ho aur doosra jhooth — aur /ops/version har ek ko kaise pakadta hai.</p>
+    <p class="iq-hint">Hint: (1) image push hui par pod pull/restart nahi hua → sha purana + uptime bahut bada; (2) rollout aadha — kuch replicas naye kuch purane → alag replicas se alag sha (LB ke peeche repeat curl); (3) process crash-loop ke baad PURANI image pe wapas gira (rollback/cache) → sha mismatch. Har case mein smoke 200 de sakta hai — sirf process ka self-report farq dikhata hai. H13 rung-3.5 samjho ise: zero-quota, ek curl.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

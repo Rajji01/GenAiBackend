@@ -308,6 +308,12 @@ deliberately NOT in readiness: the breaker degrades priced paths per-request, an
 blip must never become an orchestrator eviction storm. Point your load balancer / K8s
 `readinessProbe` at `/health/ready`, `livenessProbe` at `/health`.
 
+**Which build is running? (walk 79):** auth-gated `GET /ops/version` → `git_sha` (from the
+`GIT_SHA` env the deploy injects; default `"unknown"` — a missing stamp stays visible, never
+guessed), `started_at` (process start) and `uptime_seconds`. Verify a rollout by matching
+`git_sha` to the release — "deploy succeeded" (CI) and "deployed code is running" (only the
+process can say this) are different claims.
+
 ## Signing it — the SLO sheet (walk 66)
 
 [`SLO.md`](SLO.md) — what we'd contractually commit to and what we refuse to sign: per-surface

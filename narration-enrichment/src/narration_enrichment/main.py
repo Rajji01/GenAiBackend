@@ -11,6 +11,7 @@ import json
 import logging
 import queue
 import threading
+from datetime import datetime as _dt, timezone as _tz
 
 import hashlib
 import re
@@ -101,6 +102,7 @@ from narration_enrichment.schemas import (
     NewMerchantsResponse,
     IngestJobStatusResponse,
     OpsCacheResponse,
+    OpsVersionResponse,
     OpsIngestResponse,
     OpsLlmBudget,
     OpsLlmResponse,
@@ -1166,6 +1168,26 @@ def ops_cache(
     # The semantic-cache dashboard. hit_rate is the money metric: every hit is
     # an LLM call + its latency NOT spent. In-process counters, like the limiter.
     return OpsCacheResponse(**semantic_cache.get_stats())
+
+
+# Walk 79 — captured once at import = process start. Deliberately NOT a
+# function call per request: "when did THIS process come up" is the fact
+# an on-call needs to distinguish a fresh deploy from a never-restarted
+# old process (the classic failed-rollout: pipeline green, pod old).
+_PROCESS_STARTED_AT = _dt.now(_tz.utc)
+
+
+@app.get("/ops/version", response_model=OpsVersionResponse)
+def ops_version(
+    key_hash: str = Depends(auth.require_api_key),
+) -> OpsVersionResponse:
+    now = _dt.now(_tz.utc)
+    return OpsVersionResponse(
+        app="narration-enrichment",
+        git_sha=get_settings().git_sha,
+        started_at=_PROCESS_STARTED_AT.isoformat(),
+        uptime_seconds=round((now - _PROCESS_STARTED_AT).total_seconds(), 3),
+    )
 
 
 # --- P3 chat routes ------------------------------------------------------

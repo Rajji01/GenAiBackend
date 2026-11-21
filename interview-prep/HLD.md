@@ -465,6 +465,47 @@ job sizes. *(Anchors: `run_forever`/`request_shutdown`, `/health/ready`, Flyway 
 
 ---
 
+## H18 — "The database is the bottleneck — now what?" (drafted — §3-14 walk 79; the scaling ladder)
+
+The trap is jumping to "shard it". The ladder, cheapest-first, each rung with its own honest
+cost — and this repo's position on it stated plainly:
+
+1. **Stop doing the work at all.** Cache the read (AvailabilityCache, semantic cache), dedup
+   the write (idempotency keys, in-batch dedup), refuse at the door (the admission ladder).
+   Half of "DB scaling" problems are actually unbounded-demand problems — H16 is rung 1 of
+   THIS ladder too.
+2. **Buy headroom on one box.** Indexes for the queries you actually run (every exposed sort/
+   filter column is an index commitment — Card 13), connection POOL sizing (the pool empties
+   before the DB dies — §9's breaks-first chain), slow-query triage. Boring, usually years of
+   runway.
+3. **Read replicas.** Scales READS only, introduces replication LAG — so the senior beat is
+   read-your-own-writes: the user who just booked must see their booking → route
+   their next read to the primary (session pinning) or accept staleness per-endpoint
+   (the insights feeds tolerate seconds; the saga status does NOT).
+4. **Partition within one DB** (by time or key): old enrichments/eval runs age out of the hot
+   working set; the table everyone fears is usually 90% cold rows.
+5. **Shard across DBs — the last rung, never the first.** Pick the shard key by the
+   TRANSACTION boundary, not the biggest table: ticketing shards BY SHOW (every seat-lock,
+   hold, booking for one show lands on one shard — the two-tier lock still works unchanged);
+   narration shards BY CUSTOMER (which the instance-per-customer model already does at the
+   deployment layer — S5's honesty IS a sharding answer). Costs to say unprompted:
+   cross-shard queries become fan-outs (the insights digest would need scatter-gather),
+   cross-shard transactions need sagas (which is why the saga discipline PRECEDES the shard),
+   and resharding without downtime needs consistent hashing (DSA #4's ring — vnodes move
+   1/N keys, modulo moves ~all).
+6. **The hot-ROW problem shards can't fix:** one flash-sale show is ONE row's @Version
+   contention no matter how many shards exist. The fixes are different machinery: the
+   waiting room (sequence the demand), hold-TTL (bound the lock), or split the row itself
+   (seat-level rows — which this schema already has; the SHOW aggregate is derived, not locked).
+
+**Trap Q:** *"why not just use DynamoDB/Cassandra?"* — you trade transactions + ad-hoc queries
+for partition-scale; this system's correctness story is BUILT on DB transactions (outbox in
+the same tx, CAS claims, @Version) — rewrite the correctness story or keep the relational core
+and walk this ladder. *(Anchors: AvailabilityCache, idempotency keys, Card 13, scheduler_locks,
+H11 §scale, ConsistentHashRing.java, S5 tenancy.)*
+
+---
+
 ## HLD estimation drills (backlog — build one per walk)
 - ~~"**10k enrichments/day → token cost/month → which model where?**"~~ ✅ drafted below (walk 30).
 - ~~"**p99 latency budget** for the sync `/enrich` path — where does it go?"~~ ✅ drafted below (walk 30).

@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 79: `GET /ops/version` + HLD H18** — deploy identification process se (git_sha env-injected, default "unknown" honest; started_at import pe once; uptime monotone — pipeline-green-pod-old pakadta hai); test_api 25/25. **H18: DB scaling ladder** — 6 rungs, shard-key = transaction boundary, hot-row problem shards fix nahi karte. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 78: GENAI context-assembly card** — order-is-policy / har section capped (worst case = arithmetic) / eviction ladder (sirf cap built, §3-7) / context-is-earned / question LAST / 1M-context trap-Q. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 77: DSA #15 — LC3 variable sliding window** — "abba" kill-case (forward-only left) asserted; jump-vs-crawl dono O(n); rate_limiter/memory-cap repo echoes. ALL GREEN; 15 solved. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15 continued) **Walk 76: LLD Card 13 — "design a list endpoint"** — paanch rules (total ordering + walk-29 tie-flake proof; caps-are-API; scope-before-query; offset→keyset flip named; row=projection); rule 1 hi keyset migration ko mechanical banata hai. Cards 1–13. Local — say push anytime.

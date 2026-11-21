@@ -135,6 +135,22 @@ class OpsLlmResponse(BaseModel):
     budget: OpsLlmBudget
 
 
+class OpsVersionResponse(BaseModel):
+    """GET /ops/version — walk 79: deploy identification. The FIRST question
+    in any incident or post-deploy check is "which build is actually
+    running?" — answered by the process itself, not by ssh+git. git_sha
+    comes from the GIT_SHA env the deploy injects (honest default:
+    "unknown" — a missing stamp is visible, never faked). started_at +
+    uptime distinguish "new build" from "old process that never restarted"
+    — the classic failed-rollout shape where the deploy succeeded but the
+    process is still yesterday's."""
+
+    app: str
+    git_sha: str
+    started_at: str  # ISO-8601 UTC
+    uptime_seconds: float
+
+
 class OpsCacheResponse(BaseModel):
     """GET /ops/cache — the semantic-cache hit-rate dashboard. In-process
     counters (reset on restart, single process), same scope as the rate

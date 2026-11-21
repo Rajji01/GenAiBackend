@@ -387,6 +387,7 @@
       <a class="nav-link" href="#walk-w66"><span class="nav-tag">W66</span>SLO.md — the SLA sheet</a>
       <a class="nav-link" href="#walk-w70"><span class="nav-tag">W70</span>Worker graceful shutdown</a>
       <a class="nav-link" href="#walk-w71"><span class="nav-tag">W71</span>SECURITY.md — the answer sheet</a>
+      <a class="nav-link" href="#walk-w79"><span class="nav-tag">W79</span>/ops/version — deploy ID</a>
     </div>
 
     <div class="nav-group">
@@ -4214,6 +4215,34 @@ SIGTERM mid-job → job DONE + acked, phir exit ✔ · test_worker 16/16 ✔</di
 
       <div class="terminal">SECURITY.md: 7 sections, har row code/test-cited · "NOT do" list = trust move
 suite untouched (doc walk) · embed artifact family: demo/runbook/cost/runsheet/SLO/security</div>
+    </article>
+
+    <article class="card day-card" id="walk-w79">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W79</span>
+        <span class="day-title">GET /ops/version — "kaunsa build chal raha hai?" process khud bataye</span>
+      </div>
+      <span class="day-files">main.py /ops/version · schemas.py OpsVersionResponse · config.py GIT_SHA · test_api 23→25</span>
+
+      <p style="font-size:14.5px;"><strong>Incident ya deploy ke baad PEHLA sawal:</strong> "kaunsa version
+      chal raha hai?" — iska jawab ssh+git se nahi, PROCESS se aana chahiye. <strong>Walk 79:</strong>
+      auth-gated <code>GET /ops/version</code> — app naam, <code>git_sha</code> (deploy-time <code>GIT_SHA</code>
+      env se; <strong>default "unknown" — missing stamp VISIBLE rehta hai, guess nahi hota</strong>),
+      <code>started_at</code> (import pe ek baar captured = process start) aur <code>uptime_seconds</code>.
+      started_at + uptime ka combo hi classic failed-rollout pakadta hai: <strong>pipeline green, pod
+      purana</strong> — naya build "deploy ho gaya" par process restart hi nahi hua. Test dono properties
+      pin karta hai: started_at calls ke beech identical, uptime sirf badhta hai.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — "how do you verify a rollout?"</div>
+        <p>H13 ka ladder + H17 ka step 5, ab ek concrete lever ke saath: smoke green hona kaafi nahi —
+        /ops/version ka git_sha RELEASE ke sha se match karo. Ye ek curl hai jo "deploy succeeded" ko
+        "deployed code is running" mein badal deta hai — do alag claims, pehla CI bolta hai, doosra
+        sirf process bol sakta hai.</p>
+      </div>
+
+      <div class="terminal">GET /ops/version → {"app":..., "git_sha":"unknown", "started_at":..., "uptime_seconds":...}
+401 w/o key ✔ · started_at stable, uptime monotone ✔ · test_api 25/25 ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

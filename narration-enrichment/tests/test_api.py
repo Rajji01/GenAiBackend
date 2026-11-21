@@ -480,3 +480,30 @@ def test_metrics_renders_prometheus_text_with_the_in_process_signals():
     assert "narration_semantic_cache_enabled 0" in body
     assert "narration_llm_circuit_state 0" in body
     assert "narration_enrich_in_flight 0" in body
+
+
+# --- GET /ops/version (§3-14 walk 79: deploy identification) -------------------
+
+
+def test_ops_version_requires_api_key():
+    assert client.get("/ops/version").status_code == 401
+
+
+def test_ops_version_reports_sha_start_and_monotone_uptime():
+    from narration_enrichment import auth as _auth
+    from narration_enrichment.main import app as _app
+
+    _app.dependency_overrides[_auth.require_api_key] = lambda: "test-hash"
+    try:
+        first = client.get("/ops/version").json()
+        second = client.get("/ops/version").json()
+    finally:
+        _app.dependency_overrides.pop(_auth.require_api_key, None)
+
+    assert first["app"] == "narration-enrichment"
+    # No GIT_SHA injected in the suite -> the HONEST default, never a guess.
+    assert first["git_sha"] == "unknown"
+    # started_at is fixed at process start: identical across calls...
+    assert first["started_at"] == second["started_at"]
+    # ...while uptime only grows (the new-build vs old-process distinction).
+    assert second["uptime_seconds"] >= first["uptime_seconds"] >= 0.0
