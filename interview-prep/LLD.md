@@ -497,6 +497,44 @@ information.
 
 ---
 
+### Card 13 — "Design a list endpoint" (§3-14 walk 76 — the boring endpoint everyone designs wrong)
+
+**The prompt:** *"GET /orders — just list them."* The trap is that it sounds beneath design.
+The five rules, each with a shipped anchor and a real failure it prevents:
+
+1. **Ordering must be TOTAL, not vibes.** `ORDER BY created_at DESC` alone is engine-arbitrary
+   on ties — the walk-29 live catch: a same-microsecond tie flaked 1-in-3 test runs, and in
+   prod the same rows would SHUFFLE between pages (an item seen twice, another never) because
+   pagination over a partial order is nondeterministic. Fix = a unique tiebreaker (`id`) in the
+   ORDER BY. *Rule: the sort key set must be unique, or pagination is a lottery.*
+2. **Caps are API, not suggestions.** `per_section` clamps to 1..20 (digest, walk 54); hostile
+   `?limit=1000000` CLAMPS, never errors and never dumps — an unbounded list endpoint is a DoS
+   lever and a memory bomb (and "error on big limit" just teaches clients to binary-search your
+   cap). Declare the cap in the response so clients can see it.
+3. **Scope before query.** The list is ALWAYS "yours": key-scoped WHERE at the repository
+   layer (`list_disputes_for_key`), existence-hiding on the item route it pairs with. A list
+   endpoint that forgets scoping is an IDOR dump with pagination.
+4. **Offset pagination is fine until it isn't — name the flip.** Offset+limit (shipped —
+   right-sized for these volumes, §3-7) degrades two ways at scale: `OFFSET 100000` scans and
+   discards, and concurrent inserts shift pages mid-walk. The upgrade is keyset/cursor
+   (`WHERE (created_at, id) < (last_seen...) ORDER BY ... LIMIT n`) — stable under writes,
+   index-walking, no skip cost. Rule 1's unique sort key is exactly what makes keyset POSSIBLE —
+   do rule 1 now and the migration is mechanical.
+5. **The list row is a PROJECTION, not the entity.** Summaries list; details live on `/{id}`
+   (DisputeResponse vs DisputeDetail) — otherwise every list is N fat payloads and every new
+   detail field fattens it further. Decide field-by-field what a ROW needs.
+
+**Probes:** *"user on page 3 while rows are inserted?"* (offset shifts, keyset doesn't — say
+which you shipped and why it's enough); *"deleted item mid-pagination?"* (keyset skips it
+cleanly; offset may shift-skip a neighbor); *"filter + sort on anything?"* (every exposed sort
+column is an index commitment — expose what you indexed, not what the ORM can emit). **Trap
+Q:** "why not return everything and let the client filter?" — you've just made your DB's
+working set a function of the client's patience (cap rule), shipped your whole table to anyone
+scoped in (rule 3 only limits WHOSE rows), and frozen your entity shape into a public contract
+(rule 5).
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
