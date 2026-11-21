@@ -333,6 +333,9 @@ These have been established across many sessions. Break them and the user will c
 - **Job B (GenAI pillar):** `interview-prep/GENAI_STUDY.html` — 4 levels × 24 cards (foundations → core techniques → real systems → production), each card = easy-Hinglish description + inline-SVG diagram / table / dry-run (RRF, recall@k/MRR, cosine with real arithmetic) + an "interview mein bol" one-liner + a repo code anchor. Complements GENAI.md (role-shaped Q map) — this is the *study/revision* layer under it.
 - Pre-walk git hygiene: main, 0 behind origin (nothing to pull), 28→29 ahead; Rajat's untracked `anthropic-course/002_prompting_completed.ipynb` left alone (§3-13 reactive — awaits his trigger).
 
+**§3-14 Walk 77 — DSA #15: LC3 (variable sliding window) — DONE 2026-11-22** (session #15 continued, stretch 2; DSA pillar, rotation due):
+- **Job B:** `dsa/strings/LongestUniqueSubstring.java` — the variable-size window TEMPLATE (expand always / repair on violation / measure after repair); **the "abba" kill-case asserted** (`left = max(left, lastIndex+1)` — forward-only left, else a back-jump resurrects a duplicate); jump-vs-crawl both-are-O(n) beat; 100k scale assert. Repo echoes: rate_limiter = this repair loop over time; chat memory cap = the fixed twin. `java -ea` ALL GREEN; hub → 15 solved, pattern #1 now 2 entries.
+
 **§3-14 Walk 76 — LLD Card 13: "design a list endpoint" — DONE 2026-11-22** (session #15 continued; LLD pillar, rotation due):
 - **Job B:** LLD.md **Card 13** — the five rules of the "boring" endpoint: TOTAL ordering (the walk-29 tie-flake as the proof pagination-over-partial-order is a lottery), caps-are-API (digest clamp), scope-before-query (IDOR-with-pagination), offset-fine-until-named-flip (keyset upgrade mechanical BECAUSE of rule 1), row-is-a-projection (DisputeResponse vs DisputeDetail). Probes: inserts-mid-pagination, deletes, sort-column-=-index-commitment; trap-Q: "return everything".
 

@@ -29,7 +29,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 
 | # | Pattern | Repo echo (if any) | Problems solved | Status |
 |---|---|---|---|---|
-| 1 | Two pointers / sliding window | `rate_limiter.py` sliding window | 1 | started (#3 HitCounter) |
+| 1 | Two pointers / sliding window | `rate_limiter.py` sliding window; chat memory cap = fixed window | 2 | started (#3 HitCounter, #15 LC3 variable window) |
 | 2 | Hashing / frequency map | `merchant_norm.canonicalize` (canonical-key grouping); dedup by event_id | 1 | started (#9 Group Anagrams) |
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
@@ -259,3 +259,13 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   the infection state, so the mutation carries the answer's own semantics. Know why the same move flips.
 - **Repo echoes:** the lease rule inverted (N replicas' sweeps = unwanted multi-source; the lease makes
   one source per tick); "minutes to fully rotten" = the queue-depth drain drill in graph clothing.
+
+**#15 · [2026-11-22] Longest Substring Without Repeating Chars (LC3, variable sliding window)** — [`strings/LongestUniqueSubstring.java`](strings/LongestUniqueSubstring.java)
+(compiled + self-asserting `main` run green — pattern #1 second entry: the variable-size template)
+- **Trigger:** "longest/shortest contiguous run satisfying a constraint" ⇒ right expands every step,
+  left repairs only on violation; O(n) because both pointers move only FORWARD.
+- **Traps pinned:** `left = max(left, lastIndex+1)` — the **"abba" kill-case** (without max, left jumps
+  BACK and resurrects a duplicate inside the window); window length computed AFTER repair; last-INDEX
+  map = O(1) jump vs seen-set crawl (both amortized O(n) — know both); 100k-char scale assert.
+- **Repo echoes:** `rate_limiter.py` IS this repair loop over timestamps; chat memory cap N=6 = the
+  fixed-size twin with the same eviction honesty (what leaves the window is gone — summarize-or-lose).

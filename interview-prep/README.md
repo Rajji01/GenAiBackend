@@ -68,7 +68,7 @@ When a pillar file would just duplicate a STUDY entry, **link to it** instead of
 | GenAI | ✅ topic map + LangChain Rosetta + cards (incl. structured-outputs ladder, w69) + **`GENAI_STUDY.html`** (basics→advanced, **30 cards** — w74 added structured-outputs: the 4-rung ladder + "schema sach nahi batata") | solid | 2026-11-22 |
 | HLD | ✅ H1–H16 walkthroughs (H13 readiness-extended w65) + all 3 estimation drills (queue-depth, p99, token-cost) | solid | 2026-11-22 |
 | LLD | ✅ pattern catalog (+Facade) + Cards 1–13 (CHM, rate limiter, scheduled jobs, cache, webhook receiver, SOLID, idempotent consumer, ops levers, audit log, state machines, flaky-API wrapper, testability/five-seams, list-endpoint) | solid | 2026-11-22 |
-| DSA | ✅ plan + pattern list | **14 solved** (LRU; Top-K; Hit Counter; Hash Ring; Bloom; Intervals ×2; Rotated Search + boundary; Daily Temperatures; Group Anagrams; Reverse + Floyd; Kth Largest + stream; Islands; Course Schedule/topo; Rotten Oranges/multi-source BFS — Java, run-verified; 8 patterns open) | 2026-11-22 |
+| DSA | ✅ plan + pattern list | **15 solved** (LRU; Top-K; Hit Counter; Hash Ring; Bloom; Intervals ×2; Rotated Search + boundary; Daily Temperatures; Group Anagrams; Reverse + Floyd; Kth Largest + stream; Islands; Course Schedule/topo; Rotten Oranges; LC3 sliding window — Java, run-verified; 8 patterns open) | 2026-11-22 |
 
 The project itself is the evidence base: narration P1–P7 + Hardening (360 tests),
 ticketing Weeks 1–4. Full state in `AGENTS.md` §4.
