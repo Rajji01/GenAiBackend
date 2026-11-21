@@ -463,7 +463,14 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
 </div>
 
 <div class="card">
-  <h3><span class="qno">29.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
+  <h3><span class="qno">29.</span>Structured outputs — the 4-rung ladder + "schema sach nahi batata"</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Model se SCHEMA nikalne ke 4 rung: (1) <b>prompt+parse</b> — "JSON mein do" + json.loads: demo mein chalta, prod mein marta (fences, commentary, invented fields); (2) <b>tool-calling as schema channel</b> — ek function declare karo jiske arguments hi tumhara output hain; (3) <b>schema-bound client</b> (humara rung) — Instructor+Pydantic: parse → VALIDATE (types/enums/ranges) → validation failure = auto-retry jisme error text model ko wapas jaata hai; schema ek saath validation gate AUR API contract hai; (4) <b>constrained decoding</b> — sampling ke waqt illegal TOKENS mask (invalid JSON unrepresentable) — self-hosted scale ka rung, naam lo. <b>Par asli beat:</b> schema-perfect response bhi JHOOTH bol sakta hai — isliye earned-citations code mein overwrite hoti hain Pydantic pass hone ke BAAD. Schema validation malformed pakadti hai; <b>semantic validation well-formed fabrication pakadti hai — aur wo TUMHARE code mein rehti hai.</b></p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Validation schema pe khatam nahi hoti: mera `policy_citations` Pydantic pass karke bhi ground truth se overwrite hota hai, kyunki well-typed ≠ true. Aur yaad rakho — har validation-retry ek PRICED call hai: schema miss retry karta hai, 429 back-off karta hai, dono ko mat milao."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>models.py</code> (TransactionEnrichment) · <code>service.py</code> (create_with_completion) · earned-citations tests (P2 D5 / P3 D4) · GENAI.md structured-outputs card (walk 69) · bug bank #1 (exc.__cause__).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">30.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
   <table>
     <tr><th>Sawal</th><th>Ek-line jawab</th></tr>
     <tr><td>Hallucination kya hai?</td><td>Confident galat output — model probability complete kar raha hai, fact-check nahi; ilaaj: grounding (RAG) + earned citations + faithfulness eval, "prompt mein mana karna" nahi.</td></tr>
