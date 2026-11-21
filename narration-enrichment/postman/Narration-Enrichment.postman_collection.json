@@ -18,6 +18,15 @@
      }
     },
     {
+     "name": "GET /health/ready (readiness - ONE DB probe)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/health/ready",
+      "description": "H13 rung 2 (walk 65): 200 = the DB answered SELECT 1, send traffic; 503 = pull this instance from rotation (while /health stays 200 - restarts fix nothing). The LLM provider is deliberately NOT checked: the breaker degrades priced paths per-request; a provider blip must never become an eviction storm."
+     }
+    },
+    {
      "name": "GET /stats (DB read, open since P1)",
      "request": {
       "method": "GET",
@@ -260,6 +269,20 @@
   {
    "name": "5 - Ops & async (FREE)",
    "item": [
+    {
+     "name": "GET /ops/version (which build is running?)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/ops/version",
+      "description": "Walk 79: deploy identification from the PROCESS itself - git_sha (deploy-injected GIT_SHA env; 'unknown' = honest missing stamp), started_at (process start) + uptime. Verify a rollout by matching git_sha to the release: 'deploy succeeded' (CI) and 'deployed code is running' (only this endpoint) are different claims."
+     }
+    },
     {
      "name": "GET /ops/llm (the bill)",
      "request": {

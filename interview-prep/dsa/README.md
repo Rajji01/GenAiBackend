@@ -30,7 +30,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | # | Pattern | Repo echo (if any) | Problems solved | Status |
 |---|---|---|---|---|
 | 1 | Two pointers / sliding window | `rate_limiter.py` sliding window; chat memory cap = fixed window | 2 | started (#3 HitCounter, #15 LC3 variable window) |
-| 2 | Hashing / frequency map | `merchant_norm.canonicalize` (canonical-key grouping); dedup by event_id | 1 | started (#9 Group Anagrams) |
+| 2 | Hashing / frequency map (+ prefix sums) | `merchant_norm.canonicalize` (canonical-key grouping); dedup by event_id; running balance = prefix sum | 2 | started (#9 Group Anagrams, #16 Subarray Sum = K) |
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
@@ -269,3 +269,16 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   map = O(1) jump vs seen-set crawl (both amortized O(n) — know both); 100k-char scale assert.
 - **Repo echoes:** `rate_limiter.py` IS this repair loop over timestamps; chat memory cap N=6 = the
   fixed-size twin with the same eviction honesty (what leaves the window is gone — summarize-or-lose).
+
+**#16 · [2026-11-22] Subarray Sum Equals K (LC560, prefix sum + hashmap)** — [`arrays/SubarraySumEqualsK.java`](arrays/SubarraySumEqualsK.java)
+(compiled + self-asserting `main` run green — prefix-sum pattern opened under #2)
+- **Trigger:** "count contiguous subarrays summing to k" with NEGATIVES possible — negatives
+  structurally break the sliding window (no monotonicity), which is the question behind the question.
+  Identity: sum(i..j) = prefix[j] − prefix[i−1] ⇒ count earlier prefixes equal to (prefix − k).
+- **Traps pinned:** seed `{0:1}` (whole-array matches die without it); map stores COUNTS
+  (`[0,0,0]`,k=0 = 6); count BEFORE insert (no zero-length self-match).
+- **Live-caught lesson (the assert failed first run):** at 100k alternating ±1 the COUNT overflows
+  int (~2.5e9 pairs) and went NEGATIVE — the answer can be quadratic in n even when the algorithm is
+  O(n); return long when counting pairs at scale. Final assert = the closed form C(m,2)+C(m+1,2).
+- **Repo echoes:** running balance over a transaction timeline IS a prefix sum; H15's
+  precomputed-aggregates rung = the same "pay once, answer range queries O(1)" instinct.
