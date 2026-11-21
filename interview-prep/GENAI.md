@@ -316,6 +316,26 @@ retry whitelist), `chat_service._ChatLLMReply` (the flat step model — `action`
 
 ## The "tell me about a hard bug" bank (real, live-caught — gold in GenAI interviews)
 1. **`InstructorRetryException` masked an exhausted 503 as a 422** — fix inspects `exc.__cause__`. (P1-W3)
+   **Full STAR (walk 83):**
+   - **Situation:** P1 week 3, live testing against real Gemini on the free tier. Under load the
+     API started returning **422 Unprocessable Entity** — the status that means "YOUR input is
+     malformed" — for narrations that had enriched fine minutes earlier.
+   - **Task:** a 422 tells the client to fix their request; retrying is wrong by contract. But
+     nothing about these inputs was wrong — find why a healthy request was being blamed.
+   - **Action:** traced the exception path instead of trusting the status. Instructor wraps
+     EVERY terminal failure — validation errors AND exhausted provider retries — in one
+     `InstructorRetryException`, and the handler mapped that type to 422. The actual terminal
+     error underneath was a **503 from the provider** that had exhausted its retry budget. Fix:
+     the handler inspects `exc.__cause__` and classifies on the UNDERLYING exception — provider
+     exhaustion → 503 + Retry-After (retryable, the truth), schema validation → 422 (caller's
+     problem, also the truth). Added a regression test pinning both mappings.
+   - **Result:** clients stopped "fixing" requests that were never broken; the breaker and
+     retry policies got honest inputs (a 503-counted-as-422 would also have corrupted
+     breaker-trip accounting later). **The transferable lesson, said as one line:** *"a wrapper
+     that homogenizes failures destroys the status-code contract — classify on the cause chain,
+     not the wrapper type."* It's the same lesson as `counts_as_provider_down` on the breaker
+     and the worker's transient whitelist: every retry/trip/status decision keys on the REAL
+     error class, so unwrapping is load-bearing everywhere.
 2. **`.env`-at-import broke a fresh clone** — 12 test files died collecting; `conftest` placeholder fix. (portability)
 3. **`Logger.addFilter` vs `Handler.addFilter`** — correlation ID silently absent. (P1-W4)
 4. **mention-vs-call in the AST human-gate test** — assert on AST semantics, not source strings. (P6 D4)
