@@ -232,7 +232,10 @@ BM25 none of it. **The ladder (recite it, defend your rung):**
   (and the rewrite call gets `max_retries=1` — a nicety never deserves the full retry budget).
 - **Ships OFF** (`CHAT_QUERY_REWRITE=false`, the Card-8 rule): it adds an LLM call per message —
   a cost lever flips ON deliberately, after the retrieval eval (walk 7) shows the recall win on
-  THIS corpus, not because a blog said HyDE is cool (§3-7).
+  THIS corpus, not because a blog said HyDE is cool (§3-7). **The gate is now RUNNABLE (walk 63):**
+  `eval/run_eval_retrieval.py --rewrite` measures every channel twice — raw query vs rewritten —
+  using the SAME production `_rewrite_query` the chat path uses; flip the flag only if the `*_rw`
+  rows win. Eval-gated adoption went from a sentence to a command.
 
 ## The "tell me about a hard bug" bank (real, live-caught — gold in GenAI interviews)
 1. **`InstructorRetryException` masked an exhausted 503 as a 422** — fix inspects `exc.__cause__`. (P1-W3)

@@ -334,8 +334,9 @@ memory, and persisted turn keep the user's actual question (test-pinned). Degrad
 circuit open, provider error, or junk output all fall back to searching the original text;
 the rewrite call runs with `max_retries=1` (a nicety never deserves the full retry budget) and
 is telemetered as its own surface (`query_rewrite` — routable via `MODEL_QUERY_REWRITE`).
-OFF by default because it's a cost lever: flip it after `eval/run_eval_retrieval.py` shows the
-recall win on YOUR corpus. The upgrade ladder (HyDE, multi-query+RRF) is named in
+OFF by default because it's a cost lever: flip it after the now-runnable gate —
+`uv run python eval/run_eval_retrieval.py --rewrite` (walk 63) — shows the `*_rw` rows winning
+on YOUR corpus (one extra LLM call per golden case; rewrite failure degrades to the raw query). The upgrade ladder (HyDE, multi-query+RRF) is named in
 `interview-prep/GENAI.md`, deliberately not built (§3-7).
 
 ## Scrape it — `GET /metrics` (Prometheus, walk 47)

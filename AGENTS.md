@@ -333,6 +333,10 @@ These have been established across many sessions. Break them and the user will c
 - **Job B (GenAI pillar):** `interview-prep/GENAI_STUDY.html` — 4 levels × 24 cards (foundations → core techniques → real systems → production), each card = easy-Hinglish description + inline-SVG diagram / table / dry-run (RRF, recall@k/MRR, cosine with real arithmetic) + an "interview mein bol" one-liner + a repo code anchor. Complements GENAI.md (role-shaped Q map) — this is the *study/revision* layer under it.
 - Pre-walk git hygiene: main, 0 behind origin (nothing to pull), 28→29 ahead; Rajat's untracked `anthropic-course/002_prompting_completed.ipynb` left alone (§3-13 reactive — awaits his trigger).
 
+**§3-14 Walk 63 — walk-51's eval gate made RUNNABLE (`--rewrite`) — DONE 2026-11-21** (session #15; GenAI pillar, rotation due):
+- **Job A:** `eval/run_eval_retrieval.py --rewrite` — every channel measured twice, raw query vs rewritten, using the SAME production `_rewrite_query` the chat path uses (the gate measures the real lever, not a copy); failed rewrite degrades to the raw query (a dead provider makes `*_rw` rows copies of raw instead of killing the run); one extra LLM call per golden case = quota = Rajat's run (§3-6). Closing line printed by the runner itself: "flip CHAT_QUERY_REWRITE=true only if the rewritten rows WIN on this corpus." py_compile + the 9 retrieval-eval tests green.
+- **Job B (GenAI):** GENAI.md rewrite-ladder card annotated — **eval-gated adoption went from a sentence to a command**; README rewrite block now names the exact gate command.
+
 **§3-14 Walk 62 — DSA #12: Number of Islands (graphs opened) — DONE 2026-11-21** (session #15; DSA pillar):
 - **Job B:** `dsa/graphs/NumberOfIslands.java` — pattern #7: flood-fill BFS with the three asserted traps (**mark-on-enqueue** not dequeue; `seen[][]` instead of eating the caller's grid — count-twice-same-answer asserted; 4-dir only) + the DFS-recursion-depth hazard said unprompted (200×200 all-land case asserted — the grid that StackOverflows recursive DFS). `java -ea` ALL GREEN; dsa/README #12 + pattern row; hub → 12 solved, 8 patterns open.
 

@@ -4,6 +4,9 @@ Retrieval eval runner — dense vs BM25 vs hybrid on the LIVE enrichment DB
 
     uv run python eval/run_eval_retrieval.py                 # lexical only (FREE — no API call)
     uv run python eval/run_eval_retrieval.py --channels all  # + dense + hybrid (one embed call per case — quota!)
+    uv run python eval/run_eval_retrieval.py --rewrite       # walk-51's FLIP-ON GATE: every channel
+                                                             # measured twice — raw query vs rewritten
+                                                             # query (one extra LLM call per case)
 
 The lexical (BM25) channel costs NOTHING to evaluate — it needs no embedding,
 so it runs in CI/anywhere. The dense and hybrid channels need one REAL
@@ -58,6 +61,13 @@ def main() -> int:
         default="bm25",
         help="'bm25' (free, default) or 'all' (adds dense + hybrid — one live embed call per case)",
     )
+    parser.add_argument(
+        "--rewrite",
+        action="store_true",
+        help=("walk-51's eval gate, runnable: measure every channel on the RAW query and on "
+              "the REWRITTEN query side by side (one live LLM rewrite call per case — quota). "
+              "Flip CHAT_QUERY_REWRITE on only if the *_rw rows win here, on YOUR corpus."),
+    )
     args = parser.parse_args()
 
     db = SessionLocal()
@@ -90,6 +100,25 @@ def main() -> int:
                 r.id for r in rag.hybrid_find_similar_examples(db, q, _embed_once(q), top_k=K)
             ]
 
+        if args.rewrite:
+            # The walk-51 contract, reproduced exactly: the REWRITE feeds the
+            # search; a failed rewrite degrades to the original text (so a
+            # dead provider turns the *_rw rows into copies of the raw rows
+            # instead of killing the run). Uses the SAME production function
+            # the chat path uses — the gate measures the real lever.
+            from narration_enrichment.chat_service import _rewrite_query  # noqa: E402
+
+            rewritten: dict[str, str] = {}
+
+            def _rw(query: str) -> str:
+                if query not in rewritten:
+                    rewritten[query] = _rewrite_query(query) or query
+                return rewritten[query]
+
+            for name in list(retrievers):
+                base = retrievers[name]
+                retrievers[name + "_rw"] = (lambda b: lambda q: b(_rw(q)))(base)
+
         table = compare_retrievers(cases, retrievers, k=K)
     finally:
         db.close()
@@ -104,6 +133,9 @@ def main() -> int:
             print(f"  [{name}] {c['id']:28} recall={c['recall_at_k']:.2f} rr={c['reciprocal_rank']:.2f}")
     if "dense" not in table:
         print("\n(dense + hybrid skipped — free lexical-only run; add --channels all to spend quota)")
+    if any(name.endswith("_rw") for name in table):
+        print("\nrewrite gate: compare each channel vs its *_rw twin — flip "
+              "CHAT_QUERY_REWRITE=true only if the rewritten rows WIN on this corpus.")
     return 0
 
 
