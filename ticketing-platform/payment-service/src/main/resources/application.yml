@@ -3,10 +3,17 @@ server:
   # three distinct ports so host-side dev can talk to any of them
   # without proxy confusion.
   port: ${SERVER_PORT:8083}
+  # Walk 75 (H17): drain on SIGTERM — a payment auth/capture cut mid-flight
+  # is exactly what the state machine + dangling-saga recovery repair, but a
+  # ROUTINE deploy shouldn't manufacture dangling sagas. Money paths get the
+  # drain first.
+  shutdown: graceful
 
 spring:
   application:
     name: payment-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
 
   datasource:
     # Own database — database-per-service invariant. Same Postgres server

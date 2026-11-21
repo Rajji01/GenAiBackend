@@ -369,6 +369,27 @@ the talk track. **FDE framing:** a collection the customer's engineers can click
 you is how a demo survives your flight home — requests-as-documentation is the cheapest
 leave-behind that keeps selling.
 
+## Shipping UPDATES to an embedded deployment (walk 75 — go-live's day-2 sibling)
+
+Go-live happens once; updates happen weekly, at a customer site, often with THEIR ops team
+watching. The FDE update story is H17's five steps said customer-first:
+
+1. **Schema first, expand/contract** — the old version must run on the new schema (Flyway
+   validate + additive-only per release); at a customer you may not control WHEN they roll
+   back, so never need a down-migration in an emergency.
+2. **New flags ship OFF** (Card 8) — the update and the behavior change are SEPARATE events;
+   the customer flips levers when THEY are ready, and a rollback of behavior is a config edit,
+   not a redeploy.
+3. **Drain, don't drop** — both tracks now ship it (`run_forever` SIGTERM drain; Spring
+   `server.shutdown: graceful` + 20s phase timeout ×4 services): a routine update never
+   manufactures the dangling sagas / burned attempts the crash machinery exists for. Tell the
+   customer's ops team the layering honestly: crash-safety is the guarantee, drain is manners.
+4. **Smoke after, before you declare done** — zero-quota, zero-credential, so it can run in
+   THEIR environment without a security exception (`smoke.sh`; verify.sh on the Java side).
+5. **The leave-behind**: the update procedure is a PAGE (this one's shape), not tribal
+   knowledge — the customer updating without you is the success condition, same rule as the
+   Postman twins.
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**

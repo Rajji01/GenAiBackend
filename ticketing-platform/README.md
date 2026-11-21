@@ -319,6 +319,17 @@ easily hide the exact race condition this project exists to prevent.
   ~~Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.~~ ✅ walk 27;
   the "no event table" §3-7 flag ✅ walk 34 (below).
 
+- **Walk 75 (2026-11-22) — graceful shutdown ×4 (`server.shutdown: graceful`).** The narration
+  worker got a SIGTERM drain in walk 70; the Java twin is one Boot lever per service: stop
+  ACCEPTING on SIGTERM, let in-flight requests finish, bounded by
+  `spring.lifecycle.timeout-per-shutdown-phase: 20s` (longer than a worst-case saga hop chain,
+  shorter than any orchestrator's kill patience). The layering stays honest in each yml comment:
+  **crash-safety is the correctness story** (outbox, idempotent consumers, TTL'd locks,
+  XACK-after-commit, dangling-saga recovery) — drain just keeps ROUTINE deploys from
+  manufacturing the dangling sagas / PEL takeovers / burned attempts that machinery exists to
+  repair. HLD H17 (zero-downtime deploy) now anchors on both tracks. **Verified: all 4 ymls
+  yaml-parsed (`shutdown=graceful`, timeout=20s each); notification suite 5/5 BUILD SUCCESS.**
+
 - **Walk 55 (2026-11-21) — business metrics + the H14 dashboard shipped.** Walk 49 gave the
   free JVM/HTTP metrics; this adds the numbers those can't see: **`ticketing_outbox_unpublished`**
   (booking `OutboxMetrics` — a scrape-time COUNT on the drained-by-design table; DB down ⇒ NaN

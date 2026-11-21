@@ -1,9 +1,15 @@
 server:
   port: ${SERVER_PORT:8081}
+  # Walk 75 (H17): drain in-flight requests on SIGTERM; a killed hold/confirm
+  # mid-flight self-heals anyway (TTL'd Redis lease + @Version + the
+  # reconciliation sweep) — drain just keeps routine deploys off that machinery.
+  shutdown: graceful
 
 spring:
   application:
     name: inventory-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
 
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:inventory}

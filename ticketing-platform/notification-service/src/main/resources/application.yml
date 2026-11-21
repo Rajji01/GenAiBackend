@@ -2,10 +2,16 @@ server:
   # 8084 — inventory=8081, booking=8082, payment=8083, notification=8084.
   # Four services, four distinct ports.
   port: ${SERVER_PORT:8084}
+  # Walk 75 (H17): drain on SIGTERM. The stream consumer's XACK-after-commit
+  # already makes a mid-tick kill safe (un-acked PEL entries are re-read /
+  # taken over) — drain keeps routine deploys from exercising the takeover path.
+  shutdown: graceful
 
 spring:
   application:
     name: notification-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
 
   data:
     redis:

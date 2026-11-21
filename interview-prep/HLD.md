@@ -460,7 +460,8 @@ build those first and the strategy becomes a dial. *"What about the worker's 30-
 grace period must cover the longest unit of work, or the unit must checkpoint (the job row's
 status IS the checkpoint); K8s `terminationGracePeriodSeconds` is a contract with your own
 job sizes. *(Anchors: `run_forever`/`request_shutdown`, `/health/ready`, Flyway V1→V3,
-`scheduler_locks`, smoke.sh, Card 8.)*
+`scheduler_locks`, smoke.sh, Card 8; Java twin shipped walk 75 — `server.shutdown: graceful`
++ `spring.lifecycle.timeout-per-shutdown-phase: 20s` across all four ticketing services.)*
 
 ---
 

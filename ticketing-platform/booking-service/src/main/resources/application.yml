@@ -2,10 +2,23 @@ server:
   # 8082, not 8081 — a different port for a different service. Sharing a
   # port on the same host is not "microservices," it's a collision.
   port: ${SERVER_PORT:8082}
+  # Walk 75 (H17): on SIGTERM stop ACCEPTING requests but let in-flight
+  # ones finish (a mid-saga POST /bookings killed halfway = a dangling
+  # saga the recovery sweep must repair — drain avoids spending that
+  # machinery on ROUTINE deploys). Crash-safety stays the correctness
+  # story (outbox + idempotency + sweeps); this is the cost optimization
+  # on top — the same layering as the narration worker's drain.
+  shutdown: graceful
 
 spring:
   application:
     name: booking-service
+  lifecycle:
+    # Upper bound on the drain: longer than a worst-case saga hop chain
+    # (payment call timeouts sum well under this), shorter than any
+    # orchestrator's kill patience. After this, in-flight work is cut
+    # and the sweeps own the repair.
+    timeout-per-shutdown-phase: 20s
 
   data:
     redis:
