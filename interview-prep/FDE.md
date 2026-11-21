@@ -208,6 +208,32 @@ The FDE answer has three layers, and the third is the one that wins trust:
 **The one-liner:** *"today: isolation by instance — stronger and already shippable (P8 made the
 per-customer deploy cheap); at SaaS scale: isolation by row — real work, named, not started."*
 
+### S6 — "the customer wants an SLA — what do you sign?" (shipped — `narration-enrichment/SLO.md`, walk 66)
+
+> *Procurement won't close without an SLA. The account exec says "just put 99.99%." What do you
+> actually sign, and how do you defend every number?*
+
+The FDE answer (the full sheet is `SLO.md` — the embed quartet's fifth page: *this one signs it*):
+
+1. **Define the SLIs before any target** — the definition IS the negotiation. The one that wins
+   the meeting: **guard refusals (429/503 + Retry-After) are a separate budgeted line, never
+   inside the availability SLI** — admission control working is not an outage, and a mixed
+   "error rate" lets every flash crowd eat the availability budget while users were being
+   correctly sequenced (H14's refusals-vs-failures split, now contractual).
+2. **Per surface class, never one number**: free DB-only reads (99.9%) ≠ priced LLM paths
+   (99.5%, 15s p99) ≠ async intake (signed on the **202 + durability** — "zero silent loss" is
+   the committable number, not time-to-DONE; S2's ladder of custody becomes a contract clause).
+3. **Error budget as process**: 99.5% = 3.6h/month; >50% burned ⇒ feature flips pause. The
+   budget is a trigger, not a penalty negotiation.
+4. **The two refusals that build trust**: no out-promising the model supplier (our SLA ≤ the SLA
+   we buy; breaker/fallback/cache are the mitigations, "degrade to refusals" is the honest
+   floor), and **no accuracy SLA** — probabilistic quality gets an eval-gated process commitment
+   (golden sets, calibrated judge, fail-closed release gates), not an uptime-shaped number.
+
+**Why this is an FDE separator:** anyone can say 99.9%. Naming *what you won't sign* and showing
+every signed number already measurable from shipped endpoints (`/metrics`, `/ops/*`, access logs)
+is what makes the customer's SRE team stop fighting you.
+
 ## Compliance / data-residency (shipped — `pii.py`)
 **The question a fintech customer asks first:** "when you send our statements to a third-party LLM,
 does our customers' card/account/PAN data go with it — to the model, your vector store, your logs?"

@@ -1870,6 +1870,29 @@
     <p class="iq-hint">Hint: rule = "sirf wo dependency jiske bina instance ko koi traffic milne ka matlab nahi." DB ke bina SAB routes bekaar → check. Gemini ke bina reads/insights/replay/MCP chalte hain + breaker priced paths ko per-request degrade karta hai → readiness mein daalna = provider blip pe eviction storm (health check khud outage amplifier). Optional/degradable deps (cache, Redis) kabhi nahi — unka degrade-not-fail story request path mein shipped hai. Ticketing twin: notification-service ka Redis health indicator OFF by default (walk 20) — wahi rule, Java mein.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w66">
+    <h3>§3-14 · W66 — SLO.md (the SLA sheet)</h3>
+    <span class="iq-anchor">files: <code>SLO.md</code>, <code>interview-prep/FDE.md</code> S6</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · SLI design</span>
+    <p class="iq-question"><strong>Q1.</strong> SLO.md guard refusals (429 / breaker-503 + Retry-After) ko availability SLI se BAHAR kyu rakhta hai — apni alag budget line pe? Ek concrete scenario batao jahan mixed "error rate" number sign karna tumhe penalty mein daal deta jabki system bilkul theek kaam kar raha tha.</p>
+    <p class="iq-hint">Hint: flash sale / crowd — waiting-room/shed/bucket hazaron ko 429/503+Retry-After dete hain (by design, H16 ladder). Mixed SLI mein ye sab "errors" hain → ek successful launch hi SLA breach ban jaata. Alag line = "refusal rate" ka apna budget, availability sirf 5xx-failures pe.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Async SLO</span>
+    <p class="iq-question"><strong>Q2.</strong> Async intake ka SLA "202 availability + durability" pe sign hota hai, time-to-DONE pe nahi (wo sirf p95 freshness SLO hai). Kyu? Aur "zero silent loss" kaunse shipped mechanisms se measurable/keepable hai?</p>
+    <p class="iq-hint">Hint: time-to-DONE provider quota + retry budget pe depend karta hai (jo hum control nahi karte); durability hum POORI tarah control karte hain — "202 means committed row" + 3-layer idempotency + FAILED/DEAD-with-reason + retry lever (S2 ladder of custody). Measure: /ops/ingest DEAD count + oldest-QUEUED age + jobs/{id} terminal states.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · what you refuse to sign</span>
+    <p class="iq-question"><strong>Q3.</strong> "Accuracy SLA do — 95% enrichments sahi honge" — customer ka legal ye clause maang raha hai. FDE jawab kya hai: kyu nahi, uski jagah kya offer karte ho, aur supplier pass-through ka parallel kya hai?</p>
+    <p class="iq-hint">Hint: probabilistic quality ka uptime-shaped number = unkeepable (corpus drift, model update, unlabeled traffic pe "sahi" kaun judge karega — walk-10 ka calibration rule: uncalibrated judge kisi ko gate nahi karta). Offer: eval-gated PROCESS commitment — golden sets + calibrated judge + fail-closed release gates + shared reports (keepable, auditable). Parallel: supplier pass-through — hamara SLA ≤ jo SLA hum khareedte hain; dono clauses ek hi honesty hain: "wo promise nahi jo hum control nahi karte."</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

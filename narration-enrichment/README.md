@@ -308,6 +308,14 @@ deliberately NOT in readiness: the breaker degrades priced paths per-request, an
 blip must never become an orchestrator eviction storm. Point your load balancer / K8s
 `readinessProbe` at `/health/ready`, `livenessProbe` at `/health`.
 
+## Signing it — the SLO sheet (walk 66)
+
+[`SLO.md`](SLO.md) — what we'd contractually commit to and what we refuse to sign: per-surface
+SLIs (every one measurable from endpoints this repo already serves), **guard refusals budgeted
+separately from failures**, async signed on 202+durability ("zero silent loss"), error-budget
+policy, no supplier out-promising, and quality as an eval-gated process instead of an accuracy
+SLA.
+
 ## Click it — the Postman collection (walk 60)
 
 [`postman/`](postman/) — DEMO.md's self-serve twin: 17 requests in 5 folders with the quota

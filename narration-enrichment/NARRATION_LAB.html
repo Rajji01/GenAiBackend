@@ -384,6 +384,7 @@
       <a class="nav-link" href="#walk-w54"><span class="nav-tag">W54</span>Insights digest (capstone)</a>
       <a class="nav-link" href="#walk-w63"><span class="nav-tag">W60+63</span>Postman twin + rewrite gate</a>
       <a class="nav-link" href="#walk-w65"><span class="nav-tag">W65</span>Readiness probe (/health/ready)</a>
+      <a class="nav-link" href="#walk-w66"><span class="nav-tag">W66</span>SLO.md — the SLA sheet</a>
     </div>
 
     <div class="nav-group">
@@ -4126,6 +4127,34 @@ Netflix recurring+stopped dono mein · Fresh Gym new mein · guard flag true ✔
 
       <div class="terminal">GET /health/ready → 200 {"status":"ready","db":"ok"}
 DB down → 503 {"status":"not_ready"} · /health phir bhi 200 (alag sawal) · test_api 23/23 ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w66">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W66</span>
+        <span class="day-title">SLO.md — "SLA kya sign karoge?" ka FDE jawab, har number shipped metric se</span>
+      </div>
+      <span class="day-files">SLO.md (doc walk) · FDE.md S6</span>
+
+      <p style="font-size:14.5px;"><strong>Embed quartet ka paanchwa page:</strong> demo bechta hai, runbook
+      chalata hai, cost model bill karta hai, runsheet ship karta hai — <strong>ye page SIGN karta hai.</strong>
+      Teen load-bearing clauses: (1) <strong>refusals ≠ failures contractually</strong> — guard ka 429/503 +
+      Retry-After apni alag budget line hai, availability SLI ke andar nahi (warna har flash crowd tumhara
+      uptime budget kha jaati jab users ko sahi sequence kiya ja raha tha); (2) <strong>per-surface class
+      targets</strong> — free DB reads 99.9% ≠ priced LLM paths 99.5%/15s-p99 ≠ async jo 202+durability pe
+      sign hota hai ("zero silent loss" committable hai, time-to-DONE nahi); (3) <strong>do refusals jo trust
+      banate hain</strong> — supplier se zyada promise nahi (hamara SLA ≤ jo SLA hum khareedte hain) aur
+      accuracy ka SLA NAHI (quality = eval-gated process commitment, uptime-shaped number nahi).</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — "what SLA would you commit to?"</div>
+        <p>Junior 99.99% bolta hai. Senior pehle SLI define karta hai (definition hi negotiation hai),
+        phir har number ke saath uska shipped measurement surface naam leta hai, phir wo do cheezein
+        naam leta hai jo wo sign NAHI karega. Customer ki SRE team wahan convince hoti hai.</p>
+      </div>
+
+      <div class="terminal">SLO.md: 5 SLIs (sab shipped surfaces se) · 4 surface classes · error-budget policy
+refusal-budget clause · no-accuracy-SLA clause · suite untouched (doc walk)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">
