@@ -237,6 +237,47 @@ BM25 none of it. **The ladder (recite it, defend your rung):**
   using the SAME production `_rewrite_query` the chat path uses; flip the flag only if the `*_rw`
   rows win. Eval-gated adoption went from a sentence to a command.
 
+## Structured outputs — getting a SCHEMA out of a model, reliably (walk 69; shipped since P1 day one)
+
+**The question:** *"the model returns prose and your code needs JSON — how do you make that
+reliable?"* The answer is a 4-rung ladder, and this platform lives on rung 3 with a rung-4
+insight bolted on:
+
+1. **Prompt + parse (don't).** "Reply in JSON" + `json.loads` + regex rescue. Works in demos,
+   dies in prod: markdown fences, trailing commentary, invented fields, drift per model update.
+2. **Tool-calling as a schema channel.** Declare one "function" whose arguments ARE your output
+   schema; the provider's constrained argument generation does the shaping. Reliable, slightly
+   indirect — you're borrowing the tool channel for output.
+3. **Schema-bound client (what this repo ships).** Instructor + Pydantic: `response_model=
+   TransactionEnrichment` — the model's output is PARSED then **VALIDATED** (types, enums,
+   ranges, field validators), and a validation failure becomes an automatic retry whose error
+   text is fed back to the model ("self-healing", bounded by `max_retries`). The schema is
+   simultaneously the validation gate AND the API contract (`models.py` is both). Gemini twin:
+   `response_schema` / native structured output; OpenAI twin: `response_format=json_schema`.
+4. **Constrained decoding (know it exists).** The runtime masks illegal TOKENS during sampling
+   (grammar/FSM — outlines/llguidance-style), so invalid JSON is unrepresentable. Strongest
+   guarantee, needs runtime control — name it as where rung 3 goes at self-hosted scale.
+
+**The beat interviewers reward — validation does NOT end at the schema:** a response can be
+schema-perfect and still LIE. This repo's earned-citations rule is exactly that insight:
+`policy_citations` passes Pydantic and is STILL overwritten from ground truth in code
+(`_enrich_and_persist`) because "well-typed" ≠ "true". Same family: the faithfulness judge's
+phantom-quote check, the dispute agent's safe-default action on garbled steps. Say it as:
+*"schema validation catches malformed; semantic validation catches well-formed fabrication —
+you need both, and the second one lives in YOUR code."*
+
+**Failure modes to name from scars:** (1) the retry wrapper masks the real error —
+`InstructorRetryException` wrapped an exhausted 503 as a 422 until the fix inspected
+`exc.__cause__` (bug bank #1); (2) validation-retries are PRICED calls — every retry is quota
+(the whitelist discipline applies: a schema miss retries, a 429 backs off); (3) streaming
+tension — a validated object exists only when COMPLETE, which is why `/chat/stream` streams
+progress, not tokens (card above); (4) too-strict schemas (an enum the model can't satisfy →
+infinite retry burn; `confidence: float` with no range beats a forced 10-way taxonomy).
+
+**Anchors:** `models.py` (`TransactionEnrichment`), `service.py` (`create_with_completion` +
+retry whitelist), `chat_service._ChatLLMReply` (the flat step model — `action` defaults to
+`final_answer`, so a garbled step degrades safely), `dispute_judge.JudgeVerdict` (ge=1 counts).
+
 ## The "tell me about a hard bug" bank (real, live-caught — gold in GenAI interviews)
 1. **`InstructorRetryException` masked an exhausted 503 as a 422** — fix inspects `exc.__cause__`. (P1-W3)
 2. **`.env`-at-import broke a fresh clone** — 12 test files died collecting; `conftest` placeholder fix. (portability)
