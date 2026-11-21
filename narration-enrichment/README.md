@@ -302,6 +302,15 @@ the SQS leg, then ticketing's Week-4 stack (budget guard + same-day teardown), t
 the honestly-unstarted P7 AWS half. Each step points at its detailed doc; a fail-closed
 eval gate sits before any AWS spend. All legs are [Rajat]'s by standing rule.
 
+## Idempotency-key TTL (walk 52, ships OFF)
+
+H3's flagged "no TTL (a product call)" is now a lever: `IDEMPOTENCY_TTL_HOURS` > 0 makes the
+worker's recovery sweep bulk-purge keys older than the cutoff (`purged_idempotency_keys` in
+the sweep's action log — no new scheduler). **Default 0 = disabled = the shipped-since-H3
+keep-forever behavior**, because a TTL changes replay SEMANTICS: past it, the same
+Idempotency-Key becomes a fresh request (Stripe's own 24h contract) — that's an operator's
+deliberate opt-in, never a silent default.
+
 ## Retrieval query-rewrite (walk 51, ships OFF)
 
 `CHAT_QUERY_REWRITE=true` adds one small LLM call per chat message that turns the

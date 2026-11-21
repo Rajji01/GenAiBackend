@@ -380,6 +380,7 @@
       <a class="nav-link" href="#walk-w44"><span class="nav-tag">W44</span>New-payee alert</a>
       <a class="nav-link" href="#walk-w47"><span class="nav-tag">W47</span>GET /metrics (Prometheus)</a>
       <a class="nav-link" href="#walk-w51"><span class="nav-tag">W51</span>Query rewrite (retrieval)</a>
+      <a class="nav-link" href="#walk-w52"><span class="nav-tag">W52</span>Idempotency-key TTL</a>
     </div>
 
     <div class="nav-group">
@@ -4005,6 +4006,37 @@ narration_enrich_in_flight 0 / max 8 · 8 metrics, har ek HELP+TYPE pinned → 4
       <div class="terminal">pytest tests/test_chat_llm.py → 8/8 (3 naye) · full suite 481/481:
 OFF by default (rewrite never called) · ON → embed gets rewritten, prompt
 keeps the real question · rewrite dead → original text searches ✔</div>
+    </article>
+
+    <article class="card day-card" id="walk-w52">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W52</span>
+        <span class="day-title">Idempotency-key TTL — "H3 ka 'product call' flag, Card-8 discipline se closed"</span>
+      </div>
+      <span class="day-files">db.purge_expired_idempotency_keys · run_sweep +purged action · IDEMPOTENCY_TTL_HOURS (default 0) · suite 483/483</span>
+
+      <p style="font-size:14.5px;"><strong>H3 ne honest flag chhoda tha:</strong> idempotency keys hamesha ke liye
+      replay hoti hain, TTL "product call" hai. Walk 52 ne wo call Card-8 discipline se liya: purge
+      <strong>worker ke EXISTING sweep pe piggyback</strong> hai (naya scheduler nahi §3-7) — `run_sweep` mein
+      naya `purged_idempotency_keys` action, ek bulk DELETE cutoff se purani rows ka. Sabse important decision
+      <strong>default 0 = DISABLED = shipped-since-H3 wala keep-forever behavior</strong> — kyunki TTL SEMANTICS
+      badalta hai: expiry ke baad SAME Idempotency-Key ek FRESH request ban jaati hai (replay nahi!). Stripe khud
+      24h expiry rakhta hai — wahi contract, par yahan opt-in, kyunki absent config = old behavior (walk-44 ka
+      Card-8 rule). SQLite naive-datetime guard bhi (cutoff tz-strip karke compare).</p>
+
+      <div class="why-box">
+        <div class="why-label">Live catch — test isolation ka chhupa contract</div>
+        <p>Naye tests akele green, file ke saath LAAL: module ka cleanup fixture sirf ingest/api tables saaf
+        karta tha — <code>idempotency_keys</code> uski list mein kabhi tha hi nahi (ye table is file ka concern
+        nahi thi). Fix: naye tests APNI hygiene khud karte hain (`_clean_idem_keys`). Sabak: <strong>fixture ka
+        cleanup-list ek CONTRACT hai</strong> — naya table chhoone wala test ya to list extend kare ya khud saaf
+        kare; "pass akele, fail saath mein" ka #1 कारण yahi hota hai. Plus healthy-state test ka exact-dict
+        assert naye action-key se toota — exact-dict asserts naye fields pe SHOR machate hain, by design.</p>
+      </div>
+
+      <div class="terminal">pytest tests/test_recovery_sweep.py → 10/10 (2 naye + 1 adapted) · full 483/483:
+TTL=0 (default) → ancient key SURVIVES (old semantics intact) ✔
+TTL=24h → 25h-old purged, 1h-old stays, action counted ✔</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

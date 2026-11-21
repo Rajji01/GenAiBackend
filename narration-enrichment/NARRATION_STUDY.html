@@ -1778,6 +1778,29 @@
     <p class="iq-hint">Hint: rewrite = 1 chhota call, DONO channels (dense+BM25) ko help — is platform mein BM25 first-class hai isliye rung 1 ka leverage double; HyDE = fake answer-doc embed karo (answers answers ke paas rehte hain) — zyada tokens, sirf dense channel; multi-query = N rewrites + RRF (walk-7 ka math) = N× cost. Flip-on gate = apna recall@k eval (walk 7) IS corpus pe — eval-gated adoption hi "blog-driven development" ka antidote (§3-7 + P8 ka evals-gate-releases ek hi family).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w52">
+    <h3>§3-14 · W52 — Idempotency-key TTL purge (IDEMPOTENCY_TTL_HOURS)</h3>
+    <span class="iq-anchor">files: <code>db.py</code> (purge_expired_idempotency_keys), <code>worker.py</code> (run_sweep), <code>tests/test_recovery_sweep.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace + semantics</span>
+    <p class="iq-question"><strong>Q1.</strong> TTL=24h pe ek 25-ghante-purani key ka kya hota hai, aur USKE BAAD wahi Idempotency-Key leke client dobara aaye to? Ye default-OFF kyu hai jabki Stripe khud 24h expiry rakhta hai?</p>
+    <p class="iq-hint">Hint: sweep bulk-DELETE karta hai → agli request pe key ka record nahi → wo FRESH request hai, replay nahi (naya LLM call, naya stored response). Yahi SEMANTIC change hai — "replay guarantee kab tak" ka contract badal jaata hai — isliye Card-8 rule: absent config = shipped-since-H3 old behavior (keep forever); TTL operator ka deliberate opt-in hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Placement</span>
+    <p class="iq-question"><strong>Q2.</strong> Purge ko naya scheduler/endpoint dene ke bajaye worker ke run_sweep mein kyu daala? Aur sweep ke actions-dict mein naya key add karne se kaunsa existing test toota — wo tootna GOOD design kyu hai?</p>
+    <p class="iq-hint">Hint: §3-7 — ek aur ticker = ek aur lease + ek aur failure mode; sweep pehle se periodic + DB-touching hai, retention uski natural zimmedari (ticketing ke leased janitors ka same family). Toota: healthy-state ka EXACT-dict assert — exact-dict naye fields pe LOUDLY fail karta hai, partial assert chupchap pass ho jaata; shor = reviewer ko naya behavior dikhna.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Naye tests akele pass, poori file ke saath fail" — walk-52 mein iska root cause kya tha, general class kya hai, aur fix ke DO valid options mein se humne kaunsa kyu chuna?</p>
+    <p class="iq-hint">Hint: module ka autouse cleanup-fixture sirf apne concern ki tables (ingest_jobs/api_keys) delete karta tha — idempotency_keys list mein nahi thi, to pehle test ki seeded row doosre me LEAK hui. Class: fixture ka cleanup-list ek silent CONTRACT hai jo naye table pe automatically extend nahi hota. Options: (a) module fixture ki list extend karo — har test pe cost, aur ye file ka core concern nahi; (b) naye tests apni hygiene khud karein (_clean_idem_keys) — localized, zero impact on 8 purane tests. (b) liya: ownership wahi rakho jahan concern hai. Walk-29 ke suite-bugs ki yaad: isolation bugs हमेशा "kaun kya saaf karta hai" ke unwritten contracts se nikalte hain.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>
