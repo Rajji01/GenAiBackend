@@ -36,7 +36,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
 | 6 | Trees / BST / traversal | recovery decision tree (shape only) | 0 | not started |
 | 7 | Graphs (BFS/DFS/topo/union-find) | saga / dispute state machines | 0 | not started |
-| 8 | Heap / priority queue | worker job prioritisation (conceptual) | 0 | not started |
+| 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | — | 0 | not started |
 | 10 | Dynamic programming | — | 0 | not started |
 | 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 2 | started (#6 Merge Intervals + Meeting Rooms II) |
@@ -206,3 +206,16 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
 - **Repo echoes:** LRUCache's sentinel DLL (the null-check-zoo killer) is the practical
   linked-list lesson already shipped; cycle detection = "does this state graph loop?" — the
   dispute machine avoids it structurally (named transitions, terminal-sticky).
+
+**#11 · [2026-11-21] Kth Largest — array (LC215) + stream (LC703)** — [`heap/KthLargest.java`](heap/KthLargest.java)
+(compiled + self-asserting `main` run green — pattern #8 opened)
+- **The move:** MIN-heap of size k for LARGEST (root = the weakest of the best-k = the answer /
+  the eviction candidate). O(n log k), streaming-friendly, bounded memory. Say the alternative
+  unprompted: **quickselect** is O(n) avg / O(n²) worst, in-place, NOT streaming — heap wins on
+  streams or k << n; quickselect wins one-shot in-memory.
+- **LC703's insight:** the heap IS the answer-state — `add()` pushes, trims, peeks; no
+  recomputation per query.
+- **Traps pinned by asserts:** min-heap-for-largest (polarity), trim AFTER offer (pre-trim drops
+  a late winner — `[1,2,3,100], k=1`), duplicates are positional not distinct (`[5,5,4]` k=2 → 5).
+- **Repo echoes:** "alert when a value enters the top-k" (p99-ish tracking without sorting the
+  world); H14's worst-offenders panel = a bounded leaderboard = this structure.
