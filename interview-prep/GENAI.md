@@ -237,6 +237,42 @@ BM25 none of it. **The ladder (recite it, defend your rung):**
   using the SAME production `_rewrite_query` the chat path uses; flip the flag only if the `*_rw`
   rows win. Eval-gated adoption went from a sentence to a command.
 
+## Context assembly — what goes in the prompt, in what order, under what budget (walk 78)
+
+**The question:** *"you have retrieval, history, examples, and rules — how do you actually
+BUILD the prompt?"* Most candidates answer "concatenate them". The senior answer is that
+context assembly is a BUDGETED, ORDERED, TRUST-LABELED pipeline:
+
+1. **Order is policy.** This repo's chat prompt: system rules first (the contract — incl. the
+   data-not-instructions rule), then retrieved policy/context blocks, then similar-example
+   blocks, then capped history, then the user's ACTUAL question last. Instructions the model
+   must obey sit where they're hardest to override; untrusted retrieved text sits in the
+   middle, explicitly framed as data. (Framing is load-bearing: the injection tests prove
+   retrieved text can't instruct its own consumer.)
+2. **Every section has a CAP, so the sum has a ceiling.** TOP_K=3 retrieval (judged at the
+   depth the prompt actually uses — the eval's k matches it), memory cap N=6 turns,
+   MAX_NARRATION_CHARS at the door (both doors — the batch loophole walk). The prompt's worst
+   case is therefore ARITHMETIC, not hope: no input can blow the context window or the bill.
+   Uncapped history is the classic failure — a long chat silently evicts the system rules or
+   409s at the provider.
+3. **What leaves the window is GONE — say the upgrade honestly.** N=6 means turn 7 forgets
+   turn 1; the ladder is cap → summarize-the-evicted (one cheap call, lossy) → retrieval-over-
+   own-history (the chat's own turns become a corpus). Shipped: the cap; named: the rest
+   (§3-7 — build when a real conversation outgrows 6 turns).
+4. **Context is EARNED, not decorated.** Retrieval happens once (one embed, two searches —
+   the economy beat), results carry ids, and the model's claimed citations are overwritten
+   from what was ACTUALLY retrieved. The prompt pipeline and the honesty pipeline are the
+   same pipeline.
+5. **The question goes LAST** — recency bias is real; the thing you want answered sits
+   closest to the generation point, after all its context.
+
+**Trap Q:** *"why not stuff the whole corpus now that context windows are 1M tokens?"* —
+cost scales with input tokens per CALL (the drill's arithmetic), lost-in-the-middle degrades
+retrieval-free answers, access control disappears (you just showed the model everything), and
+citations become unverifiable. Long context makes RAG cheaper to be sloppy with, not obsolete.
+*(Anchors: `chat_service.py` prompt assembly + memory cap, `rag.TOP_K`/eval K comment,
+`MAX_NARRATION_CHARS` both-doors walk, earned-citations tests.)*
+
 ## Structured outputs — getting a SCHEMA out of a model, reliably (walk 69; shipped since P1 day one)
 
 **The question:** *"the model returns prose and your code needs JSON — how do you make that
