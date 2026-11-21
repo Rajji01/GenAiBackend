@@ -454,10 +454,53 @@ this card done inconsistently).
 
 ---
 
+### Card 12 — "How do you make this testable?" (§3-14 walk 72 — the five seams, all shipped)
+
+**The prompt:** *"this code calls an LLM, reads clocks, talks to a DB, runs forever, and shares
+state — how do you test it without network, Docker, or flakes?"* The answer is SEAMS — a seam
+per nondeterminism source — and this repo ships all five:
+
+1. **Clock seam.** Anything time-driven takes an injectable `now`/monotonic source:
+   `circuit_breaker` (state transitions), `job_queue` (visibility timeout), `token_bucket`
+   (refill arithmetic), `insights(now=)` (overdue ratios), `WebhookSignatureVerifier` (replay
+   window). Tests advance time by passing a number — no `sleep`, no flake. The rule: *if the
+   code reads the wall clock, the test is racing it.*
+2. **Boundary seam (the expensive/external call).** The LLM/embedding is a parameter
+   (`embed_fn`, the Instructor client's mock point, the judge's injectable `llm`) — the suite
+   mocks the BOUNDARY, not internals. Dividends beyond speed: the fresh-clone bug class dies
+   (no key needed to collect tests) and **CI holds zero secrets** (a workflow that can't leak a
+   key never holds one).
+3. **Lifecycle seam.** An infinite loop is untestable; a loop with injectable
+   `shutdown: Event` + `session_factory` (walk 70's `run_forever`) is three deterministic
+   tests — including the structural "a raising session_factory proves zero iterations after
+   shutdown". Java twin: the **mocked `PlatformTransactionManager`** runs the
+   `TransactionTemplate` lambda so DB-less tests exercise the full transactional flow — mock
+   the MANAGER, keep the orchestration real.
+4. **Shared-state hygiene.** Module-level state (breaker, cache stats, buckets) makes test
+   ORDER a hidden input — every one gets an autouse reset fixture. The walk-52 catch is the
+   same lesson inverted: a module fixture's cleanup list is a silent contract; new tables mean
+   new cleanup owners.
+5. **Mock physics must match prod physics.** The walk-29 war story: constant mock embeddings
+   made ANY two texts cosine-1.0 "near-identical", so the semantic cache false-hit six
+   unrelated tests. The mock was syntactically fine and physically wrong. Fix was a genuine
+   prod lever (the kill-switch) + suite-default OFF — but the LESSON is the card: **a mock
+   that violates the real component's invariants tests a system that doesn't exist.**
+
+**Probes:** *"why not Testcontainers everywhere?"* — the invariants worth pinning (state
+machines, orchestration, idempotency) live in application logic; DB semantics get targeted
+live evidence (Week-3 drills) — match the tool to the invariant, not the fashion. *"what do
+you deliberately NOT mock?"* — your own pure logic (rank math, chunker, redaction) and the
+DB-in-SQLite where its semantics ARE the test subject. **Trap Q:** "100% coverage?" — the
+suite's job is pinning INVARIANTS cheaply enough to run on every commit (485 tests, zero
+network, zero Docker, zero secrets); coverage of glue that can't break alone is cost without
+information.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
-- "How do you make this testable?" — the mocked `PlatformTransactionManager` / injectable-clock tricks.
+- ~~"How do you make this testable?" — the mocked `PlatformTransactionManager` / injectable-clock tricks.~~ ✅ → Card 12 above (the five seams).
 - Concurrency LLD: optimistic (`@Version`) vs pessimistic vs Redis SETNX (ticketing Week 1).
 - ~~**ConcurrentHashMap internals** (MobiKwik signal 2026-10-25)~~ ✅ → Card 1 above.
 - ~~**LRU cache, O(1) get+put** (MobiKwik signal)~~ ✅ → solved as DSA deposit #1, [`dsa/design/LRUCache.java`](dsa/design/LRUCache.java) (hand-rolled + run-verified; `LinkedHashMap(accessOrder=true)`/Caffeine named as the production twins). Repo echo: P3 chat memory-cap (N=6) + the semantic-cache backlog in `GENAI.md`.
