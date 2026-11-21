@@ -35,7 +35,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
 | 6 | Trees / BST / traversal | recovery decision tree (shape only) | 0 | not started |
-| 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction | 1 | started (#12 Number of Islands) |
+| 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order | 2 | started (#12 Islands, #13 Course Schedule/topo) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | — | 0 | not started |
 | 10 | Dynamic programming | — | 0 | not started |
@@ -230,3 +230,18 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   grid (asserted: counting twice gives the same answer); diagonals don't connect (`101/010/101` = 5).
 - **Repo echoes:** flood-fill = "blast radius" made literal (from this seed, what's reachable?);
   BFS-with-frontier is the base of every shortest-path variant (rotten oranges, word ladder).
+
+**#13 · [2026-11-22] Course Schedule I+II (LC207/210, topological sort — Kahn's BFS)** — [`graphs/CourseSchedule.java`](graphs/CourseSchedule.java)
+(compiled + self-asserting `main` run green — pattern #7 second entry: dependency ordering)
+- **Trigger:** "order tasks so prerequisites come first" / "cycle in a DIRECTED graph" ⇒ topo sort.
+  Kahn's over 3-color DFS **and say why**: the cycle answer falls out FREE (emitted < n ⇒ cycle) and
+  there's no recursion to overflow (10k-chain asserted).
+- **The invariant:** a node enters the queue only at indegree 0 — every prereq already emitted; the
+  queue holds READY work. This is literally a build-system/DAG-scheduler loop.
+- **Traps pinned:** edge DIRECTION (`[a,b]` = b→a — asserted on an asymmetric chain, not a symmetric
+  case a flipped edge would pass); cycle = emitted-count < n, NOT "queue empty" (it always empties);
+  duplicate edges count up and down symmetrically; prereq-free nodes still emitted; self-loop = the
+  1-node cycle.
+- **Repo echoes:** Flyway V1→V2→V3 = enforced topo order (append-only graph); P6 state machine avoids
+  cycles BY CONSTRUCTION (cheaper than detecting); compose `depends_on: service_healthy` = Kahn's
+  queue with health as the indegree-0 signal.
