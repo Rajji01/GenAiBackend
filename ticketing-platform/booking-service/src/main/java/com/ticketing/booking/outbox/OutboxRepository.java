@@ -34,6 +34,12 @@ public interface OutboxRepository extends JpaRepository<OutboxEvent, Long> {
     @Query("SELECT e FROM OutboxEvent e WHERE e.publishedAt IS NULL ORDER BY e.id ASC")
     List<OutboxEvent> claimUnpublished(Pageable pageable);
 
+    // §3-14 walk 55 — the outbox-lag gauge's source (H14's "async gauges
+    // request metrics can't see"). Derived count on the published_at IS
+    // NULL predicate; runs once per Prometheus scrape (~15s) — a COUNT on
+    // a small, drained-by-design table, not a hot-path query.
+    long countByPublishedAtIsNull();
+
     // Called by the nightly retention job (not implemented Week 3, but
     // the query is here for the future prune).
     @Query("SELECT e FROM OutboxEvent e WHERE e.publishedAt IS NOT NULL AND e.publishedAt < :before")

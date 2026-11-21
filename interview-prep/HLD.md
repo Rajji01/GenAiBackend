@@ -310,7 +310,7 @@ the deploy" is a wiring property, and a 200 there is a worse incident than a 500
 
 ---
 
-## H14 — "What do you put on the dashboard?" (golden signals, drafted — §3-14 walk 48)
+## H14 — "What do you put on the dashboard?" (golden signals; **shipped as `grafana/ticketing-dashboard.json`, walk 55**)
 
 The trap is listing every metric you have. The answer is a METHOD, then your metrics fall
 into place:

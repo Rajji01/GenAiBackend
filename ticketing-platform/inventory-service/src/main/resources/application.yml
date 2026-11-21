@@ -53,6 +53,12 @@ management:
         # heapdump, ...) — those leak internal detail and this service has
         # no auth in front of them yet.
         include: health,info,prometheus  # walk 49: scrape surface; prod puts this behind the network boundary / a management port
+  metrics:
+    distribution:
+      percentiles-histogram:
+        # walk 55: publish latency histogram buckets so Prometheus can
+        # compute p99 (histogram_quantile) - H14's "p99, not mean".
+        "[http.server.requests]": true
 
 logging:
   pattern:

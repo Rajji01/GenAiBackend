@@ -319,6 +319,22 @@ easily hide the exact race condition this project exists to prevent.
   ~~Still open from §9 #4 (honest): daily reconciliation against the gateway ledger.~~ ✅ walk 27;
   the "no event table" §3-7 flag ✅ walk 34 (below).
 
+- **Walk 55 (2026-11-21) — business metrics + the H14 dashboard shipped.** Walk 49 gave the
+  free JVM/HTTP metrics; this adds the numbers those can't see: **`ticketing_outbox_unpublished`**
+  (booking `OutboxMetrics` — a scrape-time COUNT on the drained-by-design table; DB down ⇒ NaN
+  gap, which IS the signal) and **`ticketing_stream_length` / `ticketing_stream_dlq_length`**
+  (notification `StreamMetrics` — scrape-time XLEN; Redis down ⇒ **-1, not 0 and not a gap** —
+  on an optional intake, "unreadable" must stay visibly distinct from "empty"). All four ymls
+  now publish latency histogram buckets (`percentiles-histogram."[http.server.requests]"` —
+  bracket notation, it's a map key) so Prometheus can compute real p99. And
+  **`grafana/ticketing-dashboard.json`** — import-ready (datasource templated): RED with the
+  refusals-vs-failures split (guard 429/503 graphed as "the system working", 5xx-minus-503 as
+  failures), p99 panels, and the async gauges with the red threshold AT DLQ=1 ("the one that
+  pages" is now a line on a chart, not a sentence in a doc). **Verified: booking subset 16/16 +
+  notification 5/5 BUILD SUCCESS, payment+inventory test-compile clean, all 4 ymls
+  yaml-parsed with the key landing under `management.metrics`, dashboard JSON validated.
+  A live scrape still needs a booted stack (§7) — the curl one-liner from walk 49 applies.**
+
 - **Walk 49 (2026-11-15) — `/actuator/prometheus` on all four services (micrometer).** Narration
   got a hand-rolled `/metrics` in walk 47; the Java track takes the opposite, equally-defensible
   rung: `micrometer-registry-prometheus` (runtime scope) + `prometheus` added to the management

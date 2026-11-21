@@ -169,6 +169,13 @@ customer's scale, acceptable; at the next scale, the EventBus interface is the K
 or pages". Same embed-trilogy move as the narration RUNBOOK.md, applied to infrastructure you
 introduced.
 
+**The dashboard is a leave-behind too (walk 55):** `ticketing-platform/grafana/ticketing-dashboard.json`
+ships WITH the platform — import-ready (datasource templated), RED with the refusals-vs-failures
+split, and the business gauges pre-wired (`ticketing_outbox_unpublished`,
+`ticketing_stream_dlq_length` with the red line AT 1 — "DLQ > 0 pages" is now a threshold, not a
+sentence). **FDE framing:** "import this JSON" beats "here's how to build a dashboard" the same
+way the runbook beats a wiki — the embed's observability should arrive as an artifact, not advice.
+
 ### S5 — "a second customer wants it — what changes?" (the tenancy-honesty scenario)
 
 > *The pilot customer is happy. Sales closes customer #2. The CTO asks: "so we just… give them
