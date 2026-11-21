@@ -535,6 +535,46 @@ scoped in (rule 3 only limits WHOSE rows), and frozen your entity shape into a p
 
 ---
 
+### Card 14 — "Design a notification system" (§3-14 walk 81 — notification-service is the shipped skeleton)
+
+**The prompt:** *"users must get notified when their booking confirms."* The shipped skeleton
+(notification-service + outbox + stream) already answers the hard half; the card is knowing
+WHICH decisions were the hard half:
+
+1. **Delivery to the notifier is the hard part, not the email.** The producer side is the
+   outbox pattern (state change + event row in ONE tx — dual-write defeated), transport is a
+   SEAM (`EventBus`: HTTP webhook / Redis Stream / SNS later — the interface is the migration
+   plan), and the consumer is IDEMPOTENT by event_id (fast SELECT + unique-constraint race
+   catch) because every transport worth having is at-least-once. Get this spine wrong and no
+   template engine saves you.
+2. **Poison and overload are design inputs.** Malformed event → DLQ + ack (never wedge the
+   tick); repeated failure → park-after-N (XPENDING counter); a dead consumer's work → leased
+   takeover. The notification system is where "someone else's bug" arrives as YOUR queue
+   backlog — the triage commands (XLEN/XPENDING/DLQ) are part of the design, not ops trivia.
+3. **The send itself is a flaky third-party call** — Card 11 applies verbatim (timeout,
+   whitelist retry, breaker per provider, telemetry). Plus the notification-specific rule:
+   retries must be idempotent AT THE USER ("payment confirmed" twice is embarrassing;
+   "OTP" twice is a security ticket) — the dedup key extends to (event_id, channel).
+4. **Separate the WHAT from the HOW.** The event carries facts (bookingId, status,
+   correlationId); rendering (template, locale, channel formatting) happens at the edge.
+   Events with pre-rendered prose can't add a channel without re-publishing history.
+5. **Name the unbuilt tiers honestly (§3-7):** user preferences/opt-outs, quiet hours,
+   digest batching ("5 updates" instead of 5 pings), per-channel providers with failover,
+   read receipts. Each is real work with a trigger (first user complaint about volume =
+   preferences; first provider outage = failover) — none is needed to make the SPINE correct,
+   which is why the spine shipped first.
+
+**Probes:** *"exactly-once delivery?"* — doesn't exist on the wire; exactly-once EFFECT via
+idempotent consumer (Card 7's ladder). *"notification ordering?"* — per-entity ordering via the
+stream key / single consumer group; global ordering is a non-requirement to push back on.
+*"user gets 3 notifications for one booking?"* — three different bugs (producer re-publish /
+redelivery / render-level duplicate), three different dedup layers; say which layer catches
+which. **Trap Q:** "just call the email API from the booking service?" — that's the dual write
+(booking commits, email call fails = silent no-notify; email sends, tx rolls back = ghost
+notify) — the outbox exists precisely because this shortcut fails both ways.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).

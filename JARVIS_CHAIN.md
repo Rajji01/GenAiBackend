@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 81: LLD Card 14 — notification system** — spine (outbox→seam→idempotent consumer) hi hard half hai; poison/overload design inputs; send = Card 11 + (event_id,channel) dedup; what-vs-how split; unbuilt tiers triggers ke saath named. Cards 1–14. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 80: PILOT.md + FDE S8** — renewal numbers se: day-1 criteria = shipped endpoints, 4 value stories, week-1 tasks (golden set / manual baseline — baad mein unrecoverable / build stamp), honest can't-prove section. Embed family 7 pages (ye renew karata hai). "Observability is renewal infrastructure." Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 79: `GET /ops/version` + HLD H18** — deploy identification process se (git_sha env-injected, default "unknown" honest; started_at import pe once; uptime monotone — pipeline-green-pod-old pakadta hai); test_api 25/25. **H18: DB scaling ladder** — 6 rungs, shard-key = transaction boundary, hot-row problem shards fix nahi karte. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 78: GENAI context-assembly card** — order-is-policy / har section capped (worst case = arithmetic) / eviction ladder (sirf cap built, §3-7) / context-is-earned / question LAST / 1M-context trap-Q. Local — say push anytime.
