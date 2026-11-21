@@ -344,6 +344,41 @@ flags × no-restart requirements × percentage rollouts. Name the upgrade, defen
 
 ---
 
+### Card 9 — "Design an audit log" (§3-14 walk 56 — four shipped anchors, four different lessons)
+
+**The trap:** treating "audit log" as one thing. This repo ships FOUR, and each answers a
+different question — naming which one the interviewer means is the first senior move:
+
+| Anchor | Audits what | The lesson it carries |
+|---|---|---|
+| `tool_invocations` (P5) | every tool attempt, ok AND failed | **The executor writes the audit, never the model** — the model's narrative of what it did is not evidence; rows are written by the ONE door (`execute_tool`), so a fabricated "I ran the tool" ships with an empty trail |
+| `agent_steps` (P6) | the agent's INTENTION, then its outcome | **Checkpoint-then-execute** — the intention row lands BEFORE the tool runs, so after a crash you can tell "decided but didn't act" from "acted but didn't record" (write-after can't) |
+| `webhook_events` (walk 34) | which deliveries were seen | **An audit row can carry load-bearing semantics** — here the PK IS the dedup; and the `unknown_ref` rule (never record a transient outcome) shows an audit log can LIE by being too complete |
+| `llm_calls` (P7) | every wire attempt + tokens/outcome | **Non-fatal writes on an observability log** — telemetry failure must never fail the request (own session, swallowed errors); contrast: `agent_steps` writes are FATAL-path because they're correctness, not observability |
+
+**The design questions to walk, in order:**
+1. **Correctness log or observability log?** Decides the write posture: in-transaction and
+   fatal (`agent_steps`, `webhook_events`) vs best-effort post-commit and swallowed
+   (`llm_calls`, walk-34's ledger record). One table can't be both — pick per table.
+2. **Who writes?** The boundary/executor, never the actor being audited (the P5 rule).
+   Self-reported audit = no audit.
+3. **Append-only discipline:** no UPDATE/DELETE on audit rows (the P6 trail is the agent's
+   MEMORY — editing it rewrites history); retention = a separate, deliberate sweep
+   (walk-52's TTL pattern — opt-in, semantics named), never in-place mutation.
+4. **What's deliberately NOT recorded:** walk-34's `unknown_ref` — recording a transient
+   state makes the log assert something false later. An audit log's honesty includes its
+   omissions.
+5. **Reading it back:** every log above is queryable by the id that correlates it
+   (session_id / dispute_id / event_id / correlation id) — an audit log you can't JOIN to
+   the incident is a write-only diary.
+
+**Trap Q:** *"why not one generic `audit_events` table?"* — because the four postures above
+conflict (fatal vs non-fatal, PK-semantics vs append-many, per-key vs global); a generic
+table forces ONE posture on all of them. Split by posture, not by entity (§3-7's cousin:
+the right number of audit tables is the number of distinct write-postures you need).
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
