@@ -826,6 +826,51 @@ cross-cutting filter attaches. The scar transfers; the library doesn't carry it 
 
 ---
 
+### Card 21 — "In-memory KV store with transactions" (§3-14 walk 119 — the live-coding classic: BEGIN/COMMIT/ROLLBACK, nested)
+
+*A 30–45-minute live-coding staple (get/set/delete + nested transactions). It's really a question
+about ONE data-structure decision, and the wrong choice works perfectly until the interviewer
+says "now make COUNT O(1)" or "a million sets inside one transaction."*
+
+**The decision — two designs, know both and pick out loud:**
+- **A) Stack of full-map snapshots:** `begin` = copy the whole map. Trivially correct, O(1)
+  rollback — and O(size) MEMORY per begin: a million-key store with 3 nested begins = 4 copies.
+  Say it as the honest rung-1 ("correct first"), then name its killer.
+- **B) Stack of UNDO logs (the answer):** `begin` pushes an empty layer; every first-touch of a
+  key IN THIS LAYER records its PRIOR value (or a tombstone-for-absent marker) — later touches
+  of the same key record nothing (the earliest prior is the one rollback needs). `rollback` =
+  replay the top layer's undo entries; `commit` = **merge the top layer's undo entries into the
+  parent, parent's existing entries WIN** (the parent already knows the older prior — the
+  subtle line everyone gets wrong). Memory ∝ keys TOUCHED, not store size.
+
+**The traps interviewers fish for:**
+1. **Delete-then-rollback:** the undo entry must distinguish "key existed with value v" from
+   "key was ABSENT" — a null-means-absent hack breaks the moment null is a legal value; use an
+   explicit absent-marker (the Card 9 honest-omission instinct: absent ≠ empty).
+2. **Commit of a nested tx is NOT a write to the store** — it only promotes undo info upward;
+   the live map was mutated all along (reads see uncommitted-in-this-session writes — say that
+   this is a SINGLE-session model, not isolation).
+3. **COUNT/aggregates in O(1):** maintain the counter transactionally — it needs its own undo
+   entries, which falls out free if the counter is just another key (the derive-or-make-it-
+   transactional fork; a counter outside the undo discipline drifts on rollback — the Card 19
+   stored-balance bug in miniature).
+4. **ROLLBACK/COMMIT with no open transaction** = an explicit error, not a no-op (illegal
+   transition throws actionably — Card 10's rule).
+
+**The repo bridge (say it, it's the senior close):** this undo-log design IS how real engines
+think — the layers are a WAL run backwards; "parent's entry wins on merge" is the same
+earliest-state-is-truth rule as replaying an outbox from the first unpublished row. And the
+single-session honesty — no concurrency claimed, none accidentally implied — is the Card 17
+question answered by DECLINING it ("multi-session needs real isolation levels; that's a
+different design, and here's its first fork: lock-based vs MVCC").
+
+**Trap-Q:** *"support multiple concurrent sessions?"* — don't bolt a mutex on and call it done:
+a global lock serializes everything (correct, slow, say the cost); per-session transactions over
+a shared map need MVCC-style versioning or 2PL — name the fork, pick one ONLY if asked to build
+it (§3-7 under interview pressure: scope honestly, don't improvise an isolation level).
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
