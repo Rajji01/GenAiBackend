@@ -38,7 +38,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock | 3 | started (#12 Islands, #13 topo, #14 multi-source BFS) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | — | 0 | not started |
-| 10 | Dynamic programming | — | 0 | not started |
+| 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 1 | started (#18 Coin Change I+II) |
 | 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 2 | started (#6 Merge Intervals + Meeting Rooms II) |
 | 12 | Greedy | retry budget / load-shed decisions (shape) | 0 | not started |
 
@@ -299,3 +299,19 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
 - **Repo echoes:** "every local transition looked legal, the GLOBAL rule was broken" = the walk-12
   payment guard-order bug class; the narrowing window = constraints compose downward, exactly how
   the dispute machine's named transitions keep illegal states unconstructible.
+
+**#18 · [2026-11-22] Coin Change I+II (LC322/LC518, unbounded knapsack)** — [`dp/CoinChange.java`](dp/CoinChange.java)
+(compiled + self-asserting `main` run green — pattern #10 (DP) opened; greedy kept as the counter-example)
+- **Trigger:** min/ways to reach a target by REUSABLE choices where greedy has no exchange
+  argument. **The greedy-fails asserts:** `{1,15,25}` amount 30 — greedy 6 coins, DP 2 (15+15);
+  `{1,3,4}` amount 6 — greedy 3, DP 2. US-coin intuition is a trap (that system is canonical).
+- **Traps pinned:** sentinel = `amount+1`, NOT `Integer.MAX_VALUE` (+1 overflows negative and
+  silently wins every min — the walk-55 "-1, not 0, not a gap" rule in DSA clothes: unreachable
+  stays distinct from cheap); extend only REACHABLE states; dp[0]=1 for ways (the `{0:1}` seed
+  of #16 again); **LC518 loop order IS the semantics** — coins outer = combinations (4), amount
+  outer = permutations (9), asserted on `{1,2,5}`/5; ways counts explode → `long` (fib(81)
+  asserted exactly — #16's overflow lesson pre-applied).
+- **The state-space sentence to say unprompted:** this is BFS on the amounts-graph with coins as
+  edges; DP is its memoized form, BFS levels = coin count (ties #14's BFS-as-clock).
+- **Repo echoes:** retry budgets = min-cost-to-terminal; threshold sweeps = evaluating a 1-D
+  state table; sentinel discipline = `/stats` null-not-fake-0.0.
