@@ -314,6 +314,46 @@ infinite retry burn; `confidence: float` with no range beats a forced 10-way tax
 retry whitelist), `chat_service._ChatLLMReply` (the flat step model — `action` defaults to
 `final_answer`, so a garbled step degrades safely), `dispute_judge.JudgeVerdict` (ge=1 counts).
 
+## "Prompt vs RAG vs fine-tune?" — the adaptation ladder (walk 110)
+
+*The most-asked GenAI architecture question, and most candidates answer it as a taxonomy. Answer
+it as a LADDER with triggers — each rung tried, measured, and only then escalated (the H22
+discipline applied to model adaptation). This platform's own history IS the ladder's first three
+rungs; rung 4 is deliberately un-climbed (§3-7).*
+
+1. **Prompting + structured outputs (the default rung).** System contract + schema binding +
+   few-shot examples when needed. Covers more than people admit — format, tone, taxonomy,
+   extraction. *Escalate when:* the model lacks KNOWLEDGE the prompt can't carry (too big, too
+   fresh, access-controlled) — a knowledge gap, not a behavior gap.
+2. **RAG (knowledge injection at read time).** Facts live OUTSIDE the weights: updatable without
+   touching the model, per-tenant access control enforced in retrieval (the air-gap S10 point),
+   citations possible — and citations must be EARNED in code, not decorated. *Escalate when:*
+   knowledge is present but BEHAVIOR is wrong in ways instructions can't fix (style drift on
+   every output, a domain dialect, a classification taxonomy the model fights, latency/cost of a
+   huge prompt paid on every call).
+3. **Eval harness BEFORE any tuning (the rung people skip).** You cannot claim rung-2 failed
+   without a golden set + gates (walks 7/10/63: code-graded retrieval, calibrated judge,
+   runnable `--rewrite`-style comparisons). "The prompt wasn't working" without numbers = you
+   don't know WHICH rung is failing. The eval harness is also the only thing that makes rung 4
+   SAFE — tuning without a held-out gate is vibes with a GPU bill.
+4. **Fine-tuning (behavior into weights).** PEFT/LoRA on labeled pairs for: consistent style/
+   format at scale (cheaper than a 2k-token system prompt paid per call — the amortization
+   argument), a fixed classification taxonomy, a domain dialect. **What it does NOT fix, say
+   unprompted:** fresh/changing facts (retraining per policy update loses to one `/policies/
+   ingest`), access control (weights can't do row-level security — a tuned model leaks its
+   training tenant's data to every caller), hallucination (tuning shapes HOW it answers, not
+   whether it knows). Costs beyond GPU: eval regression per base-model upgrade (you now own a
+   fork), data pipeline, and the rollback story.
+5. **The combo answer for the senior close:** they compose — a tuned model for the house style
+   + RAG for the facts + prompts for the per-request contract. The question is never either/or;
+   it's which GAP each rung closes: *instructions fix behavior-per-request, retrieval fixes
+   knowledge, tuning fixes behavior-at-scale — and the eval harness is what tells you which gap
+   you actually have.*
+
+**Anchors:** the platform sits on rungs 1–3 by DESIGN (fintech facts change weekly → RAG;
+instance-per-customer → retrieval-level isolation; no tuning data a customer has approved);
+`model_router.py` means a tuned model, when earned, is a config change (S10's seam).
+
 ## The "tell me about a hard bug" bank (real, live-caught — gold in GenAI interviews)
 1. **`InstructorRetryException` masked an exhausted 503 as a 422** — fix inspects `exc.__cause__`. (P1-W3)
    **Full STAR (walk 83):**
