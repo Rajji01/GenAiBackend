@@ -483,4 +483,5 @@ live-caught bug gets a bank entry the walk it happens (walk-29's three catches a
   are DIFFERENT text populations (short/interrogative vs long/declarative); dual-encoder training
   learns two projections into one shared space, so tagging both sides correctly is free recall —
   and tagging them the SAME is a silent quality bug no test catches (the live-proved UBER case,
-  P1-W3). Anchor: `rag.embed_text(task_type=...)`.
+  P1-W3). Anchor: `rag.embed_text(task_type=...)`. Course twin (+ the Voyage two-vendor beat and
+  the MRL not-unit-norm gotcha): [`20_embeddings.md`](../anthropic-course/concepts/20_embeddings.md).

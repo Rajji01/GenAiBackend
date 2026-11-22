@@ -5,3 +5,4 @@
 anthropic
 google-genai
 python-dotenv
+voyageai  # L20 — course-native embeddings (Anthropic has no embeddings endpoint); needs VOYAGE_API_KEY

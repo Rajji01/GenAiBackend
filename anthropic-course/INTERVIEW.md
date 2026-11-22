@@ -258,4 +258,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 20 — Text embeddings
+
+**Q1 (easy).** Embedding ke numbers "-1 se +1" kyu dikhte hain — law hai ya artifact? Aur `output_dimensionality=256` ke baad wahi property kyu TOOT jaati hai?
+<details><summary>answer</summary>Artifact: voyage-3-large / Gemini ka full output UNIT-NORM hota hai, aur unit vector ke components mathematically -1..+1 me bound hain — ye model ki normalization hai, embeddings ka law nahi. MRL truncation (256-dim slice) ke baad norm ≠ 1 (runnable me asserted) — to dot-product ko "cosine ka shortcut" maanne wala code chupchap galat ranking dega. Fix: renormalize after truncation, ya explicit-norm cosine (jo `rag.py` karta hai — immune by construction).</details>
+
+**Q2 (easy).** Voyage ka `input_type="query"` default hai course ke helper me. Documents ko isi default se embed kar diya to kya hota hai — error, ya kuch aur? Repo ka live case naam lo.
+<details><summary>answer</summary>Koi error nahi — SILENT recall degradation, jise koi test nahi pakadta. Queries aur documents do alag text populations hain; dual-encoder do projections seekhta hai ek shared space me — galat/same tag = galat projection = dhundhli similarity. Gemini me wahi concept `task_type` (RETRIEVAL_QUERY vs RETRIEVAL_DOCUMENT). Repo ne ye live pakda tha (UBER case, P1-W3) — isi liye `rag.embed_text(task_type=...)` side explicitly leta hai. Runnables assert karte hain: same text, do tags → cosine < 1.</details>
+
+**Q3 (conceptual).** "Anthropic embeddings nahi deta, Voyage use karo" — is ek line se production architecture me kaunsi teen cheezein badal jaati hain, aur tera repo embed-vs-generative split pehle se kahan karta hai? Semantic search ka structural blind spot bhi bolo + uska shipped counter.
+<details><summary>answer</summary>Second vendor = (1) alag key/account/bill, (2) alag rate limits + quotas, (3) alag OUTAGE fate — embedding provider down hone par generative path zinda ho sakta hai aur ulta bhi. Repo ka split: embed failures generative breaker trip NAHI karte (alag upstream, alag breaker-accounting), aur embedding-down par retrieval BM25 channel se degrade karta hai — P7 hybrid. Blind spot: embeddings MEANING rakhte hain, exact wording kho dete hain — `ERR_MEM_ALLOC_FAIL_0x8007000E` jaise identifiers semantic space me dhundhle; counter = BM25+RRF hybrid (exact-token channel) — wahi "semantic search fails structurally on exact tokens" beat jo P5 tools aur P7 ki designs me likha hai.</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
