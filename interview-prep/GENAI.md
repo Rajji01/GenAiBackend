@@ -362,9 +362,31 @@ retry whitelist), `chat_service._ChatLLMReply` (the flat step model — `action`
      `Settings` had `extra="forbid"`; a SHARED config surface needs `extra="ignore"` or every new
      tenant of the file is a boot risk.
 3. **`Logger.addFilter` vs `Handler.addFilter`** — correlation ID silently absent. (P1-W4)
+   **Full STAR (walk 99):**
+   - **Situation:** P1 week 4, correlation IDs had just shipped — a `contextvars.ContextVar` set
+     per request, injected into every log line by a logging Filter, echoed as `X-Correlation-Id`.
+     The response header worked; **the log lines silently didn't** — `%(correlation_id)s` rendered
+     for some lines and was missing for others. No exception, no warning, nothing red: the worst
+     failure shape, because the feature DEMOS fine and fails exactly when you need it (tracing a
+     real incident across lines).
+   - **Task:** make every log line from every module carry the id — and explain why only SOME did.
+   - **Action:** read the stdlib's filter semantics instead of shuffling code until it worked.
+     `logger.addFilter()` attaches to that one Logger OBJECT and runs only for records created on
+     it — records from child/module loggers (`narration_enrichment.service`, etc.) propagate UP to
+     the root HANDLER without ever passing through the root LOGGER's filters. Propagation walks
+     handler chains, not logger filters. The fix is one line in the right place:
+     `handler.addFilter(...)` — the HANDLER sees every record it emits regardless of which logger
+     minted it. Verified by asserting the id on a record logged from a different module.
+   - **Result:** every line now carries the id (the RUNBOOK's "one id = one request's whole story"
+     triage stands on this), and the lesson transferred immediately to the Java twin — ticketing's
+     MDC-across-scheduled-boundary bug is the same CLASS (context attached at the wrong layer of a
+     propagation chain). **The transferable one-liner:** *"in any layered pipeline, attach
+     cross-cutting metadata at the layer every record is GUARANTEED to pass through — and prove it
+     with a test that logs from somewhere else."* Silent-absence bugs don't announce themselves;
+     the regression test is the only alarm they'll ever have.
 4. **mention-vs-call in the AST human-gate test** — assert on AST semantics, not source strings. (P6 D4)
 
-→ Each deserves a full STAR write-up. Backlog: 2 remain (expand one per GenAI walk).
+→ Each deserves a full STAR write-up. Backlog: 1 remains (expand on the next GenAI walk).
 
 ## Open GenAI angles to build (backlog)
 - ~~**RAGAS / faithfulness metrics**~~ ✅ **SHIPPED, both halves** — retrieval (code-graded recall@k/MRR, Walk 7, card above) + **faithfulness judge** (model-graded, Walk 10: `faithfulness.py`). Interview beats for the judge half: the judge DECOMPOSES (claims + verbatim unsupported quotes), the CODE computes the score (supported/total — never delegate arithmetic to a model); checkable outputs get checked (count clamp, phantom-quote drop → `judge_divergence` logs — a judge wrong on checkable facts earns suspicion on uncheckable ones); judged material is data-framed (injection in the ANSWER can't instruct the judge); rubric versioned; fail-closed gate **with a per-case floor** (one hallucinated answer can't hide in a good mean); and the runner is a judge-CALIBRATION run on labeled cases — calibrate the judge before it gates unlabeled prod answers. The code-graded-vs-model-graded split in one sentence: *rank math needs no judge; "did the answer stick to the context" does.*
