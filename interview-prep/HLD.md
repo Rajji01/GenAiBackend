@@ -725,3 +725,62 @@ dedup = exactly-once EFFECT, and both chairs of that contract are shipped in thi
 sender, walk-26/34 receiver). The follow-up "why not just let them poll?" → webhooks are a
 latency/cost optimization over polling, so serious providers ship BOTH (events API = the
 reconciliation ledger of walk 27 — the poll IS the audit path).
+
+---
+
+## H22 — "Take it from 0 to 1M users" (drafted — §3-14 walk 100; the Shrayansh scale-story, told as THIS repo's ladder)
+
+*The question is never really "do you know the 1M-user architecture" — it's "do you know WHEN
+each piece earns its place." So answer it as a ladder where every rung has a TRIGGER (the symptom
+that justifies it) and a COST (what you now have to operate). Rungs 1–6 are shipped in this repo;
+7–8 are named with their triggers. Reciting rung 8 for a rung-2 problem is the fail.*
+
+**Rung 1 — one box, boring and correct (0 → ~1k users).** Compose, one API + one worker, SQLite/
+one Postgres. What MUST be right already, because retrofitting it is 10× the cost: idempotency
+keys, state machines, auth posture, correlation ids, PII at the door. *Trigger to move: p95
+climbs with CPU pegged, or deploys drop requests.*
+
+**Rung 2 — stateless replicas behind a front door (~1k → 50k).** The H19 gateway + N identical
+API pods, readiness-gated (walk 65) + graceful drain (walk 70/75) so scale-out/deploys are
+invisible. **The rung's REAL work is confessing in-process state** — rate windows, breakers,
+cache counters are per-replica lies now; the shipped answer is the Redis move (per-client bucket
+via Lua, walk-R) and the RUNBOOK's known-limits list naming the rest. *Trigger: one DB, many
+app pods, DB CPU fine.*
+
+**Rung 3 — shared fast state + caching (50k → 200k).** Redis for the cross-replica referee
+(seat leases, rate limits) + cache-aside with single-flight + delete-after-commit (walk 21) on
+the read-heavy endpoints. Say the stampede defense BEFORE being asked — a cache that expires
+under load without single-flight is a self-inflicted thundering herd. *Trigger: read QPS ≫ write
+QPS and the DB is doing the same SELECT 1000×/s.*
+
+**Rung 4 — decouple the slow/expensive work (200k → 500k).** Everything priced or slow goes
+behind 202 + job rows + a queue (P4): the user-facing p99 stops depending on the slowest
+dependency, backpressure becomes a 429 valve instead of a timeout cascade, and failures become
+STATES (FAILED/DEAD + retry lever) instead of lost requests. *Trigger: p99 is owned by a third
+party (LLM/gateway), or spikes outlive the burst.*
+
+**Rung 5 — the DB ladder (H18, in order).** Stop-doing-the-work (dedup/cache hits) → one-box
+headroom → read replicas (+ read-your-own-writes honesty) → partition → shard by the TRANSACTION
+boundary (show/customer) with the ring (#4) for resharding. *Trigger per rung lives in H18 —
+never jump rungs; each rung is an operational tax.*
+
+**Rung 6 — protect the front door under crowds (500k → 1M).** The admission ladder (H16): shed
+(process survival) → per-client bucket (abuse) → quota mirror (upstream caps) → queue valve →
+**waiting room for the honest crowd** (walk 43 — sequencing beats rationing when demand is real;
+the hot-ROW problem no shard fixes). Plus the observability that makes 1M operable at all: RED
+split refusals-vs-failures (H14), golden signals per journey, runbooks as artifacts.
+
+**Rung 7 — named, not built (§3-7):** multi-region (active-passive first; data-residency and
+latency are the triggers, not vanity), CDN for static + cacheable GETs, search/analytics offload
+(CQRS/materialized views — H15's ladder), cell-based isolation when blast radius must shrink.
+
+**The two sentences that make it senior:** (1) *"every rung is pulled by a measured symptom, not
+pushed by a diagram — the repo's own history IS this ladder, in commit order."* (2) *"the things
+you can't retrofit cheaply — idempotency, state machines, correlation — were rung-1 decisions;
+scale work is rearranging WHERE code runs, correctness work is deciding WHAT'S true, and the
+second one doesn't wait."*
+
+**Trap-Q:** *"why not microservices from day 1 / Kafka from day 1?"* — a distributed system you
+don't need is pure operational tax (the ticketing split exists because consistency BOUNDARIES
+differ — seats vs payments; that's the only honest reason to cut a service). The EventBus seam
+(H12) is the hedge: the interface ships day 1, the Kafka bill waits for the trigger.
