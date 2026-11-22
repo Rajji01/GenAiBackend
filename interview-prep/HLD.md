@@ -877,3 +877,47 @@ the second; the repo has shipped both halves' hard parts.*
 multiply staleness by N and can't be invalidated coherently (the in-process-state confession,
 H22 rung 2); the honest hybrid is a SMALL L1 in-process for immutable/hot keys over the shared
 L2 — and every L1 you add must re-justify its invalidation story.
+
+---
+
+## H24 — "Design typeahead / autocomplete" (drafted — §3-14 walk 117)
+
+*The classic that LOOKS like a trie question and is actually a precompute-vs-query-time question.
+The one-sentence frame to open with: "a keystroke gives you ~100ms and arrives at brutal QPS —
+so NOTHING interesting may happen at query time; the design is where the ranking work moved."*
+
+**1. Numbers first:** every keystroke is a query — 10M DAU × 20 searches × ~5 keystrokes ≈
+10k–100k QPS, p99 well under 100ms (feels-instant budget), result = top-5/10 suggestions. Writes
+(new/trending queries) are comparatively tiny and tolerate minutes of lag. Classic read-heavy +
+staleness-tolerant ⇒ precompute + cache everything.
+
+**2. The core move — precompute top-K per prefix:** conceptually a trie where each node stores
+its own top-K (not just children); practically, most systems flatten it: a KV store mapping
+`prefix → [top-K suggestions]` for prefixes up to length ~6–8, beyond which the candidate set is
+tiny anyway. Query time = ONE key lookup (the H23 cache service IS the serving tier). Say the
+trade honestly: storing top-K at every node multiplies storage (each query appears under every
+one of its prefixes) — that's the price of O(1) reads, and it's the right trade at this QPS
+(the H15 fan-out-on-write instinct: pay at write time, serve reads free).
+
+**3. The ranking pipeline (where "trending" comes from):** click/search logs → stream aggregation
+(count-min sketch or windowed counts — the Bloom/#5 family: approximate is FINE for ranking) →
+periodic batch rebuilds the prefix→top-K tables (hourly/daily) + a small real-time delta layer
+for genuinely bursty terms. **The freshness honesty:** suggestions lag by design; a breaking-news
+term needs the delta path, not a faster batch. (Lambda-shape: batch for truth, stream for
+recency — name it, don't over-build it.)
+
+**4. Serving tier:** prefix tables sharded by prefix (consistent hashing — the ring; hot
+prefixes like "a" are the hot-KEY problem → replicate those keys + L1 in-process for the top
+few hundred prefixes, exactly H23's trap-answer); personalization/locale as a RERANK of the
+cached top-K at the edge (never a per-user table — storage explodes), the two-stage
+retrieve-then-rerank shape GenAI uses for RAG.
+
+**5. The parts seniors add:** debounce/cancel on the client (stale responses out-of-order — a
+keystroke's response must carry its prefix so the client drops late answers: the correlation-id
+instinct); filtering (blocklist at WRITE time, not per query); A/B of ranking = eval-gated
+(the two-gate rule — ranking changes ship behind measured gates, never vibes).
+
+**Trap-Q:** *"why not just `SELECT ... WHERE query LIKE 'pre%' ORDER BY freq LIMIT 5`?"* — a
+B-tree range scan + sort per KEYSTROKE at 100k QPS melts the DB (and LIKE can't rank by anything
+you didn't index); it's the right rung-1 answer for an admin tool at 10 QPS though — say the
+scale at which the answer flips (the H22 trigger discipline).
