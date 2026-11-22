@@ -614,6 +614,47 @@ unique-for-whom table was.
 
 ---
 
+### Card 16 — "Design a document ingestion/upload service" (§3-14 walk 92 — `/policies/ingest` + the P4 async door are the shipped skeleton)
+
+*Asked as "design a file upload service" / "users upload PDFs for your RAG — design the intake."
+The amateur answer designs the upload box; the shipped answer designs what makes a re-sent,
+oversized, half-processed, hostile document SAFE. Five decisions, every one live in this repo:*
+
+1. **Identity = content checksum, not filename.** `policies/ingest` is idempotent BY CHECKSUM —
+   the same bytes re-sent (retry, nervous double-click, afternoon of S9 iteration) dedup to the
+   first row; filename is metadata, two customers' "policy.pdf" never collide. This one decision
+   buys the retry story for free (Card 7's cousin: content identity IS the dedup key).
+2. **Raw bytes and derived data live in different stores.** Raw doc → S3 (cheap, dumb, durable);
+   chunks/embeddings/rows → the DB the queries hit. The raw copy is the REPLAY lever: re-chunk,
+   re-embed with a better model, re-run after a bug — all without asking the customer to
+   re-upload (P2 D4's exact split).
+3. **The door is cheap; the work is async.** Validation that must refuse (size caps as API,
+   type allowlist, auth) happens AT the door in microseconds; parsing/chunking/embedding goes
+   behind a **202 + job row** (P4): the status column is the state machine, attempts are
+   budgeted, DEAD is parked-not-lost, and the retry lever (`/jobs/{id}/retry`) un-parks without
+   DB surgery. Never let a 50MB parse ride the request thread.
+4. **Treat the document as hostile input.** It feeds an LLM pipeline, so injection-shaped text
+   WILL arrive: data-framing in prompts, earned citations overwritten in code, PII redaction
+   BEFORE anything derived persists (the pii.py placement rule — redact once, upstream of
+   embed/cache/logs). Parsing failures are a per-item FAILED state, not a batch poison (walk-1's
+   batch-isolation rule).
+5. **Chunking is a versioned, pure function.** The chunker takes bytes → chunks with no I/O
+   (testable without a file), and its PARAMETERS are data you store alongside the chunks —
+   because the first production question after a retrieval miss is "which chunking produced
+   this?" (eval_runs' rubric-versioning rule applied to ingestion).
+
+**Probes to expect:** resumable/multipart upload (name S3 presigned-multipart — the door hands
+out URLs, bytes never transit your API); virus scanning (a pipeline STAGE before parse, same
+job-row state machine); quota per tenant (the 429 valve already sits at the door); "what if
+embedding is down mid-ingest?" — rows persist with embedding=None and BM25 resurrects them
+(P7's lexical-wider-than-dense rule), backfill is a sweep.
+
+**Trap-Q:** *"just stream the file into the LLM?"* — then every retry re-pays the parse AND the
+tokens, nothing is replayable, and the 10×-dirty day (S2) has no custody ladder. The upload
+service's real product is the AUDIT TRAIL from raw bytes to answer.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
