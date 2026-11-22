@@ -691,6 +691,49 @@ the shared state lives.
 
 ---
 
+### Card 18 — "Design a parking lot" (§3-14 walk 102 — the machine-coding classic, answered with this repo's patterns)
+
+*The Shrayansh/machine-coding staple. It LOOKS like an OOP modeling quiz; what's actually graded
+is whether your design survives the interviewer's five extension probes without surgery. Every
+move below is a pattern this repo shipped in anger — say the bridge out loud.*
+
+**The entities (5 minutes, no gold-plating):** `ParkingLot → Floor → Spot(type, state)`;
+`Vehicle(type)`; `Ticket(id, spot, entry time, state)`; `Gate`. Enums for spot/vehicle types
+(compile-time safety — the Seat-entity lesson). Resist modeling the universe: no payments
+gateway, no cameras, until asked (§3-7 in the interview room).
+
+**The four design decisions that carry the interview:**
+1. **Spot allocation = a Strategy.** `SpotAssignmentStrategy` interface (nearest-to-gate /
+   random / cheapest-first); the lot takes one in its constructor. The probe it survives:
+   "allocate EV spots with chargers first" = a new strategy class, zero edits elsewhere —
+   the PaymentGateway-adapter/EventBus move (open for extension, closed for surgery).
+2. **Ticket is a STATE MACHINE, not a struct.** `ACTIVE → PAID → EXITED`, named transitions
+   only, terminal-sticky, illegal transition throws actionably (Card 10's whole discipline —
+   "exit without payment" must be unconstructible, the dispute-gate instinct). The probe:
+   "lost ticket?" → a named transition with its own fee policy, not a special-case if.
+3. **Pricing = Strategy #2, chosen by a Factory.** Hourly / flat / day-cap per vehicle type;
+   the factory maps type → policy (payment-service's gateway factory, verbatim). The probe:
+   "weekend surge pricing" = compose a decorator over the base policy (LedgerRecordingGateway's
+   move — wrap, don't edit).
+4. **The spot-assignment RACE is the real question.** Two cars, one spot, two gate threads —
+   this is Card 17 wearing a parking hat: in ONE process, the spot's state flip is a
+   synchronized/CAS section; multi-gate-multi-process, the referee moves to the datastore
+   (`@Version` on Spot = the seat-booking defense, literally). Say the two-tier answer:
+   fast in-memory check (UX) + atomic claim (LAW) — interviewers who've read your resume
+   will hear the BookMyShow echo, which is the point.
+
+**What they grade that candidates miss:** display board = a VIEW over spot state (don't maintain
+a second counter that can drift — derive it, the walk-55 scrape-time-derived-gauge rule);
+capacity-full = an honest 429-shaped refusal at the GATE, not an exception from deep inside;
+ids = Card 15 (ticket id client-visible UUID-ish, spot id internal sequence — unique-for-WHOM).
+
+**Trap-Q:** *"make it work for 10 lots across the city"* — that's not more OOP, that's H22 rung 2:
+the lot becomes a service with its spot state in a shared store, allocation strategies unchanged
+(the seam holds), and cross-lot search is a read-path/aggregation problem (H9), not a lock problem
+— one lot never locks another's spots.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
