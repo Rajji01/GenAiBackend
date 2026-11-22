@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 109 🏁: DSA #21 — Jump Game (greedy khula, 12/12 patterns open)** — exchange argument MANGO pehle (#18 contrast: coin strand karta hai, fuel kabhi nahi); LC45 = BFS-as-clock bina queue; level boundary sirf curEnd pe. ALL GREEN; 21 solved. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 108: LLD Card 19 — Splitwise** — balances DERIVED hote hain, stored nahi (stored = dual-write in a wallet); minor units + deterministic remainder; client-minted ids; edit = compensating entry; settle = two-heap greedy, edge-min NP-hard bol ke decline. Re-fold = reconciliation. Cards 1–19. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 107: FDE S12 — handover playbook** — Friday = audit, event nahi: operate/change/explain-without-you behavioral checks (game-day + unka engineer ek change ship kare + unka senior diagram wapas padhaye) + honest gaps RE-said (room ke log badal gaye). "Successful embed makes the FDE progressively unnecessary." S1–S12. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 106: hygiene close** — full suite **492/492** re-confirmed; memory/hub synced walks 88–106. Stretch 3 totals: DSA 20 (trees/DP/backtracking opened), bug-bank 4/4, STUDY 31 cards, H1–H22+H7, S1–S11, Cards 1–18. Zero 3-11 debt. Local — say push anytime.

@@ -40,7 +40,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 9 | Backtracking | choose/recurse/unchoose = the saga's do/compensate discipline; enumerate-vs-count = the /insights digest-vs-rows split | 1 | started (#20 Combination Sum) |
 | 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 1 | started (#18 Coin Change I+II) |
 | 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 2 | started (#6 Merge Intervals + Meeting Rooms II) |
-| 12 | Greedy | retry budget / load-shed decisions (shape) | 0 | not started |
+| 12 | Greedy | retry budget / load-shed = greedy with an exchange argument; lease claim = monotone reachability | 1 | started (#21 Jump Game I+II) — **ALL 12 PATTERNS NOW OPEN** |
 
 **Suggested order:** 1 → 2 → 3 → 5 → 4 → 6 → 7 → 8 → 11 → 12 → 9 → 10
 (high-frequency + foundational first; DP/backtracking last).
@@ -345,3 +345,21 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   break-prune kills dead subtrees, doesn't change the bound.
 - **Repo echoes:** choose/recurse/unchoose = saga do/compensate (every exit restores entry state);
   enumerate-vs-count = digest COUNTS in SQL vs materialized rows bounded by Card-13 caps.
+
+**#21 · [2026-11-22] Jump Game I+II (LC55/LC45, greedy)** — [`greedy/JumpGame.java`](greedy/JumpGame.java)
+(compiled + self-asserting `main` run green — pattern #12 opened: **all 12 roadmap patterns now
+have a run-verified entry**)
+- **Trigger:** a choice's benefit is an INTERVAL of next positions — the best interval swallows
+  the rest, so greedy gets an **exchange argument**. The card's beat is the CONTRAST with #18:
+  Coin Change's big coin can STRAND you (non-monotone), Jump Game's extra fuel never hurts
+  (reachability monotone in `farthest`) — demand the exchange argument before trusting greedy;
+  "it passed the sample" is not one.
+- **LC45 = #14's BFS-as-a-clock WITHOUT the queue:** levels are contiguous index ranges, so
+  `curEnd`/`farthest` (two ints) replace the frontier; crossing `curEnd` = one more jump.
+- **Traps pinned:** single-element = 0 jumps (the loop bound `i < n-1` kills the jump-off-the-end
+  +1 bug); `i > farthest` is the strand check, NOT `nums[i]==0` (`[2,0,0]` true vs `[1,1,0,1]`
+  false); farthest-REACH beats biggest-VALUE; level boundary updates only AT `curEnd` (mid-scan
+  update merges BFS levels — `[1,2,2]`=2 asserted); 100k all-ones (n−1) + giant-first-hop (1).
+- **Repo echoes:** retry/backoff budgeting = greedy with a whitelist-guaranteed exchange argument;
+  the lease's greedy-claim-TTL-frees works for the same monotone reason; "demand the exchange
+  argument" = §3-7 applied to algorithms.
