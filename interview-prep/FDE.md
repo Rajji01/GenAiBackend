@@ -496,6 +496,31 @@ correctness story is provider-free by construction. That's the architecture test
 change plus an eval re-run — and the eval re-run is the part I won't skip, because a model swap
 without numbers is a vibes migration."*
 
+### S11 — "the skeptical staff engineer in the room" (walk 101 — the objection map)
+
+*Every demo room has one: arms crossed, has seen three AI vendors this quarter, and their approval
+is the actual sale. The FDE mistake is debating them; the FDE move is AGREEING with the risk they
+name and answering with an artifact, not an adjective. The map — every row a shipped thing:*
+
+| Their objection | The agreeing pivot + the artifact |
+|---|---|
+| "It's a GPT wrapper." | "The model call is ~5% of the repo — the product is what makes it safe to operate: show the guard ladder refusing (DEMO's hostile MCP call), the breaker, the idempotency replay. A wrapper can't demo its own failure modes." |
+| "LLMs hallucinate." | "Yes — so nothing the model says is trusted by construction: citations are OVERWRITTEN from ground truth in code (regression-tested), the judge's arithmetic is computed not asked, and the one write-path decision has a structural human gate (the schema literally cannot construct an approval). SECURITY.md §LLM-as-untrusted-component is the page." |
+| "What happens at 3am?" | Hand them RUNBOOK.md and walk row 1: "the platform degrades, it does not die — and here's the triage ladder YOUR on-call runs without calling us." The runbook existing at all is the answer. |
+| "What does it cost at our volume?" | The cost model: every variable in the formula is already measured (`/ops/llm` tokens, cache hit-rate, dedup counters) — "here's the formula, your volume, and the levers in the order I'd pull them." |
+| "What do you sign?" | SLO.md — including what we REFUSE to sign (no accuracy SLA; SLA ≤ supplier's) — "a vendor who signs anything is telling you they don't meter anything." |
+| "Prove it's not snake oil." | PILOT.md: criteria agreed day 1, measured by endpoints that already exist, honest can't-prove section. "You pick the 20 transactions we're graded on." |
+| "Our security team will shred this." | SECURITY.md — answers that cite TESTS, plus the named-gaps list. "Shred it — the gaps we know about are already written down, which tells you how we'll handle the ones you find." |
+
+**The meta-move (say this in the interview):** the skeptic is your best asset in the room — every
+objection they raise that lands on a prepared artifact RAISES the room's trust, because it proves
+the objections were anticipated before the meeting, not handled in it. The embed family of seven
+exists exactly so that no first-meeting objection requires an improvised answer.
+
+**The honest escape hatch:** when they land one you DON'T have (they will), the move is walk-S7's:
+"that's real, it's not built, here's the trigger that would build it" — and write it down visibly.
+An FDE who improvises a yes is spending the relationship to win the meeting.
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**
