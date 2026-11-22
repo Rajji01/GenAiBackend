@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 106: hygiene close** — full suite **492/492** re-confirmed; memory/hub synced walks 88–106. Stretch 3 totals: DSA 20 (trees/DP/backtracking opened), bug-bank 4/4, STUDY 31 cards, H1–H22+H7, S1–S11, Cards 1–18. Zero 3-11 debt. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 105: HLD H7 drafted — URL shortener** — sabse purana stub band: read-heavy numbers-first; base62(counter)+leased ranges; dedup unique-constraint se jahan chahiye; immutable cache (no invalidation story); 301-vs-302 = analytics decision; redirect pe inline counting = self-DDoS. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 104: bug-bank #4 STAR — BANK COMPLETE** — string check mention pe fail hua (error msgs naam lete hain), AST ast.Call pe rewrite = mention ≠ invocation; getattr-dodge honesty → tripwire gate ke UPAR, substitute nahi. "Source string-match = prompt keyword-match — topic ≠ intent." 4/4 STARs ready. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 103: DSA #20 — Combination Sum (backtracking opened)** — count→DP, enumerate→backtrack; teeno traps KEPT counter-examples se asserted (aliasing drain, from-0 permutation explosion 8-vs-3, unchoose); DP-agreement case. ALL GREEN; 20 solved, 11/12 patterns (sirf greedy baki). Local — say push anytime.
