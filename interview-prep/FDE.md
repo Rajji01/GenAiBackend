@@ -558,6 +558,41 @@ path that replaces you, with response-time honesty.
 feels dangerous, the artifacts were decoration; every page in the family exists so that Friday
 is an audit, not an event."*
 
+### S13 — "it's day 0 on-site — what do you ask before you build?" (walk 118 — the discovery checklist)
+
+*The inverse of S12. Interviewers use it to test whether you build first and discover later (the
+junior failure) or spend day 0 buying down the risks that kill embeds in week 3. Five discovery
+tracks, each with the question AND why it's asked — and each mapped to the artifact it feeds:*
+
+1. **The data, in its native habitat.** "Show me 50 REAL records, exported the way you'd export
+   them for us" — not the schema doc (S9's sample-first rule: the doc describes the data they
+   WISH they had). What you're buying: the dirty-data surprises (S2) surface on day 0 instead of
+   demo day. Feeds: the golden set (PILOT week-1 task) + the format-adapter scope.
+2. **The success number and who reads it.** "In week 4, what number convinces WHOM?" — the
+   criterion AND the audience (a VP reads savings; an ops lead reads paged-vs-self-healed).
+   Agree it while nobody is defensive (PILOT.md's day-1 rule: a criterion without a shipped
+   source gets renegotiated NOW, not in week 4). Feeds: PILOT.md, SLO.md.
+3. **The path to production-shaped access.** Environment, auth (who mints OUR API keys?), data
+   egress rules (does S10's residency question apply?), who approves a deploy, and THE sleeper:
+   "who do we page / who pages us?" — the escalation path is a day-0 artifact, not a go-live
+   afterthought. Feeds: RUNBOOK's escalation packet, the go-live runsheet's [them]/[us] boundary.
+4. **The incumbent process, timed.** Watch someone do the manual version ONCE, with a stopwatch
+   — it's the baseline (PILOT's "unrecoverable later" number) AND the requirements doc nobody
+   wrote (the exception-handling they do by hand is your edge-case list). Feeds: the cost
+   model's "before" column + the eval set's hard cases.
+5. **The skeptic census.** Who wanted this, who inherited it, who gets displaced by it? S11's
+   objection map works only if you know which objections are load-bearing in THIS room — and
+   the person whose workflow you're automating gets recruited (they label the golden set — the
+   displaced-expert-becomes-the-grader move) or they become the pilot's quiet veto.
+
+**The discipline:** day 0 produces a one-page WRITTEN summary of all five answers, shared back to
+them for correction ("here's what I heard") — misunderstandings are cheapest before any code
+exists, and the page becomes the kickoff record S12's handover eventually audits against.
+
+**The one-liner:** *"day 0 is for buying down the three risks that kill embeds — wrong data,
+wrong number, wrong room — and all three are cheaper to fix than any line of code I could have
+written that day."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**
