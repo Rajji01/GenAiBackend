@@ -655,10 +655,46 @@ service's real product is the AUDIT TRAIL from raw bytes to answer.
 
 ---
 
+### Card 17 — "Two requests race for the same row — walk me through your options" (§3-14 walk 97 — SIX shipped concurrency controls)
+
+*Asked as "how do you stop double-booking a seat?" or "optimistic vs pessimistic locking?". The
+senior answer isn't picking one — it's the decision table, and this repo shipped SIX different
+controls because the WORKLOADS differ. Walk the table, each row live code:*
+
+| Control | Shipped at | When it's right | What it costs |
+|---|---|---|---|
+| **Optimistic `@Version`** | Seat entity (W1) | conflicts RARE, retry cheap, short tx | losers pay a retry; starvation under hot contention |
+| **Distributed lease (SETNX + TTL)** | Redis seat hold (W1); cache fill-lock (w21) | cross-process mutual exclusion, crash-safe via TTL | a lie after TTL expiry — holder must re-check; clock faith in Redis |
+| **Pessimistic row claim (SKIP LOCKED)** | outbox drain (w15) | work-queue "each row to exactly one worker", in-process, bounded | locks held across the work — only safe when the work is small/local |
+| **Status-column CAS** | `claim_ingest_job`, `requeue` (P4/w35); `reserve_llm_call` (P6) | the state machine IS the lock; audit-friendly, no lock infra | one UPDATE per attempt; needs a terminal-state design |
+| **Leased tick (scheduler_locks)** | all 3 janitor sweeps (w16/18) | "one replica per tick" where work does NETWORK I/O | duplicate work still possible at lease boundary — idempotency stays the correctness story |
+| **In-process `threading.Lock`/Semaphore** | token_bucket (w8), load-shed counters (H4) | single-process counters, microsecond sections | protects NOTHING across replicas — say it before the interviewer does |
+
+**The four questions that pick the row (say these, not a favorite):**
+1. **How often do they actually collide?** Rare → optimistic (pay on conflict); constant → the
+   hot-ROW problem, and no lock fixes it (H18: sequence the crowd — waiting room).
+2. **Is the critical section local or does it cross a network?** Local/bounded → row locks are
+   fine (outbox); network I/O inside → NEVER hold row locks (lease the TICK instead — the
+   walk-16 lease-vs-row-claims boundary, the senior beat of this card).
+3. **What happens when the holder dies?** `@Version` holds nothing; SETNX/lease self-free by
+   TTL; SKIP-LOCKED frees on tx rollback; a CAS'd status row needs the SWEEP to re-arm it —
+   every control must name its crash story or it's a deadlock design.
+4. **Is the lock the correctness or the optimization?** The house rule: idempotency/state
+   machines are CORRECTNESS; most locks only suppress duplicate WORK (lease) or duplicate SPEND
+   (dedup). The two-tier seat defense says it perfectly: SETNX is the UX (fast refusal),
+   `@Version` is the LAW (oversell impossible even if Redis lies).
+
+**Trap-Q:** *"why not synchronized/a mutex on the booking method?"* — one JVM's mutex is invisible
+to replica #2; the moment you scale past one process the only shared referee is the datastore
+(or a distributed lock service, which you now have to operate). Concurrency control belongs where
+the shared state lives.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
 - ~~"How do you make this testable?" — the mocked `PlatformTransactionManager` / injectable-clock tricks.~~ ✅ → Card 12 above (the five seams).
-- Concurrency LLD: optimistic (`@Version`) vs pessimistic vs Redis SETNX (ticketing Week 1).
+- ~~Concurrency LLD: optimistic (`@Version`) vs pessimistic vs Redis SETNX (ticketing Week 1).~~ ✅ → Card 17 above (the six-control decision table).
 - ~~**ConcurrentHashMap internals** (MobiKwik signal 2026-10-25)~~ ✅ → Card 1 above.
 - ~~**LRU cache, O(1) get+put** (MobiKwik signal)~~ ✅ → solved as DSA deposit #1, [`dsa/design/LRUCache.java`](dsa/design/LRUCache.java) (hand-rolled + run-verified; `LinkedHashMap(accessOrder=true)`/Caffeine named as the production twins). Repo echo: P3 chat memory-cap (N=6) + the semantic-cache backlog in `GENAI.md`.
