@@ -24,7 +24,7 @@ The project already *contains* the answers — this file pulls them into **inter
 | Interview topic (how it's asked) | Built in | The crisp answer anchor |
 |---|---|---|
 | **"How do you get structured output reliably from an LLM?"** | P1 | Instructor + Pydantic schema as the contract; retry only on malformed; the `InstructorRetryException`-wraps-everything bug (live-caught) → inspect `__cause__`, not the blanket |
-| **"Design a RAG system."** (2026's #1 AI system-design Q) | P1-W3, P2, P7 | self-RAG → policy RAG w/ chunking + **earned citations** → **hybrid BM25+dense, RRF-fused**; retrieval survives an embed outage |
+| **"Design a RAG system."** (2026's #1 AI system-design Q) | P1-W3, P2, P7 | self-RAG → policy RAG w/ chunking + **earned citations** → **hybrid BM25+dense, RRF-fused**; retrieval survives an embed outage · course pipeline walkthrough: [L21](../anthropic-course/concepts/21_rag_pipeline.md) |
 | **"How do you stop hallucinated citations?"** | P2 D5, P3 D4 | earned-not-decorated: code overwrites LLM-provided citations from ground truth; regression-tested on both surfaces — the LLM *cannot* smuggle one past the code |
 | **"How do you evaluate an LLM app / gate a deploy?"** | P2/P3/P6 | golden dataset → eval-as-a-system (`eval_runs`/`/eval/history`) → **LLM-as-judge** + **fail-closed threshold gate** (exit 1 on fail); the judge's judge = divergence rate |
 | **"Tool / function calling — design + guardrails."** | P5 | whitelist registry, Pydantic-typed args as the gate, bounded loop + forced-final, **no tool sums money**, earned tool-trail, prompt-injection = data-not-instructions framing |

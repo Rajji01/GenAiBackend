@@ -271,4 +271,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 21 — The complete RAG pipeline
+
+**Q1 (easy).** RAG ke 6 steps bolo aur batao kaunse INGEST-time hain, kaunse QUERY-time — ye split economics ke liye kyu matter karta hai? Tere repo me dono buckets kahan hain?
+<details><summary>answer</summary>Ingest-time: (1) chunk, (2) embed, (3) store — documents EK baar process hote hain. Query-time: (4) query embed, (5) similarity search, (6) prompt+generate — har query sirf apna ek embedding + ek generation kharidti hai. Split ke bina har query pe poora corpus re-embed hota = cost×corpus. Repo: P2 `/policies/ingest` (checksum-idempotent) = steps 1–3; `_enrich_and_persist`/chat retrieval = 4–6. Chunk params badle to ingest-side redo hota hai (S9 ka re-run lever).</details>
+
+**Q2 (easy).** Cosine similarity ke 4 anchor values kya hain? Cosine DISTANCE 0.02 ka matlab? Aur unit vectors pe `dot == cosine` kyu hota hai — kis case me ye shortcut chupchap toot jaata hai?
+<details><summary>answer</summary>+1 same direction, 0 perpendicular (unrelated), −1 opposite; range [−1,1]. Distance = 1 − similarity, to 0.02 = bahut similar (sim 0.98). Unit vectors pe norms 1×1 = denominator 1, to dot hi cosine hai. TOOT-ta hai MRL truncation ke baad (L20): 256-dim slice unit-norm nahi rehta, dot-shortcut galat ranking deta — explicit-norm cosine (`rag.py`) dono cases me sahi. Bonus: course ka medical-sim 0.398 unke apne vectors se re-derive karne par 0.434 nikla — "re-derive, don't recall" course pe bhi.</details>
+
+**Q3 (conceptual).** "Vector database use kiya?" aur "retrieval ke baad bhi jawab galat kyu aa sakta hai?" — dono ka senior jawab do, repo anchors ke saath.
+<details><summary>answer</summary>(a) Vector DB ek OPTIMIZATION hai, requirement nahi — requirement = embeddings + similarity function. Corpus-scale pe sorted-by-cosine over SQLite rows kaafi hai (§3-7 smallest-infrastructure); specialization (ANN — HNSW/IVF, thodi recall ke badle sub-linear search) tab jab brute-force mehenga ho; pgvector P7-AWS ka planned rung. (b) Closest ≠ sufficient: similarity search sabse-kam-door chunk laata hai, jawab-carry karne ki guarantee nahi (course ke apne example me winning chunk me bug-count hai hi nahi). Defenses teen layer pe: prompt me permission-to-refuse ("excerpt me nahi hai to bolo"), faithfulness eval (walk-10 — kya answer context pe tika), earned citations (P2/P3 — cite wahi jo sach me retrieve hua). Aur cosine ka structural blind spot (exact tokens) P7 BM25+RRF cover karta hai.</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
