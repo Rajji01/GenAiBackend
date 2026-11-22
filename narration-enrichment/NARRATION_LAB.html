@@ -389,6 +389,7 @@
       <a class="nav-link" href="#walk-w71"><span class="nav-tag">W71</span>SECURITY.md — the answer sheet</a>
       <a class="nav-link" href="#walk-w79"><span class="nav-tag">W79</span>/ops/version — deploy ID</a>
       <a class="nav-link" href="#walk-w80"><span class="nav-tag">W80</span>PILOT.md — prove it</a>
+      <a class="nav-link" href="#walk-w96"><span class="nav-tag">W96</span>Runbook/demo refresh — triage ladder</a>
     </div>
 
     <div class="nav-group">
@@ -4272,6 +4273,35 @@ suite untouched (doc walk) · embed artifact family: demo/runbook/cost/runsheet/
 
       <div class="terminal">PILOT.md: day-1 sheet · 4 value stories (sab shipped sources) · week-1 tasks
 honest "can't prove" section · suite untouched (doc walk)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w96">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W96</span>
+        <span class="day-title">Leave-behinds refreshed — runbook/demo ko naye ops surfaces mile</span>
+      </div>
+      <span class="day-files">RUNBOOK.md · DEMO.md (doc walk) · FDE.md runbook note</span>
+
+      <p style="font-size:14.5px;"><strong>Problem:</strong> walks 65/79 ne <code>/health/ready</code> aur
+      <code>/ops/version</code> shipped kiye, par RUNBOOK/DEMO abhi bhi purane triage pe the — aur jo
+      leave-behind platform se LAG karta hai wo none se WORSE hai (on-call stale check try karta hai,
+      reality se disagree hota hai, poora page authority kho deta hai). <strong>Fix:</strong> first-5-minutes
+      ab ek LADDER hai — <strong>alive → ready → which build → how busy → which upstream → which
+      request</strong> — har step agli payment se pehle ek poori class rule-out karta hai. Naya row 11:
+      "fix deploy kiya par kuch nahi badla" → <code>/ops/version</code> ka sha/uptime dekho — <em>rollout
+      theek karo, wo code debug mat karo jo chal hi nahi raha.</em> DEMO ka 0:00 beat ab liveness-vs-readiness
+      split dikhata hai ("LLM deliberately readiness mein NAHI — provider blip requests degrade karta hai,
+      instances evict nahi").</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — "what's in your first 5 minutes?"</div>
+        <p>Triage ladder ka ORDER hi design hai: har free/cheap check agle mehenge check ki zaroorat
+        khatam kar sakta hai. Aur artifact-refresh discipline FDE ka hai: har naya ops surface usi walk
+        runbook mein utarta hai jis walk ship hota hai — warna leave-behind jhooth bolna shuru kar deta hai.</p>
+      </div>
+
+      <div class="terminal">RUNBOOK: 6-step ladder + row 11 (stale-deploy) · DEMO 0:00: ready+version talk track
+suite untouched (doc walk)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

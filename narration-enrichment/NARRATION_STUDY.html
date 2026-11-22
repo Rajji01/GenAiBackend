@@ -1985,6 +1985,29 @@
     <p class="iq-hint">Hint: (1) har page ek customer-moment ka jawab hai (sell/run/bill/ship/sign/clear/renew); (2) har claim shipped code/endpoint/test pe khadi hai — verify-able, drift-proof; (3) har page mein honest "what we don't do/can't prove" section — bounded claims = believed claims. Defend: pilot ke chaaron value stories ops endpoints se aati hain (/stats, /ops/llm, /ops/cache, metrics) — wahi surfaces jo 3am debugging ke liye bane the, renewal ka evidence bhi wahi hain; ek investment, do payoffs.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w96">
+    <h3>§3-14 · W96 — Runbook/demo refresh (the triage ladder)</h3>
+    <span class="iq-anchor">files: <code>RUNBOOK.md</code>, <code>DEMO.md</code>, <code>interview-prep/FDE.md</code> runbook note</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Triage order</span>
+    <p class="iq-question"><strong>Q1.</strong> First-5-minutes ladder ab hai: alive → ready → which build → how busy → which upstream → which request. Is ORDER ka logic kya hai? Agar koi engineer seedha log-grep (step 6) se shuru kare to kya risk hai?</p>
+    <p class="iq-hint">Hint: har step agle se sasta hai aur ek poori CLASS rule-out karta hai — process hi down hai to logs padhna time waste; DB unreachable hai to app-code debugging ghost-hunt; build purana hai to "fix kaam nahi kar raha" ka jawab rollout hai, code nahi. Seedha step 6 = sabse mehenga check sabse pehle, aur upar ki classes unchecked.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Row 11</span>
+    <p class="iq-question"><strong>Q2.</strong> "Humne fix deploy kiya par behavior nahi badla" — naya row 11 is symptom pe <code>/ops/version</code> kyu bhejta hai, aur `git_sha:"unknown"` dikhne ka matlab kya hai (bug ya design)?</p>
+    <p class="iq-hint">Hint: pipeline-green-pod-old classic — sha purana ya uptime rollout se pehle ka = deploy LANDA hi nahi. "unknown" DESIGN hai: default honest hai, guess nahi — stamp inject karna launch ka kaam hai (`GIT_SHA=$(git rev-parse --short HEAD) docker compose up`); ek missing stamp VISIBLY missing rehta hai, fake sha se behtar.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · Leave-behind freshness</span>
+    <p class="iq-question"><strong>Q3.</strong> "A leave-behind that lags the platform is worse than none" — defend karo. Aur is walk ka process rule kya hai jo is failure mode ko structurally rokta hai?</p>
+    <p class="iq-hint">Hint: stale runbook pe on-call ek check try karta hai jo reality se disagree karta hai → poore PAGE ka trust gaya → 3am pe wo improvise karta hai (ghost-hunting wapas). None hota to kam se kam escalate karta. Rule: har naya ops surface USI walk runbook/demo mein utarta hai jis walk ship hota hai (w65 ready + w79 version yahan w96 mein aaye — ye gap hi lesson hai); §3-9 "never leave state stale" ka customer-facing twin.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

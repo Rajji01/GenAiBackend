@@ -13,12 +13,21 @@ you* which upstream is sick — the runbook's job is to route you to the right d
 
 ## First 5 minutes (always the same)
 
-1. `GET /health` → is the process even up? (No auth.)
-2. `GET /stats` → request volume sane? rate-limit headroom left?
-3. `GET /ops/llm` (auth) → per-surface calls / `provider_down` / `error` counts, p50/p95 latency,
+1. `GET /health` → is the process even up? (No auth. Checks NOTHING downstream — that's liveness.)
+2. `GET /health/ready` → can it do WORK? One real DB probe; `503 {"db":"unreachable"}` = the DB is
+   the incident, stop blaming the app. (The LLM provider is deliberately NOT here — a provider blip
+   degrades per-request via the breaker; it must not evict instances.)
+3. `GET /ops/version` (auth) → `git_sha` + `started_at` + `uptime_seconds` — **is the build you
+   think you shipped actually running?** `git_sha: "unknown"` = the deploy skipped the stamp;
+   a days-old `started_at` after a "successful" rollout = pipeline green, pod old.
+4. `GET /stats` → request volume sane? rate-limit headroom left?
+5. `GET /ops/llm` (auth) → per-surface calls / `provider_down` / `error` counts, p50/p95 latency,
    **token budget line** — this one screen usually names the sick layer.
-4. Grep the logs for the correlation id from the failing client request (`X-Correlation-Id` comes
+6. Grep the logs for the correlation id from the failing client request (`X-Correlation-Id` comes
    back on every response; all log lines carry it). One id = one request's whole story.
+
+*(Order matters: alive → ready → which build → how busy → which upstream → which request. Each
+step rules out a whole class before you pay for the next.)*
 
 ---
 
@@ -36,6 +45,7 @@ you* which upstream is sick — the runbook's job is to route you to the right d
 | 8 | "Is it safe to deploy?" | `uv run pytest` (~460, no network) + the eval gates: `eval/run_eval.py`, `run_eval_disputes.py`, `run_eval_retrieval.py` (free lexical mode), `run_eval_faithfulness.py` (quota) | Any gate exiting non-zero = **do not deploy**; the per-case output names the exact query/case that regressed. Gates are fail-closed on purpose. |
 | 9 | "Did customer PII reach the model/store?" | log `pii_redacted kinds=[...]` (KINDS only, never values); `tests/test_pii.py` | No — redaction runs before the LLM, embeddings, cache key, DB row, and logs. If a new PII shape leaked through: add the pattern to `pii.py` (ordered specific-before-greedy), add the test, and treat it as an incident (best-effort regex is NOT a DLP — escalate per the data-processing agreement). |
 | 10 | Replayed/doubled client requests | response header `X-Idempotent-Replay: true` | Working as designed: a client retry with the same `Idempotency-Key` + body replays the stored 200 (one LLM spend). A 422 "key reused with different body" is a CLIENT bug — tell them. |
+| 11 | "We deployed the fix but behavior didn't change" | `GET /ops/version` → `git_sha` + `uptime_seconds` | If the sha is old or uptime predates the rollout, the deploy never landed (or hit a stale replica) — fix the ROLLOUT, don't debug code that isn't running. `git_sha:"unknown"` = relaunch with the stamp: `GIT_SHA=$(git rev-parse --short HEAD) docker compose up` (P8_DEPLOY Phase 1). |
 
 ---
 

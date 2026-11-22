@@ -411,6 +411,14 @@ redacted) → the two free retries (idempotent replay + semantic-cache hit) → 
 MCP discovery + a refused hostile tool → `/ops/llm` as the bill. Ends with "if it breaks in the
 room": a 429 or open circuit pivots INTO the ops story instead of killing the demo.
 
+**Walk 96 refresh:** both leave-behinds caught up with walks 65/79 — RUNBOOK's first-5-minutes is
+now the six-step triage ladder (**alive → ready → which build → how busy → which upstream → which
+request**, each step ruling out a class before paying for the next) plus row 11 ("deployed the fix,
+nothing changed" → `/ops/version` sha/uptime — fix the rollout, don't debug code that isn't
+running); DEMO's 0:00 beat shows the liveness/readiness split with the LLM-deliberately-not-in-
+readiness talk track. The rule that drove it: a leave-behind that lags the platform is worse than
+none — every new ops surface lands in the runbook the walk it ships.
+
 ## Faithfulness judge — the model-graded half of eval (`faithfulness.py`)
 
 Retrieval eval proves the right rows reached the prompt; it cannot prove the **answer stuck to

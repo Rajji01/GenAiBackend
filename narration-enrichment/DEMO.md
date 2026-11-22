@@ -28,9 +28,14 @@ off-script, the 429 + Retry-After you'll hit is itself a demo (step 7).
 **0:00 — It's alive, and it's observable.** *"Before any AI: health and what the system knows."*
 ```bash
 curl -s localhost:8000/health
+curl -s localhost:8000/health/ready
 curl -s localhost:8000/stats
 ```
-Point at: honest `null` (not fake 0.0) on empty aggregates.
+Point at: honest `null` (not fake 0.0) on empty aggregates; `/health` vs `/health/ready` =
+liveness vs readiness — *"your load balancer gets a real DB probe, and the LLM is deliberately
+NOT in it (a provider blip degrades requests, it doesn't evict instances)."* If they run ops:
+`GET /ops/version` (auth) shows the exact build sha + uptime — *"you'll never debug code that
+isn't running."*
 
 **0:30 — The core trick: mess in, structure out.** *"This is a real UPI narration, with real PII."*
 ```bash

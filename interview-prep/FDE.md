@@ -292,6 +292,15 @@ limits. **FDE framing:** the runbook is the trust artifact of the embed — "whe
 3am, here is the screen and the action, and here is what it will never do to you." Walk it in the
 interview as the operate-it chapter of the anchor scenario (§5).
 
+**The refresh discipline (walk 96):** a leave-behind that lags the platform is WORSE than none —
+the on-call tries a stale check, it disagrees with reality, and the whole page loses authority.
+So every new ops surface lands in the runbook the same arc it ships: walk 96 folded `/health/ready`
+(alive → ready split, "stop blaming the app when the DB is the incident") and `/ops/version`
+(row 11: "we deployed the fix but nothing changed" → fix the ROLLOUT, don't debug code that isn't
+running) into the first-5-minutes ladder — **alive → ready → which build → how busy → which
+upstream → which request**, each step ruling out a class before you pay for the next. Say that
+ladder in the interview; it's the triage version of the responsibility split.
+
 ## The cost model (shipped — the "what will this cost us?" answer) · [2026-11-08]
 
 **The customer's CFO question:** *"10k enrichments/day — what's our monthly AI bill, and what makes
