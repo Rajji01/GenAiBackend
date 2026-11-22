@@ -38,7 +38,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock | 3 | started (#12 Islands, #13 topo, #14 multi-source BFS) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | choose/recurse/unchoose = the saga's do/compensate discipline; enumerate-vs-count = the /insights digest-vs-rows split | 1 | started (#20 Combination Sum) |
-| 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 1 | started (#18 Coin Change I+II) |
+| 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 2 | started (#18 Coin Change I+II, #22 House Robber I+II) |
 | 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 2 | started (#6 Merge Intervals + Meeting Rooms II) |
 | 12 | Greedy | retry budget / load-shed = greedy with an exchange argument; lease claim = monotone reachability | 1 | started (#21 Jump Game I+II) — **ALL 12 PATTERNS NOW OPEN** |
 
@@ -363,3 +363,18 @@ have a run-verified entry**)
 - **Repo echoes:** retry/backoff budgeting = greedy with a whitelist-guaranteed exchange argument;
   the lease's greedy-claim-TTL-frees works for the same monotone reason; "demand the exchange
   argument" = §3-7 applied to algorithms.
+
+**#22 · [2026-11-22] House Robber I+II (LC198/LC213, 2-state DP + the circular case-split)** — [`dp/HouseRobber.java`](dp/HouseRobber.java)
+(compiled + self-asserting `main` run green — pattern #10 second entry; greedy counter-example KEPT and asserted)
+- **Trigger:** maximize a sum where picking forbids neighbors. The state-design rule to say:
+  **the table's width = how far the recurrence reaches back** — dp[i] looks back 2, so two rolling
+  ints replace the array; O(n) space is a failure to read your own recurrence.
+- **LC213's trick = break the cycle, don't solve it:** any valid plan skips house 0 OR house n−1 →
+  two LINEAR runs on slices, max of both. Divergence made visible: `[2,1,1,2]` = 4 linear, 3
+  circular. Edges asserted: n=1 (slices would be empty — special-case), n=2, all-equal ring.
+- **Greedy asserted to FAIL:** `[4,5,4]` — take-the-max grabs 5, kills both 4s (5 vs DP's 8); and
+  asserted to get LUCKY elsewhere ("luck is not an argument") — the #21 exchange-argument test
+  applied and failing (taking a house changes both neighbors, non-monotone).
+- **Scale:** 1M alternating 1/100, closed-form assert, O(n)/O(1).
+- **Repo echoes:** case-split-to-reuse-the-linear-solver = the outbox move (remove the cycle —
+  dual write — rather than solving it); exclusive-neighbor shapes = seat adjacency holds.
