@@ -66,7 +66,7 @@ When a pillar file would just duplicate a STUDY entry, **link to it** instead of
 |---|---|---|---|
 | FDE | ✅ anchor + S1–S10 (S8 pilot proof, S9 unknown-format onboarding, S10 air-gapped/your-model) + the embed family of SEVEN (demo/runbook/cost/runsheet/SLO/security/pilot) + the embedded-update story | solid | 2026-11-22 |
 | GenAI | ✅ topic map + LangChain Rosetta + cards (incl. structured-outputs ladder, w69) + **`GENAI_STUDY.html`** (basics→advanced, **31 cards** — w94 added context-assembly: order-is-policy + capped-sections + the 1M-context trap-Q) | solid | 2026-11-22 |
-| HLD | ✅ H1–H20 walkthroughs (H18 DB-scaling ladder, H19 front door, H20 idempotent payments) + all 3 estimation drills | solid | 2026-11-22 |
+| HLD | ✅ H1–H21 walkthroughs (H19 front door, H20 idempotent payments, H21 webhook delivery) + all 3 estimation drills | solid | 2026-11-22 |
 | LLD | ✅ pattern catalog (+Facade) + Cards 1–16 (CHM, rate limiter, scheduled jobs, cache, webhook receiver, SOLID, idempotent consumer, ops levers, audit log, state machines, flaky-API wrapper, testability, list-endpoint, notification system, ID generator, doc-ingestion service) | solid | 2026-11-22 |
 | DSA | ✅ plan + pattern list | **18 solved** (LRU; Top-K; Hit Counter; Hash Ring; Bloom; Intervals ×2; Rotated Search; Daily Temperatures; Group Anagrams; Reverse + Floyd; Kth Largest; Islands; Course Schedule; Rotten Oranges; LC3 window; Subarray Sum = K; Validate BST; Coin Change — Java, run-verified; 10 patterns open) | 2026-11-22 |
 

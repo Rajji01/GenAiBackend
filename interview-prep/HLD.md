@@ -677,3 +677,51 @@ key's uniqueness check never crosses shards; reconciliation is a daily batch, no
 offer you a prepare phase; you don't get to 2PC with the outside world. The outside world gives
 you retries + webhooks + a ledger API, so the design is saga + idempotency + reconciliation —
 which is also the honest answer for any third party (same shape as the LLM provider).
+
+---
+
+## H21 — "Design a webhook DELIVERY system" (drafted — §3-14 walk 95; the sender-side twin of LLD Card 5)
+
+*Walk 26 built the RECEIVER (verify, dedup, ack generously). This is the other chair: you're
+Stripe/the gateway, delivering events to thousands of flaky customer endpoints. The repo has
+already shipped the spine once at small scale — booking's outbox → `HttpEventBus` → notification
+IS a webhook delivery system with one subscriber — so the answer is "scale the shipped shape."*
+
+**Step 1 — birth of an event: the outbox.** The event row commits in the SAME transaction as the
+state change (dual-write defeated at the source); a publisher drains it. At scale the shipped
+upgrades apply verbatim: SKIP-LOCKED claims for multi-replica drain (walk 15), bounded batches,
+publish-then-stamp so a crash re-sends rather than loses (at-least-once is the contract — the
+RECEIVER dedups, which is why Card 5 and H20 rung 4 exist).
+
+**Step 2 — the delivery attempt.** Sign every payload: `hex(HMAC-SHA256(secret, ts.body))` + a
+timestamp (the walk-26 verifier is the exact counterpart); include an `event_id` (their dedup
+key) and a monotonic `created_at`. Bounded connect/read timeouts — a slow endpoint must cost a
+worker seconds, not minutes.
+
+**Step 3 — failure is the normal case.** Per-ENDPOINT retry state, not per-event: exponential
+backoff with jitter (seconds → hours over ~3 days, Stripe's published shape); after the budget,
+the event parks in a per-endpoint DLQ with a visible count + reason (park-after-N, walk 24's
+XPENDING counter at internet scale). **The isolation rule:** one dead endpoint must never eat
+the fleet's throughput — per-endpoint queues/tokens (the token-bucket per-key isolation rule),
+and a circuit per endpoint so a 404-ing consumer stops consuming workers.
+
+**Step 4 — ordering honesty.** Promise per-OBJECT ordering at most, and even that costs a
+per-key serial queue; global ordering across endpoints is a lie nobody needs. Most real
+providers promise NONE and give you `created_at` — say that, then show the receiver-side fix
+you already shipped (state machine refuses stale transitions; contradictions logged, never
+force-applied).
+
+**Step 5 — the operator surface.** Per-endpoint health (success rate, p99, DLQ depth), a
+customer-visible redelivery button (walk-35's retry lever with the same attempts-reset
+reasoning), and auto-DISABLE after days of failure with an email — a webhook system without
+endpoint lifecycle management DDoSes dead URLs forever.
+
+**Scale math beat:** 10k endpoints × 10 events/min = ~1.7k deliveries/sec nominal; one 30s-timeout
+endpoint at concurrency 1 strands 1 worker — THE reason sizing is per-endpoint concurrency × 
+timeout, not average RPS (Little's law on the slowest tail).
+
+**Trap-Q:** *"exactly-once delivery?"* — doesn't exist over HTTP; sign + event_id + receiver
+dedup = exactly-once EFFECT, and both chairs of that contract are shipped in this repo (outbox
+sender, walk-26/34 receiver). The follow-up "why not just let them poll?" → webhooks are a
+latency/cost optimization over polling, so serious providers ship BOTH (events API = the
+reconciliation ledger of walk 27 — the poll IS the audit path).
