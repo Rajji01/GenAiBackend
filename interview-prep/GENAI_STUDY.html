@@ -470,7 +470,14 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
 </div>
 
 <div class="card">
-  <h3><span class="qno">30.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
+  <h3><span class="qno">30.</span>Context assembly — prompt banana ek budgeted pipeline hai, string concat nahi</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Har LLM call se pehle ek SAME sawal: context window mein kya jaye, kis ORDER mein, kitna? Chaar rules: (1) <b>order is policy</b> — system rules pehle, untrusted data (retrieved chunks / tool observations) BEECH mein data-frame hoke, user ka sawal LAST (recency + injection ke upar rules ki supremacy); (2) <b>har section CAPPED</b> — TOP_K=3 chunks, memory N=6 turns, narration ≤500 chars — toh worst-case prompt size ARITHMETIC hai, ummeed nahi; (3) <b>context EARNED hota hai</b> — ek embed, do searches, aur citations wahi jo code ne ground truth se verify kiye; (4) <b>eviction ki honesty ladder</b> — cap (built) → summarize → retrieval-over-history; jo window se gaya wo GAYA, isliye cap bolo to uske saath "kya khota hai" bhi bolo. Trap-Q "1M context hai, RAG kyu?": lambi window RAG ko SLOPPY banane ka license deti hai, obsolete nahi — cost/latency/lost-in-the-middle/access-control sab retrieval ke reasons zinda hain.</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Mera prompt builder ek pipeline hai jisme har section ka budget aur position DESIGN hai: rules pehle, data framed beech mein, sawal aakhri — aur worst-case tokens main calculator pe nikal sakta hoon kyunki har input capped hai. Order is policy; jo order nahi sochta uska injection-defence prompt-prayer hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>chat_service.py</code> (one-embed-two-searches, memory cap N=6, data-framing) · <code>MAX_NARRATION_CHARS</code>/TOP_K caps · GENAI.md context-assembly card (walk 78).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">31.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
   <table>
     <tr><th>Sawal</th><th>Ek-line jawab</th></tr>
     <tr><td>Hallucination kya hai?</td><td>Confident galat output — model probability complete kar raha hai, fact-check nahi; ilaaj: grounding (RAG) + earned citations + faithfulness eval, "prompt mein mana karna" nahi.</td></tr>
