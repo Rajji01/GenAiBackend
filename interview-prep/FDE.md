@@ -448,6 +448,45 @@ watching. The FDE update story is H17's five steps said customer-first:
    knowledge — the customer updating without you is the success condition, same rule as the
    Postman twins.
 
+### S10 — "no data leaves our network" (walk 91 — the air-gapped / your-model scenario)
+
+*The regulated-fintech ask, usually said as one of: "deploy it on-prem", "we can't send
+transactions to Google/Anthropic", or "use OUR internal model." The interview is testing whether
+your architecture survives the LLM being swapped out from under it.*
+
+**Step 1 — split the ask into its three real questions:**
+- **Residency:** where does data REST? (here: their instance's SQLite/RDS + their S3 — already
+  instance-per-customer, S5's tenancy story does the heavy lifting.)
+- **Transit:** what leaves the network per request? Exactly two flows cross the boundary today —
+  LLM calls and embedding calls — and both are **PII-redacted BEFORE the boundary** (`pii.py` at
+  the top of the pipeline; SECURITY.md's data-flow section is the evidence page).
+- **Provider:** whose model computes? This is the only hard part, and the platform was built for
+  it: every surface goes through **`model_router.py`'s per-surface env config** — pointing
+  `MODEL_*` at an internal OpenAI-compatible/vLLM endpoint is a config change, not a rewrite.
+
+**Step 2 — the seams that make the swap honest (each shipped):**
+1. **Router seam** — per-surface models via env; the fallback chain takes an internal endpoint
+   the same way it takes a second vendor.
+2. **Eval harness travels with the swap** — the golden sets + `run_eval*.py` re-run against
+   THEIR model BEFORE cutover (walk-63's rule: adoption is eval-gated, "the gate measures the
+   real lever"). An internal 7B failing the enrichment golden set is a finding to show, not
+   to hide — accuracy-vs-residency is THEIR trade to make with numbers in front of them.
+3. **Structured outputs get re-tested, not assumed** — Instructor-style schema binding is the
+   rung most local models wobble on; the validation-failure-as-retry path + eval gate catch it.
+4. **Degrade machinery is provider-agnostic** — breaker/whitelist/budgets wrap the new endpoint
+   unchanged (`counts_as_provider_down` keys on error class, not vendor).
+5. **What gets WEAKER, said unprompted:** retrieval quality if their embedding model is worse
+   (walk-7's recall@k runs offline, free, and answers it), and the semantic-cache threshold was
+   tuned on the old embedding space — re-validate 0.985 before trusting it (mock-physics lesson).
+
+**Step 3 — what does NOT change (the reassuring list):** auth, idempotency, outbox/queue, PII
+redaction, earned citations, the human gate, eval persistence, dashboards — the entire
+correctness story is provider-free by construction. That's the architecture test passing.
+
+**The one-liner:** *"the model is a routed dependency behind one seam, so residency is a config
+change plus an eval re-run — and the eval re-run is the part I won't skip, because a model swap
+without numbers is a vibes migration."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**

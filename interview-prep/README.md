@@ -64,7 +64,7 @@ When a pillar file would just duplicate a STUDY entry, **link to it** instead of
 
 | Pillar | Seeded | Depth | Last touched |
 |---|---|---|---|
-| FDE | ✅ anchor + S1–S9 (S7 security review, S8 pilot proof, S9 unknown-format onboarding) + the embed family of SEVEN (demo/runbook/cost/runsheet/SLO/security/pilot) + the embedded-update story | solid | 2026-11-22 |
+| FDE | ✅ anchor + S1–S10 (S8 pilot proof, S9 unknown-format onboarding, S10 air-gapped/your-model) + the embed family of SEVEN (demo/runbook/cost/runsheet/SLO/security/pilot) + the embedded-update story | solid | 2026-11-22 |
 | GenAI | ✅ topic map + LangChain Rosetta + cards (incl. structured-outputs ladder, w69) + **`GENAI_STUDY.html`** (basics→advanced, **30 cards** — w74 added structured-outputs: the 4-rung ladder + "schema sach nahi batata") | solid | 2026-11-22 |
 | HLD | ✅ H1–H20 walkthroughs (H18 DB-scaling ladder, H19 front door, H20 idempotent payments) + all 3 estimation drills | solid | 2026-11-22 |
 | LLD | ✅ pattern catalog (+Facade) + Cards 1–15 (CHM, rate limiter, scheduled jobs, cache, webhook receiver, SOLID, idempotent consumer, ops levers, audit log, state machines, flaky-API wrapper, testability, list-endpoint, notification system, ID generator) | solid | 2026-11-22 |
