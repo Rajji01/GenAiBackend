@@ -245,4 +245,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 19 — Text chunking
+
+**Q1 (easy).** `chunk_by_char(text, 150, 20)` me agle chunk ka start kahan hota hai? Is formula se `overlap >= chunk_size` par exactly kya hota hai, aur `narration-enrichment/chunker.py` is case me kya alag karta hai?
+<details><summary>answer</summary>`next_start = end − overlap` = `start + chunk_size − overlap`. Overlap ≥ chunk_size par advance zero/negative — loop kabhi aage nahi badhta = INFINITE LOOP (course code me koi validation nahi). Project ka chunker boundary pe hi loudly `ValueError` raise karta hai ("overlap must be strictly less than chunk_size") — prod me 1 clean error > silent hang. Overlap ka fayda: boundary pe kata rule DONO chunks se retrievable.</details>
+
+**Q2 (easy).** `re.split(r"\n## ", text)` se section-chunking ke DO silent side-effects kya hain? report.md pe is split ne kitne parts diye aur pehla part kya tha?
+<details><summary>answer</summary>(1) Delimiter KHAYA jaata hai — `## ` marker gayab, header ka text chunk ki pehli line ban ke bachta hai ("Executive Summary..."), to downstream ko "ye heading thi" ka signal nahi milta. (2) Section size UNBOUNDED — report.md ki longest section 2185 chars; bade docs pe embedding/token limits phat sakti hain, isliye real systems structure-split ke UPAR size-cap (recursive splitting) lagate hain. report.md → 15 parts: `# Title` preamble + 14 sections.</details>
+
+**Q3 (conceptual).** "There's no best chunking strategy" — to production me size-based+overlap go-to kyu hai, section-based kyu nahi jo cleanest chunks deta hai? Aur tere P2 design ne is choice ko kaise LIKHA tha — upgrade kab hota?
+<details><summary>answer</summary>Choice document GUARANTEES se aati hai: section-based ko structure ki guarantee chahiye (headers hamesha honge) — wo sirf tab hai jab format tum control karte ho. Size-based ko KOI guarantee nahi chahiye — code, PDF-dump, logs sab pe chalta hai; perfect nahi (report.md pe 141 me 17 chunks do sections ka text mila ke baithe the — straddle = "medical 'bug' vs software bug" contamination ka mechanism) par pipeline kabhi nahi todta. P2 `chunker.py` ne yahi call documented ki: "deliberately boring… upgrade with numbers in hand" — upgrade trigger = eval golden set me boring chunker ka HAARNA, blog post nahi (semantic chunking / Anthropic ka contextual retrieval tab aate hain). Wahi adaptation-ladder discipline, chunking pe.</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->

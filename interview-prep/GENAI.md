@@ -144,7 +144,7 @@ shipped counterpart here — this table lets you answer a LangChain question in 
 | Tools / function calling | P5 `tools.py` — whitelist registry, Pydantic-typed args, single door | my tool layer is read-only + injection-defended by construction |
 | Agents / AgentExecutor | P6 `dispute_agent.py` — bounded loop, checkpoint-then-execute, dual budgets | I control the loop + the human gate structurally, not via a framework default |
 | Document loaders | P2 policy ingest (PDF/text) + S3 backing | loaders are I/O; the hard part (chunking + grounding) I own |
-| Text splitters / chunking | P2 `chunker.py` (pure function) | testable chunking, not a black-box splitter |
+| Text splitters / chunking | P2 `chunker.py` (pure function) | testable chunking, not a black-box splitter — strategy menu + traps: course lesson [`19_chunking.md`](../anthropic-course/concepts/19_chunking.md) |
 | Embeddings & vector stores (FAISS/Chroma/Pinecone/Qdrant) | `gemini-embedding` + cosine over SQLite + P7 BM25 hybrid | **deliberate** §3-7 call — no vector DB until scale needs it; pgvector planned (P7-AWS) |
 | RAG | P2 policy RAG + P7 **hybrid BM25+dense (RRF)** + earned citations | production-grade RAG incl. survives-embed-outage, not a tutorial chain |
 | LangGraph / multi-agent | single agent loop (P6); multi-agent = future | honest: I have the loop, not the graph framework (yet) |
