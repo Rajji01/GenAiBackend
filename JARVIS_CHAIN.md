@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 111: HLD H23 — distributed cache** — do interviews ek title mein (layer vs service); Half A shipped (aside/jitter/single-flight/delete-after-commit); Half B = LRU(#1) + ring(#4) + lazy-expiry+sweep(P4) + "failover = cold start, data loss nahi — isliye cache ke liye OK, ledger ke liye nahi." H1–H23. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 110: GENAI adaptation ladder** — prompt→RAG→eval-pehle→fine-tune, har rung ka TRIGGER; tuning kya fix NAHI karta (fresh facts, access control, hallucination) unprompted; combo close: instructions=behavior-per-request, retrieval=knowledge, tuning=behavior-at-scale. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 109 🏁: DSA #21 — Jump Game (greedy khula, 12/12 patterns open)** — exchange argument MANGO pehle (#18 contrast: coin strand karta hai, fuel kabhi nahi); LC45 = BFS-as-clock bina queue; level boundary sirf curEnd pe. ALL GREEN; 21 solved. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 108: LLD Card 19 — Splitwise** — balances DERIVED hote hain, stored nahi (stored = dual-write in a wallet); minor units + deterministic remainder; client-minted ids; edit = compensating entry; settle = two-heap greedy, edge-min NP-hard bol ke decline. Re-fold = reconciliation. Cards 1–19. Local — say push anytime.

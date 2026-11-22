@@ -831,3 +831,49 @@ second one doesn't wait."*
 don't need is pure operational tax (the ticketing split exists because consistency BOUNDARIES
 differ — seats vs payments; that's the only honest reason to cut a service). The EventBus seam
 (H12) is the hedge: the interface ships day 1, the Kafka bill waits for the trigger.
+
+---
+
+## H23 — "Design a distributed cache" (drafted — §3-14 walk 111; the Shrayansh "distributed caching" item)
+
+*Two different interviews hide under this title — answer the clarifying question FIRST: "design a
+cache SERVICE (build mini-Redis)" or "design CACHING for a system (use one well)"? Most loops mean
+the second; the repo has shipped both halves' hard parts.*
+
+**Half A — the caching LAYER (use it well — mostly shipped):**
+1. **Pattern:** cache-aside (Card 4's menu; aside wins when you must survive the cache dying).
+   TTL + jitter so a deploy's worth of keys doesn't expire as one herd (walk 21's ≤500ms jitter).
+2. **Stampede:** single-flight per key (the SETNX fill-lock, its OWN TTL = the crashed-rebuilder
+   story) — one rebuilder, losers wait briefly then fall through to the DB; **Redis-error → skip
+   waiting, straight to DB** (degraded mode must not ADD latency).
+3. **Invalidation:** delete-after-COMMIT (TransactionSynchronization — the walk-21 rule: delete
+   inside the tx and a rollback leaves the cache wrong; delete before commit and a racing read
+   re-fills stale). Named residue: the load-old→delete→SET-stale race, TTL-bounded, versioned-CAS
+   declined (§3-7). The LUXURY case to recognize out loud: immutable values (H7's code→URL) need
+   NO invalidation story.
+4. **What NOT to cache:** anything whose staleness budget is zero (seat truth — the DB's
+   `@Version` is the law; cache only the VIEW of it) and anything cheaper to compute than to
+   fetch (the semantic cache's 0.985 bar is this rule priced in embeddings).
+
+**Half B — the cache SERVICE (mini-Redis, the build-it interview):**
+1. **Node:** hash map + an eviction policy that is literally DSA #1 (LRU: map + DLL, O(1)) or an
+   approximation (sampled-LRU à la Redis — cheaper metadata, say the trade); TTL via lazy
+   expiry-on-read + a periodic sweep (EXACTLY the P4 pattern: lazy check = correctness, sweep =
+   bounds the garbage).
+2. **Sharding:** client-side consistent hashing — the ring (DSA #4) with vnodes; adding node D
+   moves only D's keys (10.9% vs modulo's 74.8%, measured in the repo's own run). Hot-KEY
+   problem shards can't fix (one celebrity key) → replicate that key N ways + spread reads, or
+   front it with a tiny in-process cache — the H18 hot-row beat, cache edition.
+3. **Replication honesty:** async replica per shard = fast but a failover can serve stale or
+   lose recent writes — FOR A CACHE say the magic sentence: *"the DB is the source of truth, so
+   cache failover correctness = just a cold start, not data loss — which is WHY this design is
+   acceptable here and unacceptable for the ledger."* Cold-start thundering herd on failover →
+   warm-up + the single-flight from Half A.
+4. **The client is half the system:** connection pooling, timeouts tighter than the DB's (a
+   slow cache is worse than no cache), fail-OPEN posture (walk-R's rate-limiter rule: Redis
+   down ≠ locked door), and metrics per op (hit/miss/latency — the H14 explaining layer).
+
+**Trap-Q:** *"why not cache in each app process and skip the network hop?"* — per-replica caches
+multiply staleness by N and can't be invalidated coherently (the in-process-state confession,
+H22 rung 2); the honest hybrid is a SMALL L1 in-process for immutable/hot keys over the shared
+L2 — and every L1 you add must re-justify its invalidation story.
