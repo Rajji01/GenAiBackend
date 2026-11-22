@@ -37,7 +37,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 6 | Trees / BST / traversal | recovery decision tree (shape only); "local checks pass, global invariant broken" = the walk-12 guard-order bug class | 2 | started (#17 Validate BST, #19 LCA ×2) |
 | 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock | 3 | started (#12 Islands, #13 topo, #14 multi-source BFS) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
-| 9 | Backtracking | — | 0 | not started |
+| 9 | Backtracking | choose/recurse/unchoose = the saga's do/compensate discipline; enumerate-vs-count = the /insights digest-vs-rows split | 1 | started (#20 Combination Sum) |
 | 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 1 | started (#18 Coin Change I+II) |
 | 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 2 | started (#6 Merge Intervals + Meeting Rooms II) |
 | 12 | Greedy | retry budget / load-shed decisions (shape) | 0 | not started |
@@ -329,3 +329,19 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   on a static tree → binary lifting / Euler tour + RMQ.
 - **Repo echoes:** "the invariant routes the search" = H18's shard key (the key names the shard —
   never ask both); LCA over a migration graph = the last common schema expand/contract protects.
+
+**#20 · [2026-11-22] Combination Sum (LC39, backtracking)** — [`backtracking/CombinationSum.java`](backtracking/CombinationSum.java)
+(compiled + self-asserting `main` run green — pattern #9 opened; BOTH buggy variants kept and asserted)
+- **Trigger + the card's whole point:** "return ALL the ways" — #18's twin with the question
+  flipped, and the flip changes the tool: **count/optimize → DP table; enumerate the list →
+  backtracking** (output can be exponential; no table saves you — walk the tree and prune).
+  Agreement asserted: `{1,2,5}`/5 → 4 results = the DP count.
+- **The three traps, each asserted via a kept counter-example:** (1) **aliasing** — record a COPY;
+  the no-copy variant returns the right NUMBER of slots, all drained to empty by unchoose;
+  (2) **start-index IS the dedup** — loop-from-0 enumerates permutations (`{1,2}`/5: 8 vs 3,
+  asserted); non-decreasing generation needs no Set hacks; (3) forgotten UNCHOOSE leaks the path
+  into siblings (the remove = the tree walk's rollback).
+- **Complexity honesty:** output-sensitive, worst-case exponential — never quote O(n); sorting +
+  break-prune kills dead subtrees, doesn't change the bound.
+- **Repo echoes:** choose/recurse/unchoose = saga do/compensate (every exit restores entry state);
+  enumerate-vs-count = digest COUNTS in SQL vs materialized rows bounded by Card-13 caps.
