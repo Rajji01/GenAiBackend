@@ -385,8 +385,33 @@ retry whitelist), `chat_service._ChatLLMReply` (the flat step model — `action`
      with a test that logs from somewhere else."* Silent-absence bugs don't announce themselves;
      the regression test is the only alarm they'll ever have.
 4. **mention-vs-call in the AST human-gate test** — assert on AST semantics, not source strings. (P6 D4)
+   **Full STAR (walk 104):**
+   - **Situation:** P6 Day 4, the dispute agent's human gate. Two layers were behavioral (the
+     schema's `Literal` can't construct an approve action; an invented approve-tool runs as an
+     audited noop) — but behavioral tests only prove the paths you thought to test. I wanted a
+     STRUCTURAL third layer: a test that fails if anyone ever WRITES a code path from the agent
+     loop to `mark_approved`/`mark_rejected`, including future-me in a refactor.
+   - **Task:** write a tripwire over the loop's SOURCE — and the first version was wrong in a way
+     worth keeping: a plain `"mark_approved" not in source` string check.
+   - **Action:** the string check failed immediately — the source legitimately MENTIONS the names
+     (an error message naming the human's routes, a comment explaining the gate). Mention is not
+     invocation. Rewrote the tripwire on the **AST**: parse the loop's module, walk `ast.Call`
+     nodes, assert no call target resolves to the gate functions. Now a comment, a docstring, a
+     log line can say the names freely; only an actual CALL trips it. (Also the moment to say:
+     an AST check is still not a semantic guarantee — `getattr(db, "mark_" + x)` dodges it — so
+     it's a tripwire layered OVER the structural schema gate, not a substitute. Defense in depth
+     ordered by what each layer can actually prove.)
+   - **Result:** the gate now has three layers with three different failure modes, and the test
+     suite catches the dangerous refactor the day it's written, not in review. **The transferable
+     one-liner:** *"assert on the SEMANTICS you care about, not the text that correlates with
+     them — string-matching source code confuses mention with invocation, the same way
+     keyword-matching prompts confuses topic with intent."* That last clause makes it a GenAI
+     answer: it's exactly why prompt-injection filters built on keyword blocklists fail, and why
+     the platform's real defenses are structural (schemas, one tool door, data-framing) instead.
 
-→ Each deserves a full STAR write-up. Backlog: 1 remains (expand on the next GenAI walk).
+**→ The bank is COMPLETE: 4 bugs, 4 rehearsable STARs.** Rotation habit stays: any future
+live-caught bug gets a bank entry the walk it happens (walk-29's three catches and walk-47's
+@property miss are candidates if more STARs are ever wanted).
 
 ## Open GenAI angles to build (backlog)
 - ~~**RAGAS / faithfulness metrics**~~ ✅ **SHIPPED, both halves** — retrieval (code-graded recall@k/MRR, Walk 7, card above) + **faithfulness judge** (model-graded, Walk 10: `faithfulness.py`). Interview beats for the judge half: the judge DECOMPOSES (claims + verbatim unsupported quotes), the CODE computes the score (supported/total — never delegate arithmetic to a model); checkable outputs get checked (count clamp, phantom-quote drop → `judge_divergence` logs — a judge wrong on checkable facts earns suspicion on uncheckable ones); judged material is data-framed (injection in the ANSWER can't instruct the judge); rubric versioned; fail-closed gate **with a per-case floor** (one hallucinated answer can't hide in a good mean); and the runner is a judge-CALIBRATION run on labeled cases — calibrate the judge before it gates unlabeled prod answers. The code-graded-vs-model-graded split in one sentence: *rank math needs no judge; "did the answer stick to the context" does.*

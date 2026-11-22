@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 104: bug-bank #4 STAR — BANK COMPLETE** — string check mention pe fail hua (error msgs naam lete hain), AST ast.Call pe rewrite = mention ≠ invocation; getattr-dodge honesty → tripwire gate ke UPAR, substitute nahi. "Source string-match = prompt keyword-match — topic ≠ intent." 4/4 STARs ready. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 103: DSA #20 — Combination Sum (backtracking opened)** — count→DP, enumerate→backtrack; teeno traps KEPT counter-examples se asserted (aliasing drain, from-0 permutation explosion 8-vs-3, unchoose); DP-agreement case. ALL GREEN; 20 solved, 11/12 patterns (sirf greedy baki). Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 102: LLD Card 18 — parking lot** — grading = extension probes bina surgery survive karna: Strategy allocation, Ticket state machine, Factory+decorator pricing, spot race = Card 17 (two-tier UX/LAW, BookMyShow echo); display board = derived view; 10-lots trap = H22 rung 2. Cards 1–18. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 101: FDE S11 — skeptic's objection map** — risk se AGREE karo, artifact do, adjective nahi: 7 objections → 7 shipped pages; anticipated objection = room trust UP; jo nahi bana uske liye S7 move (real/not-built/trigger) likh ke. S1–S11. Local — say push anytime.
