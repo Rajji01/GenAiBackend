@@ -734,6 +734,48 @@ the lot becomes a service with its spot state in a shared store, allocation stra
 
 ---
 
+### Card 19 — "Design Splitwise" (§3-14 walk 108 — the money-ledger machine-coding staple)
+
+*The Shrayansh list's other classic. It looks like an OOP exercise about groups and expenses;
+it's actually an append-only MONEY LEDGER with derived views — which this repo has strong opinions
+about. Get the data model right and the OOP falls out; get it wrong and no pattern saves you.*
+
+**The load-bearing decision — balances are DERIVED, never stored as truth:**
+the source of truth is the append-only `expenses` log (who paid, how much, split HOW, among whom);
+`balance(A,B)` is a fold over it. Storing running balances as the primary record is the dual-write
+bug wearing a wallet: every expense would have to atomically update N balances, and any drift is
+unauditable. (The walk-55 rule — derive the gauge, don't maintain a counter that can lie — and
+`webhook_events`/`llm_calls`' append-only discipline.) Cache the fold per group if hot; the cache
+is Card 4's problem, invalidated by append.
+
+**The split strategies (the expected OOP beat):** `SplitStrategy` interface — EQUAL / EXACT /
+PERCENT / SHARES; validation lives IN the strategy (exact parts must sum to the total, percents to
+100 — refuse at the door, walk-1 style). The probe it survives: "add an adjustment/itemized
+split" = new class. The paise problem said unprompted: **store minor units (int), never float**,
+and the remainder after integer division is ASSIGNED deterministically (e.g. payer eats it, or
+round-robin by member order) — "₹100/3" must produce 34/33/33 by a RULE, not by accident. That
+determinism is what makes the ledger re-foldable (same log → same balances, always).
+
+**Idempotency + concurrency (where seniors separate):** expense ids are CLIENT-minted (Card 15 —
+only the retrier knows "same attempt"; a double-tapped "add expense" must not double the debt);
+two members adding expenses concurrently is FINE by construction (append-only log, no row
+contention — say why the hard problem of Card 17 simply doesn't arise); editing/deleting an
+expense = a compensating ENTRY (reversal + corrected), never a destructive UPDATE — the money
+log is immutable for the same reason payment states are terminal-sticky (auditability; the P6
+agent_steps rule).
+
+**Debt simplification (the DSA cameo):** net each member to one number (fold), then settle
+creditors against debtors (two heaps / sorted two-pointer) — minimizes TRANSFERS, not graph
+edges; optimal edge-minimization is NP-hard, say it and decline it (§3-7 in algorithm form). Name
+the greedy: largest creditor ↔ largest debtor, one of them zeroes out per step → ≤ n−1 transfers.
+
+**Trap-Q:** *"group balances look wrong after a concurrent edit — debug it."* — the ledger makes
+this answerable: re-fold from the log and diff against the cached view (the walk-27
+reconciliation shape — truth vs derived, report the divergence); if the LOG is wrong, the bug is
+at the one door that writes it. A stored-balance design has no such ground truth to re-fold.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
