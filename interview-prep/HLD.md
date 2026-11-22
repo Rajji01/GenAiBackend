@@ -632,3 +632,48 @@ cost control, not just a parsing aid.**
 - **The measurement beat that closes it:** the estimate is a tripwire, not a bill — real tokens
   per call live in `telemetry.py`/`/ops/llm`, and the budget line SHOUTS rather than blocks
   because the estimate undercounts by construction. Estimate to plan; meter to charge.
+
+---
+
+## H20 — "Design a payments flow that never double-charges" (drafted — §3-14 walk 90; the Shrayansh "idempotent payments" item)
+
+*The question behind the question: the network is allowed to lie (timeouts, retries, duplicate
+webhooks, crashed processes), and money must still move exactly once. The answer is a LADDER of
+idempotency, one rung per place a duplicate can be born — every rung shipped in this repo.*
+
+**Step 0 — say the premise:** exactly-once DELIVERY doesn't exist; exactly-once EFFECT is built.
+A client that timed out doesn't know if the charge happened — so it WILL retry, and the system
+must make the retry safe rather than rare.
+
+**The five places a duplicate is born, and the shipped rung for each:**
+1. **Client retries the API call** → an **Idempotency-Key** the CLIENT mints (only the retrier
+   knows "this is the same attempt"): replay returns the stored first answer byte-for-byte
+   (H3 `/enrich` Stripe contract; booking's `Idempotency-Key` header). Key reuse with a
+   DIFFERENT body = 422 — a key names an attempt, not a customer. Only terminal successes
+   stored; a PK race means one winner's row.
+2. **The saga retries the service hop** → the payment row itself is keyed by booking attempt and
+   the **state machine refuses re-execution**: `AUTHORIZED → AUTHORIZED` is a no-op by named
+   transition, not an accident (`Payment` guards; walk-12's lesson that guard ORDER is law).
+3. **The process crashes between "charged at gateway" and "recorded locally"** → two-phase
+   auth/capture + the **recovery sweep** resolves dangling sagas from the row's state, and the
+   **gateway-ledger reconciliation** (walk 27) catches what the crash hid: MISSING_AT_GATEWAY /
+   UNRECORDED_LOCALLY / ORPHAN — **report, never auto-fix** (a machine that "fixes" money
+   contradictions is how you lose the audit).
+4. **The gateway redelivers the webhook** → dedup by **event_id ledger** (walk 34) BEFORE the
+   state machine, so a redelivery can never be misread as a contradiction; authentic-but-stale
+   events ack generously (non-2xx = redelivered forever); `unknown_ref` stays retryable because
+   the webhook can race your own commit.
+5. **The async consumer re-reads the event** → outbox + at-least-once + **idempotent consumer**
+   (notification's event_id PK; XACK only after commit) — LLD Card 7's whole ladder.
+
+**The one-sentence spine:** *"every boundary that can duplicate gets its own idempotency rung,
+and every rung's key is minted by the only party that knows two messages are the same attempt."*
+
+**Scale beats:** idempotency keys need a store with a uniqueness guarantee + TTL (Stripe's 24h —
+walk 52 shipped exactly that semantics); shard payments by the TRANSACTION boundary (H18) so a
+key's uniqueness check never crosses shards; reconciliation is a daily batch, not a hot path.
+
+**Trap-Q:** *"why not distributed transactions / 2PC with the gateway?"* — the gateway doesn't
+offer you a prepare phase; you don't get to 2PC with the outside world. The outside world gives
+you retries + webhooks + a ledger API, so the design is saga + idempotency + reconciliation —
+which is also the honest answer for any third party (same shape as the LLM provider).
