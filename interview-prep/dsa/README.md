@@ -34,7 +34,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
-| 6 | Trees / BST / traversal | recovery decision tree (shape only) | 0 | not started |
+| 6 | Trees / BST / traversal | recovery decision tree (shape only); "local checks pass, global invariant broken" = the walk-12 guard-order bug class | 1 | started (#17 Validate BST) |
 | 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock | 3 | started (#12 Islands, #13 topo, #14 multi-source BFS) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | — | 0 | not started |
@@ -282,3 +282,20 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   O(n); return long when counting pairs at scale. Final assert = the closed form C(m,2)+C(m+1,2).
 - **Repo echoes:** running balance over a transaction timeline IS a prefix sum; H15's
   precomputed-aggregates rung = the same "pay once, answer range queries O(1)" instinct.
+
+**#17 · [2026-11-22] Validate BST (LC98, bounds window + iterative inorder)** — [`trees/ValidateBST.java`](trees/ValidateBST.java)
+(compiled + self-asserting `main` run green — pattern #6 (trees) opened)
+- **Trigger:** anything resting on the BST ORDERING invariant. The invariant is about the whole
+  SUBTREE, not the child — **the classic wrong answer (kept in the file as `childOnlyCheck` and
+  asserted to PASS the killer case `[5,4,6,null,null,3,7]`)** checks only parent/child pairs.
+- **The two canonical fixes:** (A) carry a (lo,hi) window down the recursion — an ancestor's
+  constraint NARROWS, never resets (the sliding-window repair rule in tree clothing); (B) inorder
+  is strictly increasing — keep `prev`, fail on `prev >= cur`.
+- **Traps pinned:** `long` bounds (an `Integer.MIN_VALUE` node makes int sentinels ambiguous —
+  single-extreme-node cases asserted); duplicates invalid under the STRICT contract (say the
+  assumption; one `<` changes it); **depth hazard said unprompted** — inorder done ITERATIVELY
+  because a 100k right-skewed chain (sorted inserts, the realistic degenerate) StackOverflows
+  recursion; asserted at 100k incl. a deep corruption caught.
+- **Repo echoes:** "every local transition looked legal, the GLOBAL rule was broken" = the walk-12
+  payment guard-order bug class; the narrowing window = constraints compose downward, exactly how
+  the dispute machine's named transitions keep illegal states unconstructible.
