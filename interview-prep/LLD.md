@@ -776,6 +776,56 @@ at the one door that writes it. A stored-balance design has no such ground truth
 
 ---
 
+### Card 20 — "Design a logging framework" (§3-14 walk 113 — the machine-coding question this repo has a SCAR from)
+
+*A Shrayansh-list LLD staple, and the one card where a repo war story (bug-bank #3) IS the design
+lesson. The naive answer is `log(level, msg) → println`. The real design is a RECORD moving
+through a pipeline of independently-pluggable stages — and knowing which stage owns what is
+exactly where production bugs live.*
+
+**The pipeline (each box an interface):**
+`Logger (named, hierarchical) → [level gate] → LogRecord → [filters] → Appenders/Handlers
+(console/file/HTTP) → [formatter per appender]`
+- **Logger** is a lightweight named handle (`a.b.c` hierarchy, children inherit config);
+  loggers are cheap, appenders are resources.
+- **LogRecord** is the data object: timestamp, level, logger name, message+args (deferred
+  formatting!), thread, and CONTEXT (below). Records are immutable once created — many
+  appenders may consume one record concurrently.
+- **Appender = Strategy** (where bytes go); **Formatter = Strategy #2** (what bytes look like);
+  one record → N appenders, each with its own format. The probe it survives: "add JSON output
+  for the log shipper" = new formatter, nothing else moves.
+
+**The five decisions that separate seniors:**
+1. **Propagation semantics — THE scar (bug-bank #3):** a record minted on `a.b.c` propagates up
+   the HANDLER chain; logger-level filters on an ancestor never see it. Design rule: anything
+   that must touch EVERY record (correlation id injection, PII masking) attaches at the
+   HANDLER/appender layer, "the layer every record is guaranteed to pass through." Say the
+   live-caught version: correlation ids silently absent from child-module lines.
+2. **Context propagation:** MDC / `ContextVar` — per-request metadata (correlation id, key hash)
+   rides thread/task-local state, injected into the record at emit time. The cross-boundary
+   trap: a scheduler/executor hop LOSES it unless explicitly carried (the ticketing
+   MDC-across-scheduled-boundary fix) — name the decorator-that-copies-context solution.
+3. **Deferred formatting + level gate FIRST:** `log.debug("state={}", obj)` must cost ~nothing
+   when DEBUG is off — gate before formatting, parameterized messages over string concat
+   (candidates who concatenate have never paid for logging on a hot path).
+4. **Async logging names its LOSS POLICY:** a bounded queue + writer thread keeps the hot path
+   fast, and then the queue FILLS — block (latency bleeds into the app), drop-oldest, or
+   drop-with-counter. The repo's posture: observability writes are non-fatal and SAY SO
+   (Card 9's `llm_calls` rule; the dropped-records counter is the walk-55 "-1 not 0" honesty —
+   a silent drop is a lying log).
+5. **Reentrancy + failure:** the framework must never recurse into itself (an appender error
+   logged through the same pipeline = stack overflow at 3am) — appender failures go to a
+   last-resort stderr, rate-limited; and the logging lock must never be held across the WRITE
+   (serialize record creation, not I/O).
+
+**Trap-Q:** *"why not just use SLF4J/log4j?"* — in prod you DO (§3-7; this repo rides stdlib
+logging + structlog-style lines). The interview builds it to test whether you know what you're
+buying: facade-vs-implementation (the Micrometer/Facade row), and the parts you'll still own
+even with log4j — context propagation across executors, the loss policy, and WHERE the
+cross-cutting filter attaches. The scar transfers; the library doesn't carry it for you.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
