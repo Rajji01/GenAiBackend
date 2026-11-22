@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 120: final close** — memory/hub synced; stretch-4 = 14 walks (107–120): S1–S13, Cards 1–21, DSA 22 (12/12), bank 4/4 + STUDY 32, H1–H24, build_info metric; suite 492/492 (w114 run, uske baad docs-only). Zero 3-11 debt. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 119: LLD Card 21 — transactional KV store** — snapshot-stack vs undo-log layers; commit = parent WINS on merge (sabki galti wali line); absent ≠ null tombstone; O(1) COUNT = counter bhi undo discipline mein; multi-session DECLINE + fork naam lo. Cards 1–21. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 118: FDE S13 — day-0 discovery** — paanch tracks (real records / number+audience / access+who-pages-whom / incumbent process TIMED / skeptic census), har ek apna artifact feed karta hai; "here's what I heard" one-pager = kickoff record. "Wrong data, wrong number, wrong room — teeno code se saste." S1–S13. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 117: HLD H24 — typeahead** — "keystroke pe kuch interesting query-time pe NAHI ho sakta — design = ranking ka kaam kahan gaya"; prefix→top-K precompute (fan-out-on-write trade), approximate counts theek hain ranking ke liye, hot-prefix = hot-KEY answer; LIKE-melts-at-scale trap with the flip scale. H1–H24. Local — say push anytime.
