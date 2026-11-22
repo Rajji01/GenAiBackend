@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 116: GENAI_STUDY card 32 — adaptation ladder twin** — w110 card ka Hinglish study layer (triggers, tuning-kya-fix-nahi-karti, fork-ownership cost); rapid-fire → 32. Balance green. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 115: DSA #22 — House Robber I+II** — "table width = recurrence ka reach" (2 rolling ints); circular = cycle TODO mat, case-split karo (outbox move); greedy [4,5,4] pe asserted-fail + "luck is not an argument". ALL GREEN; 22 solved. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 114: hygiene close** — full suite **492/492** (walk-112 metrics change ke baad); memory/hub synced. Stretch-4: S1–S12, Cards 1–20, DSA 21 (12/12 patterns 🏁), adaptation ladder, H1–H23, build_info metric. Zero 3-11 debt. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 4) **Walk 113: LLD Card 20 — logging framework** — record-through-stages pipeline; bug-bank #3 = design rule (cross-cutting HANDLER layer pe); MDC executor-hop trap; async = loss policy NAAM lo (silent drop = jhootha log); reentrancy (appender error wapas pipeline mein kabhi nahi). Cards 1–20. Local — say push anytime.

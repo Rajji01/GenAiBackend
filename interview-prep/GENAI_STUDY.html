@@ -477,7 +477,14 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
 </div>
 
 <div class="card">
-  <h3><span class="qno">31.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
+  <h3><span class="qno">31.</span>Adaptation ladder — prompt vs RAG vs fine-tune (taxonomy nahi, TRIGGERS)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Sabse common architecture sawal, aur jawab ladder hai jisme har rung ka ESCALATION TRIGGER hota hai: (1) <b>prompting + schemas</b> — default rung; aage tab badho jab gap KNOWLEDGE ka ho (facts bade/fresh/access-controlled — prompt carry nahi kar sakta); (2) <b>RAG</b> — facts weights ke BAHAR: update = ingest (retraining nahi), access control retrieval mein (row-level security weights kar hi nahi sakte), citations possible (par code mein EARNED); aage tab jab gap BEHAVIOR ka ho jo instructions fix nahi kar paatin (style drift har output pe, domain dialect, ya huge-prompt cost har call pe); (3) <b>eval harness PEHLE</b> — jo rung log skip karte hain: bina golden set + gates ke "prompt kaam nahi kar raha" ka matlab hai tumhe pata hi nahi KAUNSA rung fail ho raha; aur tuning bina held-out gate ke = GPU bill ke saath vibes; (4) <b>fine-tuning</b> — style/format AT SCALE (2k-token system prompt har call pe vs ek baar weights mein = amortization), fixed taxonomy, dialect. <b>Jo tuning fix NAHI karti, khud bolo:</b> fresh facts (har policy update pe retrain vs ek ingest), access control, hallucination (KAISE bolta hai wo badalta hai, KYA jaanta hai nahi). Aur hidden cost: ab tum ek FORK ke maalik ho — har base-model upgrade pe eval regression tumhari hai.</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Instructions behavior-per-request fix karti hain, retrieval knowledge fix karta hai, tuning behavior-at-scale — aur eval harness batata hai tumhara gap asli mein kaunsa hai. Mera platform rungs 1–3 pe DESIGN se hai: fintech facts weekly badalte hain (RAG jeetta hai) aur instance-per-customer isolation retrieval level pe enforce hota hai — tuned model jab earned hoga, router seam ki wajah se config change hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>model_router.py</code> (the seam) · eval gates (walks 7/10/63) · GENAI.md adaptation-ladder card (walk 110) · FDE S10 (your-model swap).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">32.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
   <table>
     <tr><th>Sawal</th><th>Ek-line jawab</th></tr>
     <tr><td>Hallucination kya hai?</td><td>Confident galat output — model probability complete kar raha hai, fact-check nahi; ilaaj: grounding (RAG) + earned citations + faithfulness eval, "prompt mein mana karna" nahi.</td></tr>
