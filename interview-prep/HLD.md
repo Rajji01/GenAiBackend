@@ -17,7 +17,7 @@ file turns them into **rehearsable whiteboard walkthroughs** — the shape an in
 | H4 | **"Design a multi-model LLM gateway (routing + fallback + cost)."** | P7_DESIGN | stub |
 | H5 | **"Design the cloud footprint (VPC/ECS/RDS/ALB/Secrets)."** | WEEK4_DESIGN (ticketing) | stub |
 | H6 | **"Make an LLM app survive production."** (failure modes) | PROD_HARDENING | stub |
-| H7 | **"Design a URL shortener (TinyURL)."** | — (classic) · echoes P2 checksum-idempotency | stub — MobiKwik signal 2026-10-25 |
+| H7 | **"Design a URL shortener (TinyURL)."** | — (classic) · echoes P2 checksum-idempotency, Card 15 ids, cache-aside | ✅ **drafted below (walk 105)** — read-heavy; the key decision kept small |
 | H8 | **"Service hit by 10× traffic and failing — stabilize + scale."** | **≈ the whole Hardening arc (P5.5)** + P4 async + P7 fallback | ✅ **drafted below** — MobiKwik signal 2026-10-25 |
 | H9 | **"Design an analytics / insights read-path over operational data."** (recurring-payee / subscription detection) | `insights.py` + `GET /insights/recurring` (§3-14 walk) | ✅ **drafted below** |
 | H10 | **"Review this booking-microservices system like a Staff Engineer."** (good / weak / breaks-first / change-first) | **`ticketing-platform/ROADMAP.md` §9** — the Phase-1 Architecture Review (2026-11-08) | ✅ **shipped there** — rehearse it as the critique-an-architecture answer; its "breaks first" ranking (thread-pool exhaustion → DB pool → double-firing schedulers → Redis degrade) is the flash-sale lens in interview form |
@@ -59,6 +59,53 @@ cost 10×: route cheap model for easy queries, reserve strong model (P7 routing)
 
 **Trade-off table to draw:** sync-vs-async retrieval, dense-vs-hybrid, SQLite-vs-pgvector,
 one-model-vs-routed — each with "I chose X because the requirement was Y."
+
+---
+
+## H7 — "Design a URL shortener" (drafted — §3-14 walk 105; the oldest stub, MobiKwik signal)
+
+*The deceptively-small classic. What's graded: do you know it's a READ-heavy system with one tiny
+write decision, and can you keep the write decision from eating the interview.*
+
+**1. Numbers first (30 seconds, sets every choice):** say 100M new URLs/month ≈ 40 writes/s, and
+reads 100:1 ≈ 4k reads/s, p99 < 50ms. Storage: 100M × ~500B ≈ 50GB/yr — *one Postgres handles the
+data for years; the READ path is the design problem.*
+
+**2. The key decision (the only real write-side question):**
+- **base62(counter)** — 7 chars cover 3.5T ids; no collisions BY CONSTRUCTION; needs a counter
+  that scales → ranges leased per app node (node takes [N, N+100k) under a lease — the
+  scheduler_locks move) or a Snowflake-style id base62'd (Card 15: named, not built day 1).
+  Sequential keys leak volume (Card 15's UUID lesson) → mix with a fixed permutation if that
+  matters.
+- **hash(long_url) truncated** — deterministic (same URL → same code = idempotent shortening,
+  the P2 checksum instinct) but truncation collides → check-and-extend loop; and "same URL"
+  is per-TENANT business logic anyway (two users shortening the same link usually want separate
+  analytics), so the determinism you'd buy is often wrong.
+- **Verdict to say:** counter-based, idempotency handled explicitly where wanted (unique index on
+  (user, long_url_checksum) — the walk-26/P2 dedup shape), custom aliases = same table, claimed
+  first-come via the unique constraint, never a special path.
+
+**3. The read path (where the QPS lives):** `GET /{code}` → cache-aside (code→URL immutable once
+written = cache never stale — say WHY this cache needs no invalidation story, the rare luxury) →
+DB miss → 404-vs-410 honesty. **301 vs 302 is an ANALYTICS decision, not an HTTP trivia question:**
+301 lets browsers skip you forever (cheap, but you're blind); 302/307 keeps every click observable
+— pick 302 if analytics is a requirement, and say the cost. CDN/edge for the hot 1% if global.
+
+**4. The parts seniors add unprompted:** rate-limit the WRITE door per key (abuse = spam/phishing
+farms — the token-bucket anchor); malware/blocklist check as a pipeline stage (Card 16's
+scan-stage move); analytics = **fire-and-forget event to a queue, never inline on the redirect**
+(the outbox/202 instinct: the click path must stay microseconds; aggregation is H9's read-path) —
+counting clicks synchronously on a 4k RPS hot path is the classic self-DDoS.
+
+**5. Scale story (H22 discipline — trigger per rung):** cache + replicas cover reads for a long
+time; shard by CODE (hash prefix) only when one box's write/index ceiling actually arrives; the
+ring (#4) for resharding; multi-region = read-local (codes are immutable → embarrassingly
+replicable), write-home or ranged counters per region.
+
+**Trap-Q:** *"what if two requests shorten the same URL at the same moment?"* — if dedup is wanted,
+the unique constraint decides (one insert wins, the loser READS the winner's row — the H3
+PK-race rule: one canonical answer); if dedup isn't wanted, there's no race at all. Either way the
+answer is the DATABASE's uniqueness guarantee, never an app-level check-then-insert.
 
 ---
 
