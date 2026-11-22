@@ -29,6 +29,7 @@ gauge as a counter and rate() silently graphs nonsense.
 
 from narration_enrichment import semantic_cache, token_bucket
 from narration_enrichment.circuit_breaker import llm_breaker
+from narration_enrichment.config import get_settings
 from narration_enrichment.load_shed import enrich_shed
 
 # The circuit's enum → a numeric gauge. The mapping is part of the
@@ -90,5 +91,28 @@ def render() -> str:
         "narration_mcp_buckets",
         "Distinct API keys currently holding an MCP token bucket (population, not budget).",
         "gauge", len(token_bucket.mcp_budget._buckets)))
+
+    # §3-14 walk 112 — the Prometheus build_info convention: a constant-1
+    # gauge whose LABEL carries the build identity, so dashboards can join
+    # any panel against "which sha was running then" and an alert can fire
+    # on sha MIX across replicas mid-rollout. Same source of truth as
+    # /ops/version (GIT_SHA env, default "unknown" = honestly unstamped).
+    # Late import: main imports this module at startup, so a top-level
+    # import back into main would be a cycle; by scrape time main is loaded.
+    from narration_enrichment.main import _PROCESS_STARTED_AT as _started
+
+    sha = get_settings().git_sha
+    out.append(
+        f"# HELP narration_build_info Build identity (constant 1; the git_sha label is the payload).\n"
+        f"# TYPE narration_build_info gauge\n"
+        f'narration_build_info{{git_sha="{sha}"}} 1\n'
+    )
+
+    from datetime import datetime, timezone
+    uptime = (datetime.now(timezone.utc) - _started).total_seconds()
+    out.append(_line(
+        "narration_uptime_seconds",
+        "Seconds since process start (resets on restart; a fresh deploy shows near-zero).",
+        "gauge", round(uptime, 3)))
 
     return "".join(out)

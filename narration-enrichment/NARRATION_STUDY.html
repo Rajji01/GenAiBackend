@@ -2008,6 +2008,29 @@
     <p class="iq-hint">Hint: stale runbook pe on-call ek check try karta hai jo reality se disagree karta hai → poore PAGE ka trust gaya → 3am pe wo improvise karta hai (ghost-hunting wapas). None hota to kam se kam escalate karta. Rule: har naya ops surface USI walk runbook/demo mein utarta hai jis walk ship hota hai (w65 ready + w79 version yahan w96 mein aaye — ye gap hi lesson hai); §3-9 "never leave state stale" ka customer-facing twin.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w112">
+    <h3>§3-14 · W112 — narration_build_info (build identity in the scrape)</h3>
+    <span class="iq-anchor">files: <code>metrics.py</code>, <code>tests/test_api.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The idiom</span>
+    <p class="iq-question"><strong>Q1.</strong> <code>narration_build_info{git_sha="abc"} 1</code> — value HAMESHA 1 kyu? Jo cheez batani hai wo value mein kyu nahi?</p>
+    <p class="iq-hint">Hint: sha ek MEASUREMENT nahi, METADATA hai — numeric value banao to na rate() ka matlab, na compare ka. Prometheus ka idiom: identity LABEL mein, constant-1 value sirf "exists" bolti hai; dashboards label pe join/group karte hain. (circuit_state 0/1/2 alag case hai — wahan states ka ORDER hi contract hai.)</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · One truth, three audiences</span>
+    <p class="iq-question"><strong>Q2.</strong> GIT_SHA ab teen jagah dikhta hai: env var, /ops/version, build_info label. Ye duplication kyu nahi hai — teeno ka reader kaun hai?</p>
+    <p class="iq-hint">Hint: SOURCE ek hi hai (deploy-injected env, default "unknown"). Env = deploy LIKHTA hai; /ops/version = INSAAN incident mein padhta hai (runbook row 11); build_info = MACHINE join karti hai (panel: "ye p99 spike kis sha pe tha?"; alert: replicas pe sha MIX = atka rollout). Ek truth, teen renderings — drift impossible kyunki sab get_settings().git_sha se aate hain.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · The late import</span>
+    <p class="iq-question"><strong>Q3.</strong> metrics.py <code>_PROCESS_STARTED_AT</code> ko render() ke ANDAR import karta hai, top pe nahi. Kyu, aur iska risk/defence kya hai?</p>
+    <p class="iq-hint">Hint: main.py startup pe metrics import karta hai — top-level wapas-import = circular import, boot crash. Render-time tak main poora loaded hai, isliye late import safe. Defence: test har scrape pe uptime parse karta hai — agar koi refactor cycle banaye to test collection/request pe hi phat jaayega, chupke nahi. (Alternative jo reject hua: metrics apna apna timestamp rakhe — do "process start" truths = walk-79 ke single-source rule ka ulta.)</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

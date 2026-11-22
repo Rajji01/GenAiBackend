@@ -419,6 +419,13 @@ running); DEMO's 0:00 beat shows the liveness/readiness split with the LLM-delib
 readiness talk track. The rule that drove it: a leave-behind that lags the platform is worse than
 none — every new ops surface lands in the runbook the walk it ships.
 
+**Walk 112 — build identity in the scrape:** `/metrics` gains the Prometheus `build_info`
+convention — `narration_build_info{git_sha="<sha>"} 1` (constant-1 gauge; the label is the
+payload) + `narration_uptime_seconds`. Same single source as `/ops/version` (`GIT_SHA` env,
+honest `"unknown"` default): the env var is written by the deploy, `/ops/version` is read by a
+human, the label is joined by dashboards — one truth, three audiences. An alert on sha MIX across
+replicas catches a stuck rollout the moment it happens.
+
 ## Faithfulness judge — the model-graded half of eval (`faithfulness.py`)
 
 Retrieval eval proves the right rows reached the prompt; it cannot prove the **answer stuck to

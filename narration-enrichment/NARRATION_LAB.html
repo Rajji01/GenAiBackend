@@ -390,6 +390,7 @@
       <a class="nav-link" href="#walk-w79"><span class="nav-tag">W79</span>/ops/version — deploy ID</a>
       <a class="nav-link" href="#walk-w80"><span class="nav-tag">W80</span>PILOT.md — prove it</a>
       <a class="nav-link" href="#walk-w96"><span class="nav-tag">W96</span>Runbook/demo refresh — triage ladder</a>
+      <a class="nav-link" href="#walk-w112"><span class="nav-tag">W112</span>build_info — sha in the scrape</a>
     </div>
 
     <div class="nav-group">
@@ -4302,6 +4303,33 @@ honest "can't prove" section · suite untouched (doc walk)</div>
 
       <div class="terminal">RUNBOOK: 6-step ladder + row 11 (stale-deploy) · DEMO 0:00: ready+version talk track
 suite untouched (doc walk)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w112">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W112</span>
+        <span class="day-title">narration_build_info — build identity ab scrape mein (label = payload)</span>
+      </div>
+      <span class="day-files">metrics.py · tests/test_api.py (25/25)</span>
+
+      <p style="font-size:14.5px;"><strong>Prometheus ka build_info convention:</strong> ek constant-1 gauge
+      jiska <code>git_sha</code> LABEL hi asli data hai — <code>narration_build_info{git_sha="abc1234"} 1</code>.
+      Walk-79 ka <code>/ops/version</code> ek INSAAN ka sawal jawab deta hai ("kaunsa build?"); ye wahi
+      jawab DASHBOARD ko deta hai: koi bhi panel "us waqt kaunsa sha chal raha tha" se JOIN ho sakta hai,
+      aur ek alert <strong>sha MIX across replicas</strong> pakad sakta hai (aadha fleet naya, aadha purana =
+      atka hua rollout). Saath mein <code>narration_uptime_seconds</code> — fresh deploy ~0 dikhata hai.
+      Unstamped run imandari se <code>git_sha="unknown"</code> bolta hai (walk-79 ka honest-default rule).
+      <strong>Circular-import note:</strong> main.py metrics ko startup pe import karta hai, isliye
+      <code>_PROCESS_STARTED_AT</code> render() ke andar LATE import hota hai — scrape time tak main loaded hai.</p>
+
+      <div class="why-box">
+        <div class="why-label">Interview beat — "metrics mein version kyu?"</div>
+        <p>Ek hi truth, teen audiences: env var (deploy likhta hai) → /ops/version (insaan padhta hai) →
+        build_info label (machine join karti hai). Label-is-the-payload pattern Prometheus ka idiom hai —
+        value hamesha 1, kyunki jo badalta hai wo METADATA hai, measurement nahi.</p>
+      </div>
+
+      <div class="terminal">+2 metrics (build_info{git_sha} · uptime_seconds) · test_api 25/25 · full suite baaki (hygiene walk pe)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

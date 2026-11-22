@@ -471,6 +471,8 @@ def test_metrics_renders_prometheus_text_with_the_in_process_signals():
         ("narration_enrich_in_flight", "gauge"),
         ("narration_enrich_in_flight_max", "gauge"),
         ("narration_mcp_buckets", "gauge"),
+        ("narration_build_info", "gauge"),
+        ("narration_uptime_seconds", "gauge"),
     ]:
         assert f"# TYPE {name} {metric_type}" in body, name
         assert f"# HELP {name} " in body, name
@@ -480,6 +482,14 @@ def test_metrics_renders_prometheus_text_with_the_in_process_signals():
     assert "narration_semantic_cache_enabled 0" in body
     assert "narration_llm_circuit_state 0" in body
     assert "narration_enrich_in_flight 0" in body
+    # walk 112: build identity rides the scrape — constant-1 gauge, the
+    # label is the payload; unstamped runs say so honestly ("unknown"),
+    # and uptime is a real positive number (a fresh deploy ~0, never negative).
+    assert 'narration_build_info{git_sha="unknown"} 1' in body
+    import re as _re
+
+    m = _re.search(r"narration_uptime_seconds (\d+(?:\.\d+)?)\n", body)
+    assert m and float(m.group(1)) >= 0.0
 
 
 # --- GET /ops/version (§3-14 walk 79: deploy identification) -------------------
