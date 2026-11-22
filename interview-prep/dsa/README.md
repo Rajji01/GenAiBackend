@@ -34,7 +34,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
-| 6 | Trees / BST / traversal | recovery decision tree (shape only); "local checks pass, global invariant broken" = the walk-12 guard-order bug class | 1 | started (#17 Validate BST) |
+| 6 | Trees / BST / traversal | recovery decision tree (shape only); "local checks pass, global invariant broken" = the walk-12 guard-order bug class | 2 | started (#17 Validate BST, #19 LCA ×2) |
 | 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock | 3 | started (#12 Islands, #13 topo, #14 multi-source BFS) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | — | 0 | not started |
@@ -315,3 +315,17 @@ Solutions will live as `dsa/<pattern>/<problem>.java` (or `.py`) with the note i
   edges; DP is its memoized form, BFS levels = coin count (ties #14's BFS-as-clock).
 - **Repo echoes:** retry budgets = min-cost-to-terminal; threshold sweeps = evaluating a 1-D
   state table; sentinel discipline = `/stats` null-not-fake-0.0.
+
+**#19 · [2026-11-22] Lowest Common Ancestor — BST (LC235) + general (LC236)** — [`trees/LowestCommonAncestor.java`](trees/LowestCommonAncestor.java)
+(compiled + self-asserting `main` run green — pattern #6 second entry; both variants cross-checked on every pair)
+- **The beat of carrying both:** what the ordering invariant BUYS — BST = an O(h)/O(1) iterative
+  WALK (both smaller → left, both bigger → right, else the split point IS the answer; depth-safe,
+  100k-skew asserted); general tree = O(n) post-order (null / found / split) — without ordering
+  you must be prepared to touch everything.
+- **Traps pinned:** a node is its OWN ancestor (p-parent-of-q asserted); first-match-wins — don't
+  descend past a match; **the honesty limit asserted:** LC236 returns p when q is ABSENT (can't
+  distinguish "q under p" from "q missing") — say the both-exist assumption or offer count-both.
+- **Follow-ups to name (not build):** parent pointers → LC160 two-path intersection; many queries
+  on a static tree → binary lifting / Euler tour + RMQ.
+- **Repo echoes:** "the invariant routes the search" = H18's shard key (the key names the shard —
+  never ask both); LCA over a migration graph = the last common schema expand/contract protects.
