@@ -521,6 +521,43 @@ exists exactly so that no first-meeting objection requires an improvised answer.
 "that's real, it's not built, here's the trigger that would build it" — and write it down visibly.
 An FDE who improvises a yes is spending the relationship to win the meeting.
 
+### S12 — "you roll off Friday — hand it over" (walk 107 — the offboarding playbook)
+
+*Every embed ends. The interview version: "how do you leave a customer without leaving a time
+bomb?" The amateur answer is a two-hour brain-dump meeting. The real answer: **the handover
+started on day 1, and Friday is just the audit of it.** Four checks, all against artifacts that
+already exist in this repo:*
+
+1. **Can they OPERATE it without you?** The test is behavioral, not documentary: their on-call
+   has resolved at least one real incident using RUNBOOK.md alone (the triage ladder + the
+   "will-NOT-do" list are exactly the pages that replace calling you at 3am). If every incident
+   so far was you driving, schedule a game-day BEFORE you leave: break it on purpose (kill the
+   worker, saturate the limiter — the chaos tests name safe breakages) and watch them run the
+   book. A runbook that's never been run by its audience is a hypothesis.
+2. **Can they CHANGE it without you?** The update procedure is a page (the embedded-update
+   story above: expand/contract, flags-OFF, drain, smoke) — their engineer ships one small
+   change while you watch, not the reverse. CI being zero-secret matters here: their fork/clone
+   runs the whole gate with nothing granted. The eval harness is the part to drill — "before
+   you change a prompt or model, this command is the law" (the two-gate line).
+3. **Can they EXPLAIN it without you?** The decision records ARE the handover docs — DESIGN
+   papers with trade-offs, the honest "what we don't do" sections, LEARNING_NOTES' self-check
+   questions (built for exactly this reader). Walk their senior through the one diagram that
+   matters (request path + guard ladder) and have THEM present it back to their own team —
+   teaching it is the retention test.
+4. **Do they know what they BOUGHT and what they didn't?** Re-read SLO.md + the named-gaps
+   lists together on the last day. The most expensive post-departure incident is a gap you
+   knew about and they didn't — every "we don't do X" that was honest in the sale must be
+   RE-SAID at handover, because the people in the room have changed.
+
+**The leave-behind inventory (one page, linked):** runbook · update procedure · demo/Postman
+(their onboarding tool for new hires now) · cost model + current `/ops/llm` baseline · eval
+gates + golden sets (THEIR labeled data — make sure they know it's theirs) · the escalation
+path that replaces you, with response-time honesty.
+
+**The one-liner:** *"a successful embed makes the FDE progressively unnecessary — if leaving
+feels dangerous, the artifacts were decoration; every page in the family exists so that Friday
+is an audit, not an event."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**
