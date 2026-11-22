@@ -337,10 +337,34 @@ retry whitelist), `chat_service._ChatLLMReply` (the flat step model — `action`
      and the worker's transient whitelist: every retry/trip/status decision keys on the REAL
      error class, so unwrapping is load-bearing everywhere.
 2. **`.env`-at-import broke a fresh clone** — 12 test files died collecting; `conftest` placeholder fix. (portability)
+   **Full STAR (walk 89):**
+   - **Situation:** the suite had been green for weeks — on the author's machine. A cloud session
+     cloned the repo fresh and `pytest` couldn't even COLLECT: 12 of 17 test files died with a
+     pydantic `ValidationError` before a single test ran. The README claimed "no API key required
+     to run the tests" — false on any machine but ours.
+   - **Task:** make the claim true, and understand why weeks of green CI-less local runs never
+     caught it.
+   - **Action:** traced the import chain instead of adding a key. `db.py` called `get_settings()`
+     **at import time**, and `Settings.gemini_api_key` was a REQUIRED field — so merely importing
+     any module that touched the DB demanded a `.env`. The author's machine always had one
+     (gitignored), which is exactly why the bug was invisible: **the secret file doubled as a
+     silent test fixture.** Fix at the right layer: `tests/conftest.py` sets a placeholder
+     `GEMINI_API_KEY` via `os.environ.setdefault` — honest because the suite's LLM/embedding
+     boundaries are all mocked, so the value is never sent anywhere. Verified the claim the hard
+     way: `env -u GEMINI_API_KEY uv run pytest` → full suite green. (Same audit found its twin:
+     a stale committed `uv.lock` missing boto3/moto — the fresh-clone bug CLASS, not one bug.)
+   - **Result:** "clone → sync → test" works on a machine with zero secrets — which later became
+     the P8 CI design's spine (**zero-repository-secrets CI**: a workflow that can't leak a key
+     never holds one), and it's why the first CI run ever was green. **The transferable lesson,
+     one line:** *"import-time config reads turn every secret into an invisible test dependency —
+     read config lazily, and prove portability on a machine that has nothing."* Corollary beat:
+     walk 29's `.env` strike-back — adding `ANTHROPIC_API_KEY` for the course killed boot because
+     `Settings` had `extra="forbid"`; a SHARED config surface needs `extra="ignore"` or every new
+     tenant of the file is a boot risk.
 3. **`Logger.addFilter` vs `Handler.addFilter`** — correlation ID silently absent. (P1-W4)
 4. **mention-vs-call in the AST human-gate test** — assert on AST semantics, not source strings. (P6 D4)
 
-→ Each deserves a full STAR write-up. Backlog: expand one per GenAI walk.
+→ Each deserves a full STAR write-up. Backlog: 2 remain (expand one per GenAI walk).
 
 ## Open GenAI angles to build (backlog)
 - ~~**RAGAS / faithfulness metrics**~~ ✅ **SHIPPED, both halves** — retrieval (code-graded recall@k/MRR, Walk 7, card above) + **faithfulness judge** (model-graded, Walk 10: `faithfulness.py`). Interview beats for the judge half: the judge DECOMPOSES (claims + verbatim unsupported quotes), the CODE computes the score (supported/total — never delegate arithmetic to a model); checkable outputs get checked (count clamp, phantom-quote drop → `judge_divergence` logs — a judge wrong on checkable facts earns suspicion on uncheckable ones); judged material is data-framed (injection in the ANSWER can't instruct the judge); rubric versioned; fail-closed gate **with a per-case floor** (one hallucinated answer can't hide in a good mean); and the runner is a judge-CALIBRATION run on labeled cases — calibrate the judge before it gates unlabeled prod answers. The code-graded-vs-model-graded split in one sentence: *rank math needs no judge; "did the answer stick to the context" does.*

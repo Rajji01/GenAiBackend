@@ -217,6 +217,7 @@ MobiKwik Interview Questions | Java Backend Engineer
 
 ## 3. Self-walk log (append newest on top)
 
+- **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 89: bug-bank #2 full STAR** — .env-at-import ne fresh clone pe 12 test files collection pe maar diye; gitignored .env = silent test fixture (isliye hafton tak invisible); conftest placeholder + `env -u` proof; yahi lesson P8 ke zero-secret CI ka spine bana. One-liner: "import-time config read = har secret ek invisible test dependency." 2 STARs baki. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 3) **Walk 88: DSA #17 — Validate BST (trees opened)** — (lo,hi)-window recursion + iterative inorder; classic wrong answer (`childOnlyCheck`) file mein hi asserted-to-pass as the counter-example; long bounds (MIN_VALUE trap), strict duplicates, 100k skew depth-hazard assert. ALL GREEN; 17 solved, pattern #6 open. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 87: LLD Card 15 — ID generator** — unique-for-whom framing, paanch shipped ID types (UUIDv4/checksum/client-minted/foreign-ref/sequence) har ek apne kaam ke liye; snowflake named-not-built; "generator design nahi tha, table tha." Cards 1–15. Local — say push anytime.
 - **[2026-11-22]** (local, §3-14 session #15, stretch 2) **Walk 86: FDE S9 — unknown-format onboarding** — sample-first, format=adapter (core untouched = architecture ka test), idempotency = bina darr iteration, vocabulary = RAG+golden-set, unknowns = honest review list. S1–S9. Local — say push anytime.
