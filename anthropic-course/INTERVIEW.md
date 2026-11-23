@@ -284,4 +284,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 22 — RAG implementation: the VectorIndex
+
+**Q1 (easy).** `store.add_vector(embedding, {"content": chunk})` — original text saath me kyu store hota hai? Aur tera repo same decision kis ulte shape me leta hai?
+<details><summary>answer</summary>Embeddings ONE-WAY hain — numbers se text decode nahi hota; search ka consumer TEXT chahta hai, isliye content (ya uska id/pointer) embedding ke saath row me rehta hai. Repo me ulta shape: row (enrichment / policy chunk) PRIMARY hai aur embedding us row ka ek COLUMN — same decision ("vector kabhi akela nahi jeeta"), DB-shaped. Bonus: isi liye "vector DB" me bhi asli product documents+metadata ka store hai, numbers sirf index hain.</details>
+
+**Q2 (easy).** Course ke results: Section 2 distance 0.71, Methodology 0.72. (a) 0.71 distance = kitni similarity, aur itna "kam" hoke bhi winner kyu theek hai? (b) Methodology ka 0.72 pe aana kis problem ka signal hai?
+<details><summary>answer</summary>(a) Similarity = 1 − 0.71 = 0.29. Theek hai kyunki retrieval ka contract RANKING hai, absolute score nahi — har embedding model ka similarity-scale apna hota hai (Gemini pe wahi winner 0.6+ de sakta hai). Isliye absolute thresholds model ke saath CALIBRATE hote hain — repo ka 0.985 semantic-cache bar gemini-embedding-001 ka number hai, model swap (S10) pe re-validate hota hai, copy nahi. (b) Generic-section MAGNET: ToC/Methodology/Exec-Summary sab topics chhoote hain to har query se thoda match karte hain — k ka ek slot kha jaate hain. Course ka "doesn't perform as expected" teaser yahi class hai.</details>
+
+**Q3 (conceptual).** ~20-line VectorIndex production me kab tak kaafi hai, aur Pinecone/pgvector pe jaane se EXACTLY kya kharidte ho? Zero-quota twin ne raw-vs-normalized rows pe kya prove kiya aur uska L20 se kya rishta hai?
+<details><summary>answer</summary>Kaafi hai jab tak brute-force exact compare sasta hai (chhota/medium corpus) — exact + simple + debuggable (§3-7; `rag.py` SQLite pe yahi hai). Kharidte ho: (1) ANN indexing — HNSW/IVF, exact ranking ke badle approximate sub-linear search, (2) persistence+replication, (3) metadata filtering (auth-scoped retrieval ka unka version), (4) upserts/ops at scale. Twin ne assert kiya: raw aur normalized vectors IDENTICAL distances dete hain — cosine magnitude-invariant hai; normalization ka asli customer dot-product-shortcut hai, aur L20 ka MRL gotcha (truncated ≠ unit-norm) usi shortcut ko todta hai — explicit-norm cosine dono se immune.</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
