@@ -297,4 +297,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 23 — BM25 lexical search
+
+**Q1 (easy).** BM25 formula me k1 aur b kya control karte hain? Runnable ke do measured pairs se jawab bandho (0.18→0.40 aur 0.31 vs 0.13).
+<details><summary>answer</summary>k1 = TF SATURATION: term 10 baar aane par score 10× nahi hota — 0.18 (tf=1) → 0.40 (tf=10), sirf ~2.2× — keyword-stuffing linear me nahi badalta. b = LENGTH NORMALIZATION: same tf par lamba doc haarta hai (short 0.31 > long 0.13) — lambai se match "dilute" hota hai, warna sab-kuchh-chhoone wale lambe sections (L22 ke Methodology-magnets) lexical channel me bhi jeet jaate. b=0 → length ignore; k1=0 → tf ignore (sirf idf presence/absence).</details>
+
+**Q2 (easy).** Classic BM25 idf ka negative-value bug kya hai, aur `bm25.py` kya karta hai? report.md pe 'the' aur '011' ke measured idf kya nikle?
+<details><summary>answer</summary>Classic idf `log((n−df+0.5)/(df+0.5))` aadhi-se-zyada corpus me baithe term pe NEGATIVE ho jaata hai — matlab common term MATCH karna no-match se BURA = retrieval nonsense. `bm25.py` "+1" variant use karta hai (hamesha >0, ubiquitous term ~0.1 = practically zero) + `max(0,...)` floor belt-and-braces. Measured: idf('the')=0.098 (14/15 docs), idf('011')=1.86 (2/15) — ~19×. Rarity hi weight hai — course ka step 3, formula-roop me.</details>
+
+**Q3 (conceptual).** "Hybrid search me BM25 score aur cosine distance ko weighted-average kyu nahi kar lete?" — senior jawab do, aur lexical channel ke do MUFAT production gun bolo jo tere repo ne use kiye hain.
+<details><summary>answer</summary>Scales incomparable hain: cosine distance bounded (0..2), BM25 unbounded aur corpus-statistics pe depend karta hai — weighted mixing per-corpus calibration maangta hai jo corpus badalne par chupchap drift karti hai. Shipped jawab: RRF — scores phenk do, RANKS fuse karo (`Σ 1/(k+rank)`, k=60, scale-free; `rrf_fuse` in bm25.py). Walk-7 eval ka pinned number: dense 0.5 / bm25 0.5 / hybrid 1.0. Do mufat gun: (1) lexical channel FREE hai — no embedding call; isliye retrieval eval default BM25-only (zero quota) hai, (2) availability — embedding provider down ho to BM25 corpus zinda (P7: embed-outage rows lexical se resurrect; hybrid quality lever ke saath degrade-path bhi hai). Bonus beat: "BM25 tuning" ka asli lever aksar k1/b nahi, TOKENIZER hota hai (whole-token = exact phrase; alnum-split = partial-ID + `UPI/NETFLIX/Payment` domain-right).</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
