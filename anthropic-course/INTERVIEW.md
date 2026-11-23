@@ -310,4 +310,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 24 — Multi-index Retriever + RRF
+
+**Q1 (easy).** RRF formula likho aur course ka worked example (k=1) hand se nikalo: Vector = S2,S7,S6 · BM25 = S6,S2,S7. Final order kya aur kyu?
+<details><summary>answer</summary>`RRF(d) = Σ 1/(k + rank_i(d))`, ranks 1-based. S2 = 1/2 + 1/3 = 0.833; S6 = 1/4 + 1/2 = 0.75; S7 = 1/3 + 1/4 = 0.583 → S2 > S6 > S7. S2 kisi channel me #1 nahi tha par DONO me achha tha — "appearing high in BOTH beats topping ONE" (rrf_fuse ka docstring). k_rrf head flatten karta hai: rank1-vs-2 gap k=1 pe 0.167, k=60 pe 0.00026 (~600× chhota) — production 60 isliye, taaki ek channel ka #1 akela faisla na kare.</details>
+
+**Q2 (easy).** Course ke Retriever ka `id(doc)` dedup kab silently fail karta hai? Runnable ke pehle draft me yahi trap kaise fira jabki asserts GREEN the — aur prod identity kya honi chahiye?
+<details><summary>answer</summary>id() OBJECT identity hai, content nahi — fusion tabhi merge karta hai jab dono indexes ke paas EXACT wahi dict object ho (notebook isliye `.documents.append(document)` karta hai, no copy). Pehla draft L23 ki defensive `dict()`-copy wali BM25Index use karta tha → har doc ki copy alag id → ranks KABHI merge nahi hue, har entry single-channel thi, S10 result me DO baar tha — aur top-2 membership asserts phir bhi pass ho gaye (silent quality bug ka textbook case; fix ke baad merge PROOF assert kiya: S10 = 1/61+1/62 exact). Prod: identity = STABLE KEY — row id / checksum; tera `rrf_fuse` isi liye doc objects nahi, keys fuse karta hai.</details>
+
+**Q3 (conceptual).** Score-mixing ke bajaye rank-fusion kyu? Aur notebook me L20 ka kaunsa bug live hai + BM25 ka `exp(-0.1·score)` transform kyu cosmetic hai — teeno ko ek "uncalibrated numbers" thread me bandho.
+<details><summary>answer</summary>Raw scores incomparable scales pe hain (cosine bounded, BM25 unbounded + corpus-statistics-dependent) — weighted mixing per-corpus weights maangta hai jo data badalne par silently drift karte hain. Ranks scale-free hain: har channel ki apni ordering, fusion sirf positions jodta hai. Notebook ka live bug: `add_documents` docs ko default `input_type="query"` se embed karta hai (document-tag kabhi pass nahi hota) — dual-encoder galat projection = silent recall loss, koi exception nahi, koi test red nahi (L20 ka UBER-case unke apne code me). `exp(-0.1·score)` BM25-score ko pseudo-distance banata hai sirf VectorIndex-interface naqal ke liye — RRF ranks use karta hai, scores discard, to transform kuch decide hi nahi karta; aur 0.1 ek aur magic number hai. Thread: teeno jagah problem UNCALIBRATED ABSOLUTE NUMBERS hain (mixing weights, galat-tag similarities, 0.1 factor) — RRF jeet-ta hai kyunki wo absolute numbers ko design se hi discard kar deta hai.</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
