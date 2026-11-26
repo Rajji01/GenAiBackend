@@ -13,13 +13,13 @@ import hashlib
 import re
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, Response
 from google.genai.errors import APIError
 from instructor.core.exceptions import InstructorRetryException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from narration_enrichment import insights, pii, rag, semantic_cache
+from narration_enrichment import insights, pii, rag, semantic_cache, shadow
 from narration_enrichment.circuit_breaker import CircuitOpenError
 from narration_enrichment.config import get_settings
 from narration_enrichment.load_shed import LoadShedError, enrich_shed
@@ -49,6 +49,8 @@ from narration_enrichment.db import (
     find_ingest_job_by_checksum,
     get_category_counts,
     get_idempotency_record,
+    count_shadow_runs_today,
+    list_shadow_runs_today,
     list_llm_calls_today,
     store_idempotency_record,
     sum_llm_cost_today,
@@ -98,6 +100,8 @@ from narration_enrichment.schemas import (
     OpsLlmBudget,
     OpsLlmResponse,
     OpsLlmSurfaceStats,
+    OpsShadowResponse,
+    ShadowDisagreement,
     PolicyDocSummary,
     PolicyIngestRequest,
     PolicyIngestResponse,
@@ -195,7 +199,11 @@ class EnrichRequest(BaseModel):
         return normalize_narration(value) if isinstance(value, str) else value
 
 
-def _enrich_and_persist(narration: str, db: Session) -> TransactionEnrichment:
+def _enrich_and_persist(
+    narration: str,
+    db: Session,
+    background_tasks: BackgroundTasks | None = None,
+) -> TransactionEnrichment:
     raw_client = get_raw_client()
 
     # PII guardrail: mask identifiers (card/account/email/phone/PAN/UPI) BEFORE
@@ -284,6 +292,21 @@ def _enrich_and_persist(narration: str, db: Session) -> TransactionEnrichment:
         logger.warning("rag_embedding_failed error=%s", exc)
 
     save_enrichment(db, narration, result, embedding=embedding)
+
+    # Walk 39 — shadow-mode model evaluation. Scheduled POST-response
+    # (BackgroundTasks) so the user never waits on the experiment, and
+    # only from the single /enrich path (batch passes no task runner —
+    # bulk uploads would burn the whole shadow cap on one request). The
+    # candidate gets the SAME redacted narration and the SAME retrieval
+    # context the primary just answered from: a different prompt would
+    # confound the comparison. Cache hits return above this line — a
+    # shadow only ever follows a FRESH primary call, whose success is
+    # itself the provider-alive check.
+    if background_tasks is not None and shadow.should_shadow(db, narration):
+        background_tasks.add_task(
+            shadow.run_shadow, narration, context, policy_context, result
+        )
+
     return result
 
 
@@ -291,6 +314,7 @@ def _enrich_and_persist(narration: str, db: Session) -> TransactionEnrichment:
 def enrich(
     request: EnrichRequest,
     response: Response,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> TransactionEnrichment:
@@ -330,7 +354,7 @@ def enrich(
         ) from exc
 
     try:
-        result = _enrich_and_persist(request.narration, db)
+        result = _enrich_and_persist(request.narration, db, background_tasks)
         if idempotency_key:
             # Only 200s are stored. Two concurrent retries can both
             # get here; store_idempotency_record resolves the PK race
@@ -1086,6 +1110,59 @@ def ops_cache(
 # in the real LLM call and its cost / flakiness. If a bug shows up
 # after Day 4, we know from this day's tests that it's an LLM-side
 # problem, not a plumbing bug.
+
+
+@app.get("/ops/shadow", response_model=OpsShadowResponse)
+def ops_shadow(
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> OpsShadowResponse:
+    # Walk 39 — the shadow experiment's rollup: the number a model-
+    # rollout decision reads. Same honesty rules as /ops/llm: rates are
+    # None (no evidence), never fake 0.0, until something compared.
+    settings = get_settings()
+    rows = list_shadow_runs_today(db)
+    compared = [r for r in rows if r.outcome == "ok"]
+    errors = sum(1 for r in rows if r.outcome == "error")
+
+    agreement_rate = None
+    category_rate = None
+    confidence_delta = None
+    if compared:
+        agreement_rate = sum(1 for r in compared if r.agreed) / len(compared)
+        category_rate = (
+            sum(1 for r in compared if r.shadow_category == r.primary_category)
+            / len(compared)
+        )
+        confidence_delta = sum(
+            r.shadow_confidence - r.primary_confidence for r in compared
+        ) / len(compared)
+
+    disagreements = [
+        ShadowDisagreement(
+            narration=r.narration,
+            primary_category=r.primary_category,
+            primary_transaction_type=r.primary_transaction_type,
+            shadow_category=r.shadow_category,
+            shadow_transaction_type=r.shadow_transaction_type,
+        )
+        for r in compared
+        if not r.agreed
+    ][-5:]  # the freshest handful — enough to eyeball, not a dump
+
+    return OpsShadowResponse(
+        enabled=bool(settings.shadow_model),
+        shadow_model=settings.shadow_model or None,
+        runs_today=len(rows),
+        compared=len(compared),
+        errors=errors,
+        agreement_rate=agreement_rate,
+        category_agreement_rate=category_rate,
+        avg_confidence_delta=confidence_delta,
+        daily_cap=settings.shadow_daily_cap,
+        cap_remaining=max(0, settings.shadow_daily_cap - count_shadow_runs_today(db)),
+        disagreements=disagreements,
+    )
 
 
 @app.post("/chat/session", response_model=ChatSessionResponse, status_code=201)

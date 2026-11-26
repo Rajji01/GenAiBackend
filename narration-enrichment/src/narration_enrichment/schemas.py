@@ -155,6 +155,37 @@ class OpsCacheResponse(BaseModel):
     enabled: bool
 
 
+class ShadowDisagreement(BaseModel):
+    """One row where the candidate answered differently — the sample an
+    operator eyeballs before trusting the aggregate rate."""
+
+    narration: str
+    primary_category: str
+    primary_transaction_type: str
+    shadow_category: str | None
+    shadow_transaction_type: str | None
+
+
+class OpsShadowResponse(BaseModel):
+    """Walk 39 — GET /ops/shadow: today's shadow-experiment rollup, the
+    number a model-rollout decision reads. Rates are None (no evidence
+    yet), never a fake 0.0, when nothing compared today. confidence_delta
+    is signed (shadow − primary): a systematically less-confident
+    candidate shows up as a negative mean, not just a rate."""
+
+    enabled: bool
+    shadow_model: str | None
+    runs_today: int
+    compared: int          # outcome == ok (candidate produced an answer)
+    errors: int            # candidate call failed — a result, not a gap
+    agreement_rate: float | None          # category AND transaction_type
+    category_agreement_rate: float | None
+    avg_confidence_delta: float | None
+    daily_cap: int
+    cap_remaining: int
+    disagreements: list[ShadowDisagreement]
+
+
 class RecurringMerchant(BaseModel):
     """One recurring payee (business feature, §3-14). A frequency/cadence
     signal, NOT a spend signal — this platform's enrichment table has no

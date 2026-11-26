@@ -105,6 +105,7 @@ def _call_llm(
     context: str | None,
     policy_context: str | None,
     model: str | None = None,
+    surface: str = "enrich",
 ) -> TransactionEnrichment:
     # This is a SEPARATE retry layer from Instructor's own max_retries
     # below — that one retries a bad SHAPE by re-asking the model; this
@@ -131,9 +132,11 @@ def _call_llm(
     # a cached sibling when MODEL_ENRICH/FALLBACK_MODEL route away.
     from narration_enrichment import model_router, telemetry
 
+    # Walk 39: `surface` defaults to "enrich"; the shadow experiment
+    # passes "shadow" so its spend rolls up separately in /ops/llm.
     model = model or model_router.model_for("enrich")
     client = model_router.client_for(model)
-    with telemetry.record("enrich", model) as rec:
+    with telemetry.record(surface, model) as rec:
         result, completion = client.create_with_completion(
             response_model=TransactionEnrichment,
             messages=[{"role": "user", "content": prompt}],

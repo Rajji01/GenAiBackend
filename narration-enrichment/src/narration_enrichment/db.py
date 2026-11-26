@@ -12,6 +12,7 @@ import json
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -939,6 +940,51 @@ def sum_llm_cost_today(db: Session) -> float:
         .scalar()
     )
     return float(total or 0.0)
+
+
+class ShadowRun(Base):
+    """Walk 39 — one row per shadow-model comparison on /enrich. The
+    primary's answer was already served when this row is written (the
+    shadow runs post-response); the row IS the experiment's output.
+    Shadow columns are nullable because a FAILED candidate call is a
+    result too — "the candidate errors on real traffic" is exactly what
+    a rollout decision needs to see. agreed is None (unknown), never a
+    fake False, when the candidate produced nothing to compare."""
+
+    __tablename__ = "shadow_runs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    narration = Column(String, nullable=False)  # post-redaction text — the PII rule holds in experiments too
+    primary_model = Column(String, nullable=False)
+    shadow_model = Column(String, nullable=False)
+    primary_category = Column(String, nullable=False)
+    primary_transaction_type = Column(String, nullable=False)
+    primary_confidence = Column(Float, nullable=False)
+    shadow_category = Column(String, nullable=True)
+    shadow_transaction_type = Column(String, nullable=True)
+    shadow_confidence = Column(Float, nullable=True)
+    agreed = Column(Boolean, nullable=True)  # category AND transaction_type both match
+    outcome = Column(String, nullable=False)  # ok | error
+    error = Column(String, nullable=True)  # exception class name only, never the raw message
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
+
+
+def count_shadow_runs_today(db: Session) -> int:
+    return (
+        db.query(func.count(ShadowRun.id))
+        .filter(ShadowRun.created_at >= _today_start())
+        .scalar()
+        or 0
+    )
+
+
+def list_shadow_runs_today(db: Session) -> list[ShadowRun]:
+    return (
+        db.query(ShadowRun)
+        .filter(ShadowRun.created_at >= _today_start())
+        .order_by(ShadowRun.id.asc())
+        .all()
+    )
 
 
 class ToolInvocation(Base):

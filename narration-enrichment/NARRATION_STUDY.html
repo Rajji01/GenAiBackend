@@ -1640,6 +1640,29 @@
     <p class="iq-hint">Hint: liveness+DB = DB blip par restart storm (orchestrator healthy process maar deta hai jo blip ride kar leta). Smoke+credentials = aisa smoke jo har environment mein nahi chal sakta + ek aur secret surface — zero-quota/zero-creds hi usko "run after every up" banata hai. 401 assert: "secure by default survived the deploy" ek WIRING property hai — misdeployed config jo auth disable kar de wo liveness pass karegi, smoke isi line pe pakdega; wahan 200 milna 500 se zyada bura incident hai.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w39">
+    <h3>§3-12 · W39 — Shadow-mode model evaluation (the safe-rollout primitive)</h3>
+    <span class="iq-anchor">files: <code>shadow.py</code>, <code>main.py</code> (/ops/shadow + the BackgroundTasks hook), <code>interview-prep/FDE.md</code> S5</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> SHADOW_MODEL set hai, sample 100%, cap bacha hai. <code>POST /enrich</code> aata hai — trace karo: <code>should_shadow</code> KAB evaluate hota hai (request ke dauraan ya baad), <code>run_shadow</code> KAB chalta hai, aur wo apni DB row request wale session se kyu NahI likh sakta? Fir ulta case: semantic-cache HIT hota to shadow kyu nahi chalta?</p>
+    <p class="iq-hint">Hint: should_shadow request path pe (task schedule hone se pehle, cheap: 3 settings + 1 hash + 1 COUNT); run_shadow response bhejne ke BAAD (BackgroundTasks) — tab tak request ka session band ho chuka, isliye apna SessionLocal (telemetry.py ka pattern). Cache hit upar hi return kar deta hai — shadow sirf FRESH primary call ke peechhe chalta hai, kyunki primary ki success hi provider-alive gate hai aur comparison ko live call chahiye.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Spot the design decision</span>
+    <p class="iq-question"><strong>Q2.</strong> <code>run_shadow</code> <code>service._call_llm</code> ko call karta hai, <code>enrich_narration</code> ko nahi — halaanki enrich_narration "zyada complete" hai (breaker gate + fallback chain ke saath). Ye downgrade kyu CORRECT hai? Dono wajah batao, aur ye bhi ki shadow ka telemetry surface="shadow" kyu hai "enrich" kyu nahi.</p>
+    <p class="iq-hint">Hint: (1) enrich_narration breaker ko FEED karta hai (record_success/failure) — experiment production posture badal sakta tha; (2) wo fallback chain consult karta — experiment ka jawab fir KIS model ka tha, comparison hi toot jaata. Surface alag isliye ki /ops/llm mein experiment ka kharcha production ke kharche mein mix na ho — budget shout production spend pe honest rahe.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> Teen evaluation mechanisms ab platform pe hain: offline eval (golden set, exit-1 gate), LLM-as-judge (faithfulness/dispute rubric), aur shadow (walk 39). Interviewer poochhta hai: "naya model aaya — teeno ka ORDER kya hoga aur har step kis sawal ka jawab deta hai jo pichla NahI de sakta?" Fir follow-up: shadow ka 85% agreement rate akela rollout decision ke liye kaafi kyu nahi?</p>
+    <p class="iq-hint">Hint: offline eval = "kya ye MINIMUM bar paas karta hai?" (sasta, controlled, par golden set traffic ki weirdness nahi rakhta) → shadow = "TUMHARE traffic pe kya karta hai?" (real inputs, zero exposure, par sirf AGREEMENT dikhata hai) → judge disagreements pe = "jahan alag the, SAHI kaun tha?" — 85% agreement ka matlab 15% mein candidate galat BHI ho sakta hai aur BEHTAR bhi; agreement rate direction nahi batata, judge batata hai. Isi liye FDE.md S5 ka ladder teeno ko isi order mein chain karta hai.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

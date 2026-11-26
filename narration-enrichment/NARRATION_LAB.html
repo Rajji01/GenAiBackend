@@ -374,6 +374,7 @@
       <a class="nav-link" href="#walk-w36"><span class="nav-tag">W36</span>P8 capstone D1 (CI/CD design)</a>
       <a class="nav-link" href="#walk-w37"><span class="nav-tag">W37</span>P8 D2 — CI workflows shipped</a>
       <a class="nav-link" href="#walk-w38"><span class="nav-tag">W38</span>P8 D3 — compose worker + smoke</a>
+      <a class="nav-link" href="#walk-w39"><span class="nav-tag">W39</span>Shadow-mode model evaluation</a>
     </div>
 
     <div class="nav-group">
@@ -3805,6 +3806,61 @@ DSA #7 bhi: RotatedSearch.java — java -ea ALL GREEN (Koko ka galat h self-caug
       <div class="terminal">BASE_URL=http://localhost:8001 bash smoke.sh →
 OK health 200 · OK stats 200 · OK 401×3 (insights/ops/jobs) · OK docs 200
 SMOKE GREEN — stack wired, zero quota spent ✔ (compose YAML parse OK)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w39">
+      <div class="day-head">
+        <span class="day-stamp">§3-12 · W39</span>
+        <span class="day-title">Shadow-mode model evaluation — "naya model pehle AUDITION deta hai, serve baad mein karta hai"</span>
+      </div>
+      <span class="day-files">shadow.py (new) · shadow_runs table · GET /ops/shadow · service.py +surface · tests/test_shadow.py (11)</span>
+
+      <p style="font-size:14.5px;"><strong>FDE ka signature sawal:</strong> provider ne naya/sasta model nikala —
+      customer ke LIVE traffic pe kaise pata chale ki wo chupchaap kharab to nahi, bina kisi user ko risk kiye?
+      Offline eval golden set pe grade karta hai; <strong>shadow candidate ko customer ke ASLI narrations pe grade
+      karta hai, zero exposure ke saath:</strong> primary hamesha serve karta hai (response byte-identical, shadow
+      on ya off), aur response JAANE KE BAAD (FastAPI <code>BackgroundTasks</code>) candidate ko wahi redacted
+      narration + wahi retrieval context milta hai — alag prompt hota to comparison hi confound ho jaata. Candidate
+      ka jawab kabhi serve nahi hota: <code>shadow_runs</code> row mein primary ke bagal mein baithta hai, agreement
+      verdict ke saath; <code>GET /ops/shadow</code> aaj ke rows ko us number mein rollup karta hai jo rollout
+      decision padhta hai.</p>
+
+      <div class="why-box">
+        <div class="why-label">Blast-radius invariants — experiment incident nahi bana sakta</div>
+        <p>(1) Shadow failure user ko invisible: <code>run_shadow</code> kabhi raise nahi karta, aur <strong>breaker
+        ko kabhi nahi chhoota</strong> — primary ki apni success hi provider-alive proof thi. (2) User rate limiter
+        BYPASS (experiment user ke quota slots nahi khaata) — badle mein apna <code>SHADOW_DAILY_CAP</code>.
+        (3) Sampling deterministic (narration ka hash) — same input hamesha same side, results reproducible, koi
+        assignment table nahi. (4) Sirf single <code>/enrich</code> shadow karta hai — batch ek upload mein pura cap
+        phoonk deta. (5) Telemetry apne "shadow" surface pe — experiment ka kharcha <code>/ops/llm</code> mein
+        production se alag dikhta hai, kabhi mix nahi. (6) Candidate ka 503 bhi RESULT hai (outcome=error row) —
+        "real load pe candidate girta hai" exactly wahi cheez hai jo rollout decision ko dekhni thi.</p>
+      </div>
+
+      <div class="two-col">
+        <div class="mini-card">
+          <h4>Ladder: eval → shadow → /ops/shadow → flip → rollback</h4>
+          <p>Offline eval audition hai, shadow TERE traffic pe audition hai, flip ek env var hai
+          (<code>MODEL_ENRICH</code>, router already data-driven), rollback wahi var ulta. Poora ladder
+          FDE.md <strong>S5</strong> mein — is walk ka Job-B deposit.</p>
+        </div>
+        <div class="mini-card">
+          <h4>Gotcha: enrich_narration nahi, _call_llm</h4>
+          <p>Shadow deliberately <code>service._call_llm</code> ko call karta hai, <code>enrich_narration</code> ko
+          nahi — warna experiment breaker ko RE-GATE karta aur apne outcomes se breaker ko FEED karta. Same prompt
+          template, same tenacity whitelist, same telemetry wrapper — sirf model aur surface alag.</p>
+        </div>
+      </div>
+
+      <div class="terminal">tests/test_shadow.py — 11 green
+  · off by default: 1 call, 0 rows (byte-identical behavior)
+  · response == primary always; row carries agreed verdict
+  · same prompt inputs both calls · candidate crash = recorded
+    result, 200 unchanged, breaker CLOSED · cap=1 → 2nd request
+    product chalta, experiment rukta · percent=0 → kabhi nahi
+  · /ops/shadow: rates None-not-0.0 on empty, auth-gated 401
+Full suite:                479 passed (was 468)
+Job B deposit:             FDE.md S5 — the safe-rollout ladder</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

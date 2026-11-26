@@ -116,6 +116,24 @@ class Settings(BaseSettings):
     # dollars from PRICE_TABLE, so treat it as a tripwire, not a bill.
     llm_daily_budget_usd: float = 1.0
 
+    # Walk 39 — shadow-mode model evaluation on /enrich. Empty = off
+    # (the default: zero behavior change, zero extra spend). A non-empty
+    # candidate model gets called AFTER the primary succeeds, on the SAME
+    # prompt inputs, post-response (BackgroundTasks) — the user's answer
+    # is always the primary's; the candidate's goes to shadow_runs for
+    # offline comparison. The safe way to evaluate a model change on real
+    # traffic before routing anyone to it.
+    shadow_model: str = ""
+    # Deterministic sampling: hash(narration) % 100 < percent. Sticky —
+    # the same narration always lands on the same side, so a drill is
+    # reproducible and a bisect is possible.
+    shadow_sample_percent: float = 100.0
+    # Hard daily spend bound for the experiment. The shadow bypasses the
+    # user rate limiter on purpose (an experiment must not eat user
+    # quota slots), so it carries its OWN cap — and on the free tier the
+    # experiment must stay smaller than the product.
+    shadow_daily_cap: int = 10
+
     # P7 Day 4 — routing is data, not code. Empty = MODEL_NAME.
     model_enrich: str = ""
     model_chat: str = ""

@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**468 tests** (measured 2026-11-14), no network calls, no API key required — the
+**479 tests** (measured 2026-11-26), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -340,6 +340,32 @@ the window mirrors Gemini's own hard external quota; the bucket encodes
 algorithm follows the abuse shape (`interview-prep/LLD.md` Card 2). The
 real stdio/HTTP transport shell + the `mcp` SDK's `FastMCP` + a live
 Claude-Desktop drill remain the deployment leg (`pip install mcp`).
+
+## Shadow-mode model evaluation (walk 39) — audition a model on live traffic, risk nobody
+
+The safe-model-rollout primitive (`shadow.py`). `SHADOW_MODEL=<candidate>` turns it
+on; the default (empty) is byte-identical to not having the feature.
+
+- The **primary always serves the response**. After it is sent (FastAPI
+  `BackgroundTasks`), the candidate model is called with the SAME redacted
+  narration and the SAME retrieval/policy context — a different prompt would
+  confound the comparison. The candidate's answer is never served: it lands in
+  `shadow_runs` next to the primary's with an agreement verdict.
+- **An experiment cannot cause an incident:** `run_shadow` never raises, never
+  touches the circuit breaker (the primary's own success is the provider-alive
+  gate), bypasses the user rate limiter and carries its own `SHADOW_DAILY_CAP`
+  instead, and a candidate failure is a recorded `outcome=error` row — "the
+  candidate 503s on real load" is a rollout answer, not a gap.
+- **Sampling is deterministic** (`hash(narration) % 100 < SHADOW_SAMPLE_PERCENT`):
+  sticky per input, reproducible, no assignment table. Only the single `/enrich`
+  path shadows — batch would burn the whole cap on one upload.
+- `GET /ops/shadow` (auth-gated) rolls today's rows into the rollout number:
+  agreement rate, signed confidence delta, error count, a disagreement sample.
+  Rates are `null` (no evidence), never a fake `0.0`. Shadow spend shows in
+  `/ops/llm` under its own `shadow` surface, never mixed into production's.
+- The full rollout ladder (offline eval → shadow → judge the disagreements →
+  flip via `MODEL_ENRICH` → rollback story) is written up as the FDE scenario
+  `interview-prep/FDE.md` §S5.
 
 ## Multi-model platform (P7) — measure, retrieve on two channels, route by config
 

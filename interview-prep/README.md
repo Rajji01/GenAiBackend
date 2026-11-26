@@ -64,7 +64,7 @@ When a pillar file would just duplicate a STUDY entry, **link to it** instead of
 
 | Pillar | Seeded | Depth | Last touched |
 |---|---|---|---|
-| FDE | ✅ anchor + S1–S4 drafted (S2 custody-ladder 2026-11-14) + embed trilogy (runbook/cost model/demo script) | solid | 2026-11-14 |
+| FDE | ✅ anchor + S1–S5 drafted (S5 safe-model-rollout ladder 2026-11-26) + embed trilogy (runbook/cost model/demo script) | solid | 2026-11-26 |
 | GenAI | ✅ topic map + LangChain Rosetta + cards + **`GENAI_STUDY.html`** (basics→advanced, 24 cards, diagrams/dry-runs) | solid | 2026-11-11 |
 | HLD | ✅ H1–H12 walkthroughs + all 3 estimation drills (queue-depth, p99, token-cost) | solid | 2026-11-12 |
 | LLD | ✅ pattern catalog + Cards 1–6 (CHM, rate limiter, scheduled jobs, cache, webhook receiver, SOLID) | solid | 2026-11-14 |
