@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**479 tests** (measured 2026-11-26), no network calls, no API key required — the
+**486 tests** (measured 2026-11-26), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -366,6 +366,25 @@ on; the default (empty) is byte-identical to not having the feature.
 - The full rollout ladder (offline eval → shadow → judge the disagreements →
   flip via `MODEL_ENRICH` → rollback story) is written up as the FDE scenario
   `interview-prep/FDE.md` §S5.
+
+## Prompt versioning (walk 40) — every output traceable to (model, prompt_version)
+
+The other silent-regression source, covered (`prompt_registry.py`): a prompt
+template registers itself and its version is DERIVED — the first 12 hex chars of
+the template's sha256. Editing the text IS the version bump; forgetting to bump
+is impossible (the idempotent-by-checksum move, applied to prompts). What is
+versioned is what gets deployed (the template / system header), not what varies
+per call (narration, memory, retrieval).
+
+`telemetry.record` stamps the version onto every `llm_calls` row, and
+`GET /ops/llm` shows the versions **seen today per surface** next to the
+registry's **currently-deployed** ones (`active_prompts`) — two versions on one
+surface in one day means a prompt deploy happened mid-traffic: there's your
+changepoint. Enrich + chat are versioned; dispute/judge surfaces stay
+`prompt_version=None` (unknown, never fake) until their walk. A guarded
+`ALTER TABLE` in `db.py` (`_ensure_column`) carries pre-existing dev SQLite
+files over the new column — the smallest honest cousin of the Java track's
+Flyway rule.
 
 ## Multi-model platform (P7) — measure, retrieve on two channels, route by config
 

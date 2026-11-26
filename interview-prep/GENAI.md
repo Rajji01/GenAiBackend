@@ -203,6 +203,32 @@ CI even prove?"* The answer is a **two-gate split**, and this repo ships both ha
 **One-sentence close:** *"deterministic tests block merges; priced, probabilistic evals block
 releases — mixing the two gates breaks both."* Design: `narration-enrichment/P8_DESIGN.md` §3–4.
 
+## Safe change management for an LLM system — shadow + prompt versions (Walks 39–40)
+
+The interview shape: *"your tests mock the LLM, so a model swap or a prompt edit keeps CI
+green while production quality silently moves. How do you manage change?"* The answer is a
+pair of shipped primitives — one per silent-regression source:
+
+**Model changes → shadow mode** (`shadow.py`, `GET /ops/shadow`). The candidate model
+auditions on live traffic post-response: same redacted narration, same retrieval context,
+answer never served, agreement verdict persisted. The experiment structurally cannot cause
+an incident (never raises, breaker untouched, own daily cap, deterministic sampling). Full
+rollout ladder: `FDE.md` S5 — offline eval → shadow → judge the disagreements → env-var
+flip → rollback.
+
+**Prompt changes → content-derived versions** (`prompt_registry.py`). A template registers
+itself and its version IS its sha256 prefix — editing the text is the bump, forgetting to
+bump is impossible (the idempotent-by-checksum move applied to prompts). Telemetry stamps
+the version on every `llm_calls` row, so each output is traceable to **(model,
+prompt_version)** — the pair a quality regression bisects over. `/ops/llm` shows versions
+seen today next to the registry's current ones: two versions on one surface in one day =
+a prompt deploy happened mid-traffic, there's your changepoint.
+
+The one-liner that lands: *"version what you deploy (the template), not what varies per
+call (the rendered prompt) — and stamp it where the money is spent (the call log), not in
+a doc."* Named tools in this space, for fluency: LangSmith / PromptLayer / MLflow prompt
+registry — we built the 60-line core they wrap.
+
 ## The "tell me about a hard bug" bank (real, live-caught — gold in GenAI interviews)
 1. **`InstructorRetryException` masked an exhausted 503 as a 422** — fix inspects `exc.__cause__`. (P1-W3)
 2. **`.env`-at-import broke a fresh clone** — 12 test files died collecting; `conftest` placeholder fix. (portability)

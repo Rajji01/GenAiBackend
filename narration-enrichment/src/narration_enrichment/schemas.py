@@ -117,6 +117,10 @@ class OpsLlmSurfaceStats(BaseModel):
     p95_latency_ms: float | None = None
     prompt_tokens: int | None = None      # None = no priced calls, not zero usage
     completion_tokens: int | None = None
+    # Walk 40 — prompt versions seen on this surface TODAY. None = this
+    # surface's calls carry no version yet. Two entries in one day means
+    # a prompt deploy happened mid-traffic — the bisect line.
+    prompt_versions: list[str] | None = None
 
 
 class OpsLlmBudget(BaseModel):
@@ -133,6 +137,9 @@ class OpsLlmResponse(BaseModel):
 
     surfaces: dict[str, OpsLlmSurfaceStats]
     budget: OpsLlmBudget
+    # Walk 40 — the registry's CURRENT versions (what is deployed now).
+    # Compare against a surface's prompt_versions seen today.
+    active_prompts: dict[str, str] = {}
 
 
 class OpsCacheResponse(BaseModel):

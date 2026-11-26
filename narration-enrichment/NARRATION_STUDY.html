@@ -1663,6 +1663,29 @@
     <p class="iq-hint">Hint: offline eval = "kya ye MINIMUM bar paas karta hai?" (sasta, controlled, par golden set traffic ki weirdness nahi rakhta) → shadow = "TUMHARE traffic pe kya karta hai?" (real inputs, zero exposure, par sirf AGREEMENT dikhata hai) → judge disagreements pe = "jahan alag the, SAHI kaun tha?" — 85% agreement ka matlab 15% mein candidate galat BHI ho sakta hai aur BEHTAR bhi; agreement rate direction nahi batata, judge batata hai. Isi liye FDE.md S5 ka ladder teeno ko isi order mein chain karta hai.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w40">
+    <h3>§3-12 · W40 — Prompt versioning (prompts are deployable artifacts)</h3>
+    <span class="iq-anchor">files: <code>prompt_registry.py</code>, <code>telemetry.py</code> (+prompt_version), <code>db.py</code> (_ensure_column)</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Python basics</span>
+    <p class="iq-question"><strong>Q1.</strong> Registry ka version <code>sha256(template)[:12]</code> hai, koi hand-maintained "v3" string nahi. Teen concrete faide batao, aur ye bhi: <code>register()</code> same name pe SAME text ko noop kyu maanta hai par DIFFERENT text pe raise karta hai — dono halves kis bug class ko rokte hain?</p>
+    <p class="iq-hint">Hint: (1) edit = bump, bhoolna impossible; (2) do machines pe same text = same version (coordination-free); (3) version content ko PROVE karta hai, claim nahi karta. Noop: modules re-import hote hain (test collection, reload) — wahi text dobara aana normal hai. Raise: ek process mein ek surface ke do live prompt versions ka matlab do code paths alag templates bana rahe — wo drift bug hai, feature nahi (P5 ke catalog-from-registry wala hi "can't drift" move).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the schema</span>
+    <p class="iq-question"><strong>Q2.</strong> <code>llm_calls</code> mein naya column aaya. Fresh clone pe sab theek, par Rajat ki machine pe purani <code>narration_enrichment.db</code> padi hai. <code>Base.metadata.create_all</code> us case mein kya KARTA hai aur kya NahI karta? <code>_ensure_column</code> ka PRAGMA + guarded ALTER trace karo, aur batao ye §3-10 (Flyway) ka kaunsa sa mini-version hai — aur Flyway se kya NahI milta ismein?</p>
+    <p class="iq-hint">Hint: create_all missing TABLES banata hai, missing COLUMNS kabhi nahi — pehli query jo naya column SELECT karti wo OperationalError se girti. PRAGMA table_info se existing columns → absent to ALTER TABLE ADD COLUMN (idempotent, additive-only). Flyway se missing: version history table, ordering guarantees, non-additive changes (drop/rename), checksums. Dev-SQLite ke liye §3-7 ka smallest honest answer; Postgres aata to asli migrations aate.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Version the template, not the rendered prompt" — ye line defend karo. Rendered prompt (narration + memory + retrieval samet) hash karte to kya milta aur kya TOOT jaata? Fir W39+W40 ko ek saath bandho: ek quality regression aayi hai — <code>(model, prompt_version)</code> pair + shadow + judges se bisect ka exact sequence kya hai?</p>
+    <p class="iq-hint">Hint: rendered hash = har call ka unique version → "version" signal hi khatm (sab alag), aur PII/narration hash telemetry mein leak hota. Template hash = deploys ke beech STABLE, deploy pe CHANGE — wahi changepoint chahiye. Bisect: /ops/llm pe regression window ke versions dekho → us window mein prompt_version badla? (prompt suspect) → model badla? (model suspect) → model suspect hai to candidate ko shadow mein wapas chalao aur disagreements ko judge se grade karao — direction ke saath jawab, andaaze ke bina.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

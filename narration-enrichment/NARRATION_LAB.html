@@ -375,6 +375,7 @@
       <a class="nav-link" href="#walk-w37"><span class="nav-tag">W37</span>P8 D2 — CI workflows shipped</a>
       <a class="nav-link" href="#walk-w38"><span class="nav-tag">W38</span>P8 D3 — compose worker + smoke</a>
       <a class="nav-link" href="#walk-w39"><span class="nav-tag">W39</span>Shadow-mode model evaluation</a>
+      <a class="nav-link" href="#walk-w40"><span class="nav-tag">W40</span>Prompt versioning — deployable artifacts</a>
     </div>
 
     <div class="nav-group">
@@ -3861,6 +3862,43 @@ SMOKE GREEN — stack wired, zero quota spent ✔ (compose YAML parse OK)</div>
   · /ops/shadow: rates None-not-0.0 on empty, auth-gated 401
 Full suite:                479 passed (was 468)
 Job B deposit:             FDE.md S5 — the safe-rollout ladder</div>
+    </article>
+
+    <article class="card day-card" id="walk-w40">
+      <div class="day-head">
+        <span class="day-stamp">§3-12 · W40</span>
+        <span class="day-title">Prompt versioning — "prompt bhi deploy hota hai, to uska version kahan hai?"</span>
+      </div>
+      <span class="day-files">prompt_registry.py (new) · llm_calls +prompt_version · service.py/chat_service.py register · /ops/llm +active_prompts · tests/test_prompt_registry.py (7)</span>
+
+      <p style="font-size:14.5px;"><strong>W39 ka jodidaar.</strong> Silent regression ke do source hain: model
+      badla (W39 ka shadow) aur <strong>prompt badla</strong> — template ki ek line edit karo, output distribution
+      shift ho jaata hai jabki CI green rehta hai (tests LLM mock karte hain) aur system mein KAHIN record nahi
+      hota ki kuch badla tha. On-call ka sawal "kya pichhle mangalvaar ke prompt change se quality giri?" tab tak
+      unanswerable hai jab tak har call row ye na bataye ki use KIS prompt ne produce kiya.</p>
+
+      <div class="why-box">
+        <div class="why-label">Version DERIVED hai, hand-bumped nahi — bhoolna impossible</div>
+        <p><code>prompt_registry.register("enrich", TEMPLATE)</code> → version = template ke sha256 ke pehle 12
+        hex chars. <strong>Text edit karna hi version bump hai</strong> — P2 ke idempotent-by-checksum wala hi
+        move, prompts pe. Version hota hai jo DEPLOY hota hai (template/system header), wo nahi jo har call pe
+        varies (narration, memory, retrieval). <code>telemetry.record</code> ab har row pe stamp karta hai — har
+        output <strong>(model, prompt_version)</strong> pair se traceable, wahi pair jis pe quality regression
+        bisect hota hai. <code>/ops/llm</code> aaj ke seen versions ko registry ke current ke bagal mein dikhata
+        hai: ek surface pe ek din mein DO versions = prompt deploy traffic ke beech hua — changepoint mil gaya.
+        Dispute/judge surfaces is walk mein None (unknown-never-fake, P7-D3 tokens precedent). Bonus prod-reality:
+        pehla column-add migration — db.py ka guarded <code>ALTER TABLE</code> (SQLite ka chhota Flyway, §3-10 ka
+        Python cousin).</p>
+      </div>
+
+      <div class="terminal">tests/test_prompt_registry.py — 7 green
+  · version stable + derived; edit = bump; re-register same = noop,
+    different = ValueError · enrich+chat registered at import
+  · enrich row carries registered version · /ops/llm: seen versions
+    + active_prompts side by side · unversioned surface → None
+Full suite:                486 passed (was 479)
+Job B deposit:             GENAI.md "safe change management" card
+                           (shadow + prompt versions, W39+W40 pair)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

@@ -53,6 +53,13 @@ merchant, the category, the transaction type, and how confident you are.
 Narration: {narration}
 """
 
+# Walk 40 — the template is a deployable artifact: registering it derives
+# a content-hash version that telemetry stamps onto every call row, so
+# "did the prompt change cause this?" is answerable from llm_calls.
+from narration_enrichment import prompt_registry
+
+_ENRICH_PROMPT = prompt_registry.register("enrich", PROMPT_TEMPLATE)
+
 # Found live, Week 2: the free tier throws 429 (quota), 503 (overloaded)
 # and 504 (deadline) — none of which Instructor retries itself (it only
 # retries ValidationError/JSONDecodeError, see Day 3 notes). Those three
@@ -136,7 +143,7 @@ def _call_llm(
     # passes "shadow" so its spend rolls up separately in /ops/llm.
     model = model or model_router.model_for("enrich")
     client = model_router.client_for(model)
-    with telemetry.record(surface, model) as rec:
+    with telemetry.record(surface, model, prompt_version=_ENRICH_PROMPT.version) as rec:
         result, completion = client.create_with_completion(
             response_model=TransactionEnrichment,
             messages=[{"role": "user", "content": prompt}],

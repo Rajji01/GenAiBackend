@@ -134,6 +134,30 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 Base.metadata.create_all(engine)
 
 
+def _ensure_column(table: str, column: str, ddl_type: str) -> None:
+    """Poor-man's migration for the SQLite dev DB. create_all adds
+    missing TABLES but never missing COLUMNS, so a pre-existing dev
+    database would break the first query that selects a new column.
+    The Java track's answer is Flyway (§3-10); the smallest honest
+    equivalent for a single-file dev SQLite is a guarded ADD COLUMN —
+    idempotent, additive-only, and loud if it ever fails."""
+    try:
+        with engine.connect() as conn:
+            from sqlalchemy import text
+
+            existing = {
+                row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))
+            }
+            if column not in existing:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}"))
+                conn.commit()
+    except Exception:  # noqa: BLE001 - a fresh create_all DB already has it
+        pass
+
+
+_ensure_column("llm_calls", "prompt_version", "VARCHAR")
+
+
 def get_db():
     db = SessionLocal()
     try:
@@ -916,6 +940,10 @@ class LlmCall(Base):
     prompt_tokens = Column(Integer, nullable=True)
     completion_tokens = Column(Integer, nullable=True)
     est_cost_usd = Column(Float, nullable=True)
+    # Walk 40 — which prompt TEMPLATE produced this call (content-derived
+    # version from prompt_registry). None = the surface isn't versioned
+    # yet (unknown, never a fake value) — the P7-D3 tokens precedent.
+    prompt_version = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
 
 

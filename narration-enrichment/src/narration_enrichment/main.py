@@ -1065,6 +1065,7 @@ def ops_llm(
 
         prompt_total = [r.prompt_tokens for r in mine if r.prompt_tokens is not None]
         completion_total = [r.completion_tokens for r in mine if r.completion_tokens is not None]
+        versions = sorted({r.prompt_version for r in mine if r.prompt_version is not None})
         surfaces[surface] = OpsLlmSurfaceStats(
             calls=len(mine),
             ok=sum(1 for r in mine if r.outcome == "ok"),
@@ -1074,10 +1075,13 @@ def ops_llm(
             p95_latency_ms=_pct(0.95) if latencies else None,
             prompt_tokens=sum(prompt_total) if prompt_total else None,
             completion_tokens=sum(completion_total) if completion_total else None,
+            prompt_versions=versions or None,
         )
 
     spent = sum_llm_cost_today(db)
     settings = get_settings()
+    from narration_enrichment import prompt_registry
+
     return OpsLlmResponse(
         surfaces=surfaces,
         budget=OpsLlmBudget(
@@ -1085,6 +1089,7 @@ def ops_llm(
             spent_est_usd=round(spent, 6),
             exceeded=spent > settings.llm_daily_budget_usd,
         ),
+        active_prompts=prompt_registry.active_versions(),
     )
 
 
