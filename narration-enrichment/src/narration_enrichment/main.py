@@ -19,7 +19,7 @@ from instructor.core.exceptions import InstructorRetryException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from narration_enrichment import insights, pii, rag, semantic_cache, shadow
+from narration_enrichment import drift, insights, pii, rag, semantic_cache, shadow
 from narration_enrichment.circuit_breaker import CircuitOpenError
 from narration_enrichment.config import get_settings
 from narration_enrichment.load_shed import LoadShedError, enrich_shed
@@ -100,6 +100,8 @@ from narration_enrichment.schemas import (
     OpsLlmBudget,
     OpsLlmResponse,
     OpsLlmSurfaceStats,
+    OpsDriftResponse,
+    DriftCategoryShare,
     OpsShadowResponse,
     ShadowDisagreement,
     PolicyDocSummary,
@@ -1115,6 +1117,36 @@ def ops_cache(
 # in the real LLM call and its cost / flakiness. If a bug shows up
 # after Day 4, we know from this day's tests that it's an LLM-side
 # problem, not a plumbing bug.
+
+
+@app.get("/ops/drift", response_model=OpsDriftResponse)
+def ops_drift(
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> OpsDriftResponse:
+    # Walk 41 — prediction drift: PSI of the last-24h category mix vs
+    # the preceding baseline window. The alert line an operator reads
+    # BEFORE customers notice classification quality moved.
+    settings = get_settings()
+    report = drift.build_report(db)
+    return OpsDriftResponse(
+        baseline_rows=report.baseline_rows,
+        current_rows=report.current_rows,
+        min_rows=report.min_rows,
+        baseline_days=settings.drift_baseline_days,
+        psi=report.psi,
+        verdict=report.verdict,
+        thresholds={"moderate": drift.PSI_MODERATE, "major": drift.PSI_MAJOR},
+        categories=[
+            DriftCategoryShare(
+                category=s.category,
+                baseline_share=s.baseline_share,
+                current_share=s.current_share,
+                psi_contribution=s.psi_contribution,
+            )
+            for s in report.categories
+        ],
+    )
 
 
 @app.get("/ops/shadow", response_model=OpsShadowResponse)

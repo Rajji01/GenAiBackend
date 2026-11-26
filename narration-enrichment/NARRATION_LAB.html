@@ -376,6 +376,7 @@
       <a class="nav-link" href="#walk-w38"><span class="nav-tag">W38</span>P8 D3 — compose worker + smoke</a>
       <a class="nav-link" href="#walk-w39"><span class="nav-tag">W39</span>Shadow-mode model evaluation</a>
       <a class="nav-link" href="#walk-w40"><span class="nav-tag">W40</span>Prompt versioning — deployable artifacts</a>
+      <a class="nav-link" href="#walk-w41"><span class="nav-tag">W41</span>Prediction drift — PSI /ops/drift</a>
     </div>
 
     <div class="nav-group">
@@ -3899,6 +3900,43 @@ Job B deposit:             FDE.md S5 — the safe-rollout ladder</div>
 Full suite:                486 passed (was 479)
 Job B deposit:             GENAI.md "safe change management" card
                            (shadow + prompt versions, W39+W40 pair)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w41">
+      <div class="day-head">
+        <span class="day-stamp">§3-12 · W41</span>
+        <span class="day-title">Prediction drift — "koi announce nahi karta, DISTRIBUTION bata deta hai"</span>
+      </div>
+      <span class="day-files">drift.py (new) · GET /ops/drift · db.py get_category_counts_between · tests/test_drift.py (7)</span>
+
+      <p style="font-size:14.5px;"><strong>W39/W40 un changes ko cover karte hain jo HUM karte hain.</strong> Ye
+      walk us change ko pakadta hai jo koi announce nahi karta: vendor same naam ke peeche model silently update
+      kar deta hai, customer ka traffic mix shift ho jaata hai — har request individually theek dikhti hai, par
+      <strong>category DISTRIBUTION hil jaati hai.</strong> Wahi MLOps ka "prediction drift" hai, aur categories
+      pehle se discrete bins hain — na binning strategy chahiye, na sketches (§3-7): ek windowed GROUP BY (last
+      24h) vs baseline (uske pehle ke 7 din) aur <strong>PSI</strong> — industry-standard drift number, standard
+      thresholds ke saath: &lt;0.1 stable · 0.1–0.25 moderate · ≥0.25 major.</p>
+
+      <div class="why-box">
+        <div class="why-label">Teen honesty rules jo metric ko prod-grade banate hain</div>
+        <p>(1) <strong>Laplace smoothing:</strong> ek window mein dikha, doosri mein nahi — naya category
+        ln(0)/÷0 pe crash nahi karta, large-but-finite contribution deta hai (naya category drift HAI, error
+        nahi). (2) <strong>Thin window = verdict None</strong>, fake "stable" kabhi nahi — min 20 rows dono
+        taraf, warna "insufficient evidence" (/stats ka None-not-0 rule). (3) <strong>Baseline wahin khatam
+        hota hai jahan current shuru hota hai</strong> — aaj ka drift apne hi reference ko contaminate nahi kar
+        sakta. Per-category psi_contribution blame-sorted — operator ki pehli nazar sabse bade mover pe. Alert
+        ka flow: drift fire → /ops/llm pe prompt_version/model check (W40 ka changepoint) → judges se direction.</p>
+      </div>
+
+      <div class="terminal">tests/test_drift.py — 7 green
+  · identical mix → psi≈0 stable · inverted mix → ≥0.25 major
+  · unseen category → finite, not inf/NaN · thresholds standard
+  · thin windows → None-not-fake-stable · baseline/current windows
+    disjoint · /ops/drift auth-gated, blame-sorted categories
+Full suite:                493 passed (was 486)
+Job B deposit:             HLD.md H14 — "design monitoring for an
+                           ML/LLM system": the 5-layer pyramid, all
+                           shipped (telemetry→versions→drift→shadow→judges)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

@@ -23,6 +23,7 @@ file turns them into **rehearsable whiteboard walkthroughs** — the shape an in
 | H10 | **"Review this booking-microservices system like a Staff Engineer."** (good / weak / breaks-first / change-first) | **`ticketing-platform/ROADMAP.md` §9** — the Phase-1 Architecture Review (2026-11-08) | ✅ **shipped there** — rehearse it as the critique-an-architecture answer; its "breaks first" ranking (thread-pool exhaustion → DB pool → double-firing schedulers → Redis degrade) is the flash-sale lens in interview form |
 | H11 | **"Design BookMyShow."** (the Shrayansh/C&C headline question) | = THIS repo, end to end (seat locks → saga → outbox → payment SM → notifications → guards) | ✅ **drafted below (walk 22)** — the answer is a guided tour of shipped code |
 | H12 | **"Design event delivery between microservices (messaging queue / event bus)."** | booking `EventBus`/`RedisStreamEventBus` + notification `StreamEventConsumer` (§3-14 walk 20) | ✅ **drafted below** — Shrayansh HLD list's "distributed messaging queue", built + live-drilled locally |
+| H14 | **"Design monitoring/observability for an ML/LLM system in production."** | telemetry + /ops/* + drift (walk 41) + shadow (walk 39) + judges | ✅ **drafted below (walk 41)** — the five-layer pyramid, all shipped |
 
 > **H8 is the one to draft first** (MobiKwik Q4). It's the §3-12 Job A question in interview
 > form, and ~all of it is already built: **immediate** — load-shed, rate-limit, circuit-break,
@@ -297,6 +298,45 @@ smoke that can't run in prod; deep-check-per-deploy = quota bankruptcy + flaky d
 the deploy" is a wiring property, and a 200 there is a worse incident than a 500.
 
 ---
+
+## H14 — "Design monitoring for an ML/LLM system in production" (drafted; walk 41)
+
+> *Your LLM app is live at a customer. The model is a vendor API, outputs are probabilistic,
+> and "all tests green" means nothing about today's quality. What do you monitor, and how do
+> you know quality moved BEFORE the customer tells you?*
+
+The answer is a **five-layer pyramid** — each layer catches what the one below structurally
+cannot, and every layer here maps to a shipped module:
+
+1. **System health** (is it up / fast / within budget) — `llm_calls` telemetry rows per wire
+   attempt (surface/model/latency/outcome/tokens/est-cost), `/ops/llm` p50/p95 + outcome
+   counts, the observe-and-shout daily budget, breaker state, `/ops/ingest` queue depth +
+   DLQ. Catches: outages, latency regressions, retry storms, spend spikes.
+   **Cannot catch:** a model confidently returning worse answers at normal latency.
+2. **Change traceability** (what did WE change) — prompt versions stamped per row (walk 40:
+   content-derived, impossible to forget) + per-surface model names in telemetry. Catches:
+   "quality moved — did a prompt/model deploy coincide?" in one query.
+   **Cannot catch:** changes nobody made deliberately (vendor silently updates the model).
+3. **Prediction drift** (did the OUTPUT DISTRIBUTION move) — `/ops/drift` (walk 41): PSI of
+   the last-24h category mix vs the preceding 7-day baseline, standard thresholds
+   (0.1/0.25), per-category contributions sorted by blame, verdict None below min-rows
+   (insufficient evidence ≠ stable). Catches: silent vendor model updates, traffic-mix
+   shifts, prompt regressions that slipped through — WITHOUT ground-truth labels.
+   **Cannot catch:** a shift that keeps the distribution intact (wrong answers in the same
+   proportions); direction (drift says "moved", not "worse").
+4. **Counterfactual quality** (is the ALTERNATIVE better/worse) — shadow mode (walk 39):
+   candidate on live traffic, agreement + confidence delta, `/ops/shadow`. Catches: the
+   rollout question, and doubles as a drift second-opinion (old model as its own shadow).
+5. **Judged quality** (is it actually RIGHT) — eval harnesses with exit-1 gates + LLM-as-
+   judge (faithfulness/dispute) with calibration (judge divergence logged). The only layer
+   that knows direction — and the priciest, so it runs deliberately (releases, drift alarms),
+   never per-request.
+
+**The interview close:** metrics layers 1–3 are cheap and always-on; 4–5 are priced and
+triggered. An alert flows DOWN the pyramid: drift fires → check layer 2 (did we deploy?) →
+layer 1 (provider incident?) → run layer 5 on the window to learn direction → layer 4 to
+pick the fix. At scale, swap Python-aggregation `/ops/*` for Prometheus/OTel + Grafana —
+same signals, different plumbing (flagged in P7_DESIGN §3).
 
 ## HLD estimation drills (backlog — build one per walk)
 - ~~"**10k enrichments/day → token cost/month → which model where?**"~~ ✅ drafted below (walk 30).

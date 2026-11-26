@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**486 tests** (measured 2026-11-26), no network calls, no API key required — the
+**493 tests** (measured 2026-11-26), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -385,6 +385,19 @@ changepoint. Enrich + chat are versioned; dispute/judge surfaces stay
 `ALTER TABLE` in `db.py` (`_ensure_column`) carries pre-existing dev SQLite
 files over the new column — the smallest honest cousin of the Java track's
 Flyway rule.
+
+## Prediction drift (walk 41) — `GET /ops/drift`, the unannounced-change detector
+
+W39/W40 cover changes we make; this catches the ones nobody announces (a vendor
+silently updating the model, the traffic mix shifting): **PSI** of the last-24h
+category distribution vs the preceding `DRIFT_BASELINE_DAYS` (7) — categories are
+already discrete bins, so the whole monitor is two windowed GROUP BYs and 30
+lines of math (`drift.py`). Standard thresholds (0.1 moderate / 0.25 major),
+per-category contributions sorted by blame, Laplace smoothing so a brand-new
+category is a large-but-finite signal instead of a crash, and either window
+under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
+fake "stable". Needs zero labels and zero quota, so it is always-on; the full
+five-layer monitoring story it slots into is `interview-prep/HLD.md` H14.
 
 ## Multi-model platform (P7) — measure, retrieve on two channels, route by config
 

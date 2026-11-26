@@ -162,6 +162,29 @@ class OpsCacheResponse(BaseModel):
     enabled: bool
 
 
+class DriftCategoryShare(BaseModel):
+    category: str
+    baseline_share: float
+    current_share: float
+    psi_contribution: float
+
+
+class OpsDriftResponse(BaseModel):
+    """Walk 41 — GET /ops/drift: PSI of the last-24h category
+    distribution vs the preceding baseline window. verdict None =
+    insufficient evidence (either window under min_rows) — the /stats
+    rule, never a fake 'stable'."""
+
+    baseline_rows: int
+    current_rows: int
+    min_rows: int
+    baseline_days: int
+    psi: float | None
+    verdict: str | None  # stable | moderate | major | None
+    thresholds: dict[str, float]
+    categories: list[DriftCategoryShare]
+
+
 class ShadowDisagreement(BaseModel):
     """One row where the candidate answered differently — the sample an
     operator eyeballs before trusting the aggregate rate."""

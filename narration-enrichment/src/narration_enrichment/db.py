@@ -212,6 +212,20 @@ def list_records_with_embeddings(db: Session) -> list[EnrichmentRecord]:
     return db.query(EnrichmentRecord).filter(EnrichmentRecord.embedding.isnot(None)).all()
 
 
+def get_category_counts_between(
+    db: Session, start: datetime, end: datetime
+) -> list[tuple[str, int]]:
+    """Walk 41 — the drift monitor's windowed version of the GROUP BY
+    below: category counts for rows created in [start, end)."""
+    return (
+        db.query(EnrichmentRecord.category, func.count(EnrichmentRecord.id))
+        .filter(EnrichmentRecord.created_at >= start)
+        .filter(EnrichmentRecord.created_at < end)
+        .group_by(EnrichmentRecord.category)
+        .all()
+    )
+
+
 def get_category_counts(db: Session) -> list[tuple[str, int]]:
     # GROUP BY in the database, not "fetch everything and Counter() it in
     # Python" — the aggregation belongs where the data lives, and this

@@ -1686,6 +1686,29 @@
     <p class="iq-hint">Hint: rendered hash = har call ka unique version → "version" signal hi khatm (sab alag), aur PII/narration hash telemetry mein leak hota. Template hash = deploys ke beech STABLE, deploy pe CHANGE — wahi changepoint chahiye. Bisect: /ops/llm pe regression window ke versions dekho → us window mein prompt_version badla? (prompt suspect) → model badla? (model suspect) → model suspect hai to candidate ko shadow mein wapas chalao aur disagreements ko judge se grade karao — direction ke saath jawab, andaaze ke bina.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w41">
+    <h3>§3-12 · W41 — Prediction drift (PSI over the category distribution)</h3>
+    <span class="iq-anchor">files: <code>drift.py</code>, <code>GET /ops/drift</code>, <code>interview-prep/HLD.md</code> H14</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the math</span>
+    <p class="iq-question"><strong>Q1.</strong> <code>compute_psi({"food":80,"shop":20}, {"food":20,"shop":80})</code> ko haath se trace karo (smoothing +1 ke saath): har category ka (q−b)·ln(q/b) term kya sign rakhta hai, total PSI roughly kya, verdict kya? Fir: PSI hamesha ≥0 kyu hota hai — term negative kab ho sakta hai?</p>
+    <p class="iq-hint">Hint: food: q&lt;b to (q−b) negative AUR ln(q/b) negative → product positive; shop: dono positive → positive. Har term (q−b) aur ln(q/b) ka sign hamesha same hai (ln monotonic), isliye har contribution ≥0, PSI ≥0. Is case mein PSI ~1.6 — "major" se bahut upar (threshold 0.25).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Spot the honesty rule</span>
+    <p class="iq-question"><strong>Q2.</strong> Teen design choices defend karo: (a) thin window pe verdict None kyu, "stable" kyu nahi; (b) baseline window current ke shuru hote hi kyu KHATAM ho jaata hai; (c) smoothing +1 dono windows mein kyu, sirf zero wali mein kyu nahi?</p>
+    <p class="iq-hint">Hint: (a) 5 rows ka "stable" jhooth bol sakta hai — evidence hi nahi hai; /stats ka None-never-fake rule. (b) baseline mein aaj ke rows aa jaate to drift apna hi reference contaminate karta — shift dilute ho jaata. (c) ek-taraf smoothing shares ka total 1 se alag bias karta aur comparison asymmetric ho jaata; dono taraf +1 = consistent estimator (Laplace).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> (H14 ka core.) Drift monitor bina ground-truth labels ke kaam karta hai — ye uski superpower bhi hai aur limit bhi. Dono explain karo: kya pakad leta hai jo eval/judge nahi pakad sakte (cost/latency pe), aur kaunse do failure classes USSE structurally nahi dikhte? Fir 5-layer pyramid mein alert ka downward flow batao.</p>
+    <p class="iq-hint">Hint: superpower — labels/quota ZERO kharch, always-on, vendor ka silent model update ya traffic-mix shift pakadta hai jahan eval chalana roz afford nahi hota. Limits — (1) same-proportions wrong answers (distribution intact, quality giri), (2) direction nahi batata ("moved", "worse" nahi). Flow: drift fire → layer 2 (prompt_version/model changepoint?) → layer 1 (provider incident?) → layer 5 judges us window pe (direction) → layer 4 shadow (fix choose karo).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

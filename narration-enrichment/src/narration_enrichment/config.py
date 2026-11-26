@@ -134,6 +134,13 @@ class Settings(BaseSettings):
     # experiment must stay smaller than the product.
     shadow_daily_cap: int = 10
 
+    # Walk 41 — prediction-drift monitor (GET /ops/drift). Baseline =
+    # this many days ending where the current 24h window begins. Below
+    # min rows in EITHER window the verdict is None — "insufficient
+    # evidence", never a fake "stable".
+    drift_baseline_days: int = 7
+    drift_min_rows: int = 20
+
     # P7 Day 4 — routing is data, not code. Empty = MODEL_NAME.
     model_enrich: str = ""
     model_chat: str = ""
