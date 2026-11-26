@@ -10,6 +10,7 @@ code that already exists, not a hand-maintained spec.)
 import logging
 
 import hashlib
+import json
 import re
 
 import httpx
@@ -1283,6 +1284,94 @@ def chat_send_message(
     except Exception as exc:  # noqa: BLE001
         logger.error("chat_unexpected_error", exc_info=exc)
         raise HTTPException(status_code=500, detail="An unexpected error occurred.") from exc
+
+
+@app.post("/chat/{session_id}/stream")
+def chat_stream_message(
+    session_id: str,
+    request: ChatMessageRequest,
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+):
+    # Walk 42 — SSE progress streaming for the agentic loop. The chat
+    # takes 1–4 LLM calls (tools + final); without this the client
+    # stares at a blank connection for the whole budget. TOKEN
+    # streaming is deliberately NOT done here: the reply is structured
+    # output (the full JSON must parse) and the citations are EARNED
+    # after the final step — streaming half an answer whose citation
+    # set can still change would be showing the user something the
+    # system may yet take back. So the stream carries PROGRESS events
+    # (retrieved / tool_call / forced_final), then the complete reply:
+    #
+    #   event: retrieved|tool_call|forced_final   (progress, 0..n)
+    #   event: final    data: <ChatReply JSON>    (exactly once, or)
+    #   event: error    data: {"error": <class>}  (in-band — SSE has
+    #                                              already sent 200)
+    #   event: done     data: {}
+    #
+    # Ownership + user-turn persistence happen BEFORE the stream
+    # starts, on the request's session — those can still be proper
+    # 404s. The worker thread gets its OWN db session (the telemetry
+    # pattern): the request session's lifecycle belongs to the route.
+    session = get_chat_session_owned_by(db, session_id=session_id, api_key_hash=key_hash)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    message = request.message.strip()
+    append_chat_turn(db, session_id=session_id, role="user", content=message)
+
+    import queue as queue_module
+    import threading
+
+    from narration_enrichment.db import SessionLocal
+
+    events: queue_module.Queue = queue_module.Queue()
+    _DONE = object()
+
+    def _worker() -> None:
+        worker_db = SessionLocal()
+        try:
+            reply = chat_service.answer_message(
+                worker_db,
+                session_id=session_id,
+                user_message=message,
+                on_event=lambda payload: events.put(("progress", payload)),
+            )
+            events.put(("final", reply.model_dump()))
+        except Exception as exc:  # noqa: BLE001 - must travel in-band, see below
+            # The status line (200) left the building when the first
+            # byte streamed — an SSE error is an EVENT, not a status.
+            # Class name only, never the raw message (the /enrich rule).
+            logger.warning("chat_stream_failed error=%s", type(exc).__name__)
+            events.put(("error", {"error": type(exc).__name__}))
+        finally:
+            worker_db.close()
+            events.put(_DONE)
+
+    def _sse(event: str, payload: dict) -> str:
+        return f"event: {event}\ndata: {json.dumps(payload)}\n\n"
+
+    def _stream():
+        threading.Thread(target=_worker, daemon=True).start()
+        while True:
+            item = events.get()
+            if item is _DONE:
+                yield _sse("done", {})
+                return
+            kind, payload = item
+            if kind == "progress":
+                yield _sse(payload.get("type", "progress"), payload)
+            else:
+                yield _sse(kind, payload)
+
+    from fastapi.responses import StreamingResponse
+
+    return StreamingResponse(
+        _stream(),
+        media_type="text/event-stream",
+        # Proxies love to buffer streams into uselessness; these are
+        # the standard "please actually stream" headers.
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/chat/{session_id}", response_model=ChatSessionHistory)

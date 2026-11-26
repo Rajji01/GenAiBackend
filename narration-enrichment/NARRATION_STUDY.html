@@ -1709,6 +1709,29 @@
     <p class="iq-hint">Hint: superpower — labels/quota ZERO kharch, always-on, vendor ka silent model update ya traffic-mix shift pakadta hai jahan eval chalana roz afford nahi hota. Limits — (1) same-proportions wrong answers (distribution intact, quality giri), (2) direction nahi batata ("moved", "worse" nahi). Flow: drift fire → layer 2 (prompt_version/model changepoint?) → layer 1 (provider incident?) → layer 5 judges us window pe (direction) → layer 4 shadow (fix choose karo).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w42">
+    <h3>§3-12 · W42 — SSE streaming for the agentic loop (progress, not tokens)</h3>
+    <span class="iq-anchor">files: <code>main.py</code> chat_stream_message, <code>chat_service.py</code> _emit/on_event, <code>tests/test_chat_stream.py</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> Stream route mein queue + worker-thread kyu hai — generator seedha answer_message kyu nahi chala sakta? Trace karo: events kis thread mein PAIDA hote hain, kis thread mein YIELD hote hain, aur <code>_DONE</code> sentinel kya solve karta hai? Worker apna <code>SessionLocal</code> kyu kholta hai, request ka <code>db</code> kyu nahi leta?</p>
+    <p class="iq-hint">Hint: answer_message blocking hai aur events beech mein deta hai — generator ko events TAB chahiye jab wo ho rahe hain, isliye producer (worker thread, events.put) / consumer (generator, events.get) split. _DONE ke bina generator ko pata nahi chalta stream kab band ho (get() hamesha block karega). Session: request session route lifecycle ka hai — worker thread response complete hone ke baad bhi chal sakta tha; apna session = apna lifecycle (telemetry pattern).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Spot the contract</span>
+    <p class="iq-question"><strong>Q2.</strong> Mid-stream error pe HTTP 500 kyu NahI milta — aur fir client kaise jaane ki request fail hui? <code>event: error</code> mein sirf class name kyu, message kyu nahi? Aur <code>X-Accel-Buffering: no</code> kis failure mode ko rokta hai?</p>
+    <p class="iq-hint">Hint: SSE mein status line pehle byte ke saath nikal jaati hai — 200 wapas nahi aata; isliye error EVENT hai, protocol ka hissa, aur client "error ya done ke bina stream band" ko bhi failure maane. Class-name-only = /enrich ka never-leak-raw-message rule — exception text mein internals/PII ho sakte hain. X-Accel-Buffering: nginx-jaise proxies poora response buffer karke SSE ko "sab kuch end mein ek saath" bana dete hain — streaming ka point hi khatm.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> Defend karo: "humne tokens stream NAHI kiye, progress events kiye — aur ye downgrade nahi, design hai." Kaunse DO shipped invariants token-streaming se structurally takrate hain? Fir: agar kal token-streaming karni hi padi (product ask), earned-citations ko kaise bachaoge — event protocol mein kya badlega?</p>
+    <p class="iq-hint">Hint: (1) structured output — reply JSON hai jo poora parse hona chahiye (Instructor); aadhe JSON ka token stream client pe unparseable hai; (2) earned citations/tool-trail final step ke BAAD ground truth se overwrite hote hain — pehle stream kiya hua text aise answer ka hai jiska citation set abhi badal sakta hai. Kal ka design: answer ko plain-text field mein stream karo (partial events), par citations/tools_used SIRF trailing final event mein — "text pehle, claims sirf end mein, aur UI claims ko tab tak pending dikhaye". Yahi OpenAI/Anthropic streaming APIs ka shape hai: deltas + ek terminal message_stop ke baad hi complete metadata.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

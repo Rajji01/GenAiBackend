@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**493 tests** (measured 2026-11-26), no network calls, no API key required — the
+**500 tests** (measured 2026-11-26), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -385,6 +385,21 @@ changepoint. Enrich + chat are versioned; dispute/judge surfaces stay
 `ALTER TABLE` in `db.py` (`_ensure_column`) carries pre-existing dev SQLite
 files over the new column — the smallest honest cousin of the Java track's
 Flyway rule.
+
+## SSE streaming (walk 42) — `POST /chat/{id}/stream`, progress not tokens
+
+The agentic loop takes 1–4 LLM calls; without streaming the client stares at a
+blank connection for the whole budget. The stream carries **progress events**
+(`retrieved` → `tool_call` per execution → `forced_final` → `final` with the
+complete earned ChatReply → `done`) rather than tokens — deliberately: the reply
+is structured output (the whole JSON must parse) and citations are EARNED after
+the final step, so streaming half an answer whose citation set can still change
+would show the user something the system may take back. Real SSE mechanics:
+errors travel **in-band** as an `error` event with a class name only (the 200
+left with the first byte), the worker thread opens its own DB session, a broken
+event consumer can never break the chat, and anti-buffering headers are set.
+Ownership + the user turn are settled before the stream starts, so 401/404 stay
+real status codes.
 
 ## Prediction drift (walk 41) — `GET /ops/drift`, the unannounced-change detector
 

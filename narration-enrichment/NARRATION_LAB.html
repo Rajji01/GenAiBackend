@@ -377,6 +377,7 @@
       <a class="nav-link" href="#walk-w39"><span class="nav-tag">W39</span>Shadow-mode model evaluation</a>
       <a class="nav-link" href="#walk-w40"><span class="nav-tag">W40</span>Prompt versioning — deployable artifacts</a>
       <a class="nav-link" href="#walk-w41"><span class="nav-tag">W41</span>Prediction drift — PSI /ops/drift</a>
+      <a class="nav-link" href="#walk-w42"><span class="nav-tag">W42</span>SSE streaming — the agentic chat</a>
     </div>
 
     <div class="nav-group">
@@ -3937,6 +3938,44 @@ Full suite:                493 passed (was 486)
 Job B deposit:             HLD.md H14 — "design monitoring for an
                            ML/LLM system": the 5-layer pyramid, all
                            shipped (telemetry→versions→drift→shadow→judges)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w42">
+      <div class="day-head">
+        <span class="day-stamp">§3-12 · W42</span>
+        <span class="day-title">SSE streaming — "blank screen nahi, PROGRESS stream karo (tokens nahi)"</span>
+      </div>
+      <span class="day-files">POST /chat/{id}/stream · chat_service +on_event · tests/test_chat_stream.py (6)</span>
+
+      <p style="font-size:14.5px;"><strong>Chat 1–4 LLM calls leta hai</strong> (tool loop + final) — bina streaming
+      ke client pura budget blank connection ghoorta hai. Har real LLM product streams — par YAHAN token streaming
+      deliberately NAHI ki: reply structured output hai (pura JSON parse hona chahiye) aur <strong>citations final
+      step ke BAAD earn hoti hain</strong> — aadha answer stream karna jiska citation set abhi badal sakta hai =
+      user ko wo dikhana jo system wapas le sakta hai. To stream <strong>PROGRESS events</strong> carry karta hai —
+      agentic UI ka asli pattern: <code>retrieved</code> → <code>tool_call</code> (naam+ok, har execution pe) →
+      <code>forced_final</code> (budget khatam) → <code>final</code> (poora earned ChatReply) → <code>done</code>.</p>
+
+      <div class="why-box">
+        <div class="why-label">SSE ki teen asli prod mechanics (sab test-pinned)</div>
+        <p>(1) <strong>Error IN-BAND jaata hai:</strong> pehla byte nikalte hi 200 ja chuka — mid-stream failure
+        status code nahi badal sakta, isliye <code>event: error</code> + sirf class name (raw message kabhi nahi,
+        /enrich rule). (2) <strong>Worker thread apna DB session kholta hai</strong> (telemetry pattern) — request
+        session ka lifecycle route ka hai; ownership + user-turn persist stream shuru hone se PEHLE request session
+        pe, taaki 401/404 proper status codes rahein. (3) <strong>Broken consumer chat nahi tod sakta:</strong>
+        <code>_emit</code> best-effort wrapped hai — exploding event-callback pe bhi answer aata hai. Bonus headers:
+        <code>Cache-Control: no-cache</code> + <code>X-Accel-Buffering: no</code> (proxies streams ko buffer karke
+        bekaar kar dete hain).</p>
+      </div>
+
+      <div class="terminal">tests/test_chat_stream.py — 6 green
+  · retrieved→final→done; turns persisted same as non-stream
+  · tool_call events order mein, final se pehle · 3 tools + budget
+    → forced_final event · error in-band, class-name-only, 200
+  · 401/404 stream se PEHLE · exploding consumer → answer still fine
+Full suite:                500 passed (was 493)
+Job B deposit:             dsa/slidingwindow/LongestUniqueSubstring.java
+                           — pattern #1 template opened (run-verified,
+                           "abba" regression pinned); dsa #8</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

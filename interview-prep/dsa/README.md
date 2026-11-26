@@ -29,7 +29,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 
 | # | Pattern | Repo echo (if any) | Problems solved | Status |
 |---|---|---|---|---|
-| 1 | Two pointers / sliding window | `rate_limiter.py` sliding window | 1 | started (#3 HitCounter) |
+| 1 | Two pointers / sliding window | `rate_limiter.py` sliding window | 2 | started (#3 HitCounter, #8 LongestUniqueSubstring) |
 | 2 | Hashing / frequency map | dedup by event_id (idempotent consumer) | 0 | not started |
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
 | 4 | Stack / monotonic stack | — | 0 | not started |
@@ -51,6 +51,24 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 - ~~**Design an LRU cache, O(1) get+put**~~ ✅ solved 2026-10-25 → see the log below.
 
 ## Solved log (append as problems are done)
+
+**#8 · [2026-11-26] Longest Substring Without Repeating Characters (LC 3)** —
+[`slidingwindow/LongestUniqueSubstring.java`](slidingwindow/LongestUniqueSubstring.java)
+(compiled + self-asserting `main` run green — incl. the "abba" regression)
+- **Pattern:** variable-size sliding window — the pattern-#1 template proper, written out
+  in the file header (admit right → shrink while invalid → measure; the invariant is
+  "window is valid AFTER the while").
+- **Trigger:** "longest/shortest CONTIGUOUS run satisfying a constraint" ⇒ window;
+  variable-size when the constraint is about the window's CONTENTS.
+- **Approach:** `lastSeen[char] → index`; on an in-window repeat, `left = max(left,
+  lastSeen+1)` jumps past the previous occurrence (no char-by-char eviction).
+- **Complexity:** O(n) / O(min(n, alphabet)).
+- **Gotchas pinned by the self-asserts:** (1) `max(left, …)` — a STALE lastSeen behind the
+  window must never move left backward ("abba", "dvdf" both pin it), (2) update lastSeen
+  AFTER the left jump, (3) length is `right - left + 1`, (4) in the shrink-loop variant
+  evict `s[left]`, not `s[right]`.
+- **Repo echoes:** `rate_limiter.py` IS this window over time (evict >60s-old timestamps,
+  then count); `drift.py` = two adjacent windows sliding over `created_at`.
 
 **#1 · [2026-10-25] LRU Cache (O(1) get+put)** — [`design/LRUCache.java`](design/LRUCache.java)
 (compiled + self-asserting `main` run green)

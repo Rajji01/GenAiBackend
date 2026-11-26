@@ -68,7 +68,7 @@ When a pillar file would just duplicate a STUDY entry, **link to it** instead of
 | GenAI | ✅ topic map + LangChain Rosetta + cards (incl. safe change management: shadow + prompt versions, W39–40) + **`GENAI_STUDY.html`** (basics→advanced, 24 cards, diagrams/dry-runs) | solid | 2026-11-26 |
 | HLD | ✅ H1–H14 walkthroughs (H14 LLM-monitoring pyramid 2026-11-26) + all 3 estimation drills (queue-depth, p99, token-cost) | solid | 2026-11-26 |
 | LLD | ✅ pattern catalog + Cards 1–6 (CHM, rate limiter, scheduled jobs, cache, webhook receiver, SOLID) | solid | 2026-11-14 |
-| DSA | ✅ plan + pattern list | **7 solved** (LRU; Top-K Frequent; Hit Counter; Consistent Hash Ring; Bloom Filter; Merge Intervals + Meeting Rooms II; Rotated Search + boundary template — Java, run-verified) | 2026-11-14 |
+| DSA | ✅ plan + pattern list | **8 solved** (LRU; Top-K Frequent; Hit Counter; Consistent Hash Ring; Bloom Filter; Merge Intervals + Meeting Rooms II; Rotated Search + boundary template; Longest Unique Substring + sliding-window template — Java, run-verified) | 2026-11-26 |
 
 The project itself is the evidence base: narration P1–P7 + Hardening (360 tests),
 ticketing Weeks 1–4. Full state in `AGENTS.md` §4.
