@@ -769,8 +769,12 @@ verify, run, deploy."
       health/stats/401-posture×3/docs — **live-verified GREEN against a real
       uvicorn**, incl. a live catch: boot requires `GEMINI_API_KEY` from env —
       this machine's `.env` has it commented out).
-- [ ] **D4** — `P8_DEPLOY.md`: the exact [Rajat] sequence from `terraform apply`
-      to green `verify.sh`, both tracks, P7 AWS-half legs folded in.
+- [x] **D4** — ✅ walk 43: `P8_DEPLOY.md` — the one ordered click-path, three
+      phases by cost/blast-radius (A: narration SQS ≈ free rehearsal →
+      B: ticketing foundation, the NAT/RDS/ALB money meters → C: P7 AWS half,
+      **honestly flagged as design-only, no Terraform exists**), every real-AWS
+      step [Rajat], checks mapped to the H13 ladder, teardown in reverse order
+      of money. Sequences existing files; adds no new Terraform.
 - [ ] **D5** — closeout + the one-paragraph capstone interview story.
 
 ---

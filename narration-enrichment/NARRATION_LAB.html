@@ -378,6 +378,7 @@
       <a class="nav-link" href="#walk-w40"><span class="nav-tag">W40</span>Prompt versioning — deployable artifacts</a>
       <a class="nav-link" href="#walk-w41"><span class="nav-tag">W41</span>Prediction drift — PSI /ops/drift</a>
       <a class="nav-link" href="#walk-w42"><span class="nav-tag">W42</span>SSE streaming — the agentic chat</a>
+      <a class="nav-link" href="#walk-w43"><span class="nav-tag">W43</span>P8 D4 — the deploy sequence</a>
     </div>
 
     <div class="nav-group">
@@ -3976,6 +3977,32 @@ Full suite:                499 passed (was 493)
 Job B deposit:             dsa/slidingwindow/LongestUniqueSubstring.java
                            — pattern #1 template opened (run-verified,
                            "abba" regression pinned); dsa #8</div>
+    </article>
+
+    <article class="card day-card" id="walk-w43">
+      <div class="day-head">
+        <span class="day-stamp">§3-12 · W43</span>
+        <span class="day-title">P8 D4 — deploy sequence: "zero AWS se green verify tak, PAISE ke order mein"</span>
+      </div>
+      <span class="day-files">P8_DEPLOY.md (new) · ROADMAP §3I D4 ✅ · LLD.md Card 7</span>
+
+      <p style="font-size:14.5px;"><strong>Capstone ka D4 — koi naya Terraform nahi, ORDER hai.</strong> Dono tracks
+      ke pehle se authored pieces (narration infra, ticketing Week-4 skeleton, smoke.sh, verify.sh) ko EK click-path
+      mein sequence kiya, teen phases <strong>cost/blast-radius ke order mein:</strong> Phase A = narration SQS
+      (~free — do queues; poora terraform→env→live-drill loop paison ke bina rehearse) → Phase B = ticketing
+      foundation (NAT + RDS Multi-AZ + ALB = teen idle-cost meters — bada landing sirf sasti rehearsal ke BAAD) →
+      Phase C = P7 ka AWS half, <strong>honestly flagged: iska Terraform EXIST hi nahi karta</strong> — design-only,
+      aur use Phase B ke proven landing se pehle likhna "unproven guess ke upar doosra guess" hota. Har real-AWS
+      step [Rajat] (§3-2); har check H13 ladder pe mapped (kya prove karta hai + kya kharch karta hai); teardown
+      paise ke ULTE order mein (ticketing pehle destroy, queues ~free hain rehne do).</p>
+
+      <div class="terminal">P8_DEPLOY.md — §0 cost-aware order · §A SQS leg (15 min,
+  kill-the-worker drill = "operated", not "deployed") · §B Week-4
+  flow (images BEFORE apply — warna crash-loop) · §C green ka
+  matlab per phase · §D Phase C exists nahi, by design · §E teardown
+Job B deposit:             LLD.md Card 7 — Producer–Consumer at 3
+                           shipped altitudes (W42 thread+queue → P8
+                           compose 2-process → P4 SQS), 5 invariants</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

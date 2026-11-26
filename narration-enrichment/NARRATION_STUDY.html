@@ -1732,6 +1732,29 @@
     <p class="iq-hint">Hint: (1) structured output — reply JSON hai jo poora parse hona chahiye (Instructor); aadhe JSON ka token stream client pe unparseable hai; (2) earned citations/tool-trail final step ke BAAD ground truth se overwrite hote hain — pehle stream kiya hua text aise answer ka hai jiska citation set abhi badal sakta hai. Kal ka design: answer ko plain-text field mein stream karo (partial events), par citations/tools_used SIRF trailing final event mein — "text pehle, claims sirf end mein, aur UI claims ko tab tak pending dikhaye". Yahi OpenAI/Anthropic streaming APIs ka shape hai: deltas + ek terminal message_stop ke baad hi complete metadata.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w43">
+    <h3>§3-12 · W43 — P8 D4: the deploy sequence (cost-aware ordering)</h3>
+    <span class="iq-anchor">files: <code>P8_DEPLOY.md</code>, <code>interview-prep/LLD.md</code> Card 7</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Defend the order</span>
+    <p class="iq-question"><strong>Q1.</strong> P8_DEPLOY teen phases ko cost/blast-radius ke order mein kyu rakhta hai — SQS leg pehle, ticketing foundation baad mein? Aur "images BEFORE apply" wali line kya failure mode rokti hai — trace karo kya hota agar ulta kiya?</p>
+    <p class="iq-hint">Hint: SQS ~free + chhota hai — poora terraform→env→live-drill LOOP paison ke bina rehearse hota hai; galti sasti jagah pakdi jaati hai. Ulta order: ECS task-def `<ecr_url>:<git-sha>` point karta hai jo exist nahi karta → tasks ImagePullBackOff-style crash-loop → ALB health-checks fail → service events ka shor, aur RDS/NAT ka meter puri debugging ke dauraan chalta rehta hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Spot the honesty move</span>
+    <p class="iq-question"><strong>Q2.</strong> §D Phase C ke liye doc explicitly kehta hai "iska Terraform EXIST nahi karta" — chup rehne ke bajaye non-existence ko document karna kyu zaroori tha? Aur P7 ke AWS half ko Phase B ke apply hone se PEHLE author na karne ki engineering wajah kya hai?</p>
+    <p class="iq-hint">Hint: deploy doc ka reader missing file ko dhoondhega — "folded in" bolkar file na dena silent trap hai; stated absence = §3-6 honesty. Wajah: P7 half Phase B ke VPC/SG/IAM shapes REUSE karta hai — unproven skeleton ke upar doosra skeleton likhna compounding guess hai; ek baar apply hone ke baad proven shapes pe likhna sasta aur sahi hai.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator (Card 7)</span>
+    <p class="iq-question"><strong>Q3.</strong> Producer–consumer is repo mein TEEN altitudes pe shipped hai (W42 ka thread+queue.Queue, P8-D3 ka 2-process compose, P4 ka SQS). Har altitude pe batao: termination kaise declare hota hai, crash pe work ka owner kaun banta hai, aur backpressure kahan hai? Fir Java mapping: BlockingQueue + poison pill + bounded capacity in teeno se kaise map hota hai?</p>
+    <p class="iq-hint">Hint: termination — sentinel `_DONE` / terminal job state (DONE-DEAD) / terminal state + DLQ; crash-ownership — `finally` sentinel / sweep re-arms stale rows / visibility timeout + CAS ka ek winner; backpressure — (gap: W42 ki queue unbounded, ek request-scoped hai to theek) / 429 backlog valve / SQS khud + valve. Java: `LinkedBlockingQueue(capacity)` = bounded backpressure, poison pill = sentinel, ExecutorService = worker pool — library ke naam ke saath invariants bolo, buzzword nahi.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

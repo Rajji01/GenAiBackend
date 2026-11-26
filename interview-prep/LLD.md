@@ -270,6 +270,34 @@ interface with one impl, no test seam, and no roadmap is ceremony — delete it.
 
 ---
 
+### Card 7 — Producer–Consumer (the queue between two speeds) · [2026-11-26]
+
+**The question shapes:** "implement producer-consumer", "how would you stream progress from
+a blocking operation?", "design a worker pool." One pattern, three shipped altitudes:
+
+| Altitude | Shipped where | Queue | Producer / Consumer |
+|---|---|---|---|
+| **Two threads, one process** | walk 42's SSE route (`main.py` chat_stream) | `queue.Queue` | worker thread runs the agentic loop + `events.put`; the response generator `events.get`s and yields SSE |
+| **Two processes, one box** | compose (P8 D3) | the jobs TABLE (sweep = delivery) | API writes job rows; worker claims by CAS |
+| **Two services, real infra** | P4 SQS + DLQ | `aws_sqs_queue` | API enqueues post-commit; worker long-polls |
+
+**The invariants that make it correct at every altitude (say these, not the buzzword):**
+1. **Unblock the producer from the consumer's speed** — that's the whole point: the SSE
+   generator must not run the loop itself (walk 42), the API must not ingest synchronously (P4).
+2. **Termination is explicit** — in-process it's a sentinel (`_DONE` on the queue: without it
+   the consumer blocks forever); cross-process it's a terminal STATE on the row (DONE/DEAD),
+   never "the queue went quiet".
+3. **Who owns the work on a crash** — in-process: thread dies, sentinel still sent in `finally`;
+   cross-process: visibility timeout returns the message, the CAS decides ONE winner.
+4. **Errors ride the same channel as results** (walk 42's in-band `error` event; P4's FAILED
+   state) — a side-channel error path is the one nobody monitors.
+5. **Backpressure somewhere** — bounded queue / backlog valve (P4's 429 at `ingest_max_backlog`);
+   an unbounded queue turns overload into an OOM three hours later.
+
+**Java mapping for the interview:** `BlockingQueue` + `ExecutorService`; sentinel = poison pill;
+`LinkedBlockingQueue(capacity)` IS the backpressure. The classic wait/notify hand-roll is Card-1
+territory (synchronized + condition) — name it, then say why you'd use the library.
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
