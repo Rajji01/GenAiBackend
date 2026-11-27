@@ -916,6 +916,50 @@ database; you wouldn't let a tool auto-commit inferred code.
 
 ---
 
+### Card 23 — "Design a bulk/batch endpoint" (§3-14 walk 130 — the partial-success contract)
+
+**The question behind the question:** "add a batch version of your API" sounds like a for-loop.
+What's actually being probed is the CONTRACT: what does the caller get when item 7 of 50 fails?
+The repo's `/enrich` batch path shipped every load-bearing answer:
+
+1. **Partial success is the contract, not an accident.** All-or-nothing is right for a money
+   transfer (atomicity is the product); for independent items it's hostage-taking — one bad
+   narration shouldn't torch 49 paid results. So: the response mirrors the request positionally,
+   each item carrying its own result OR its own failure class (`InvalidNarration`), and the HTTP
+   status is 200-with-per-item-outcomes ("207 semantics"). Say the fork out loud: batch-atomic
+   vs batch-independent is a PRODUCT decision, and mixing them (fail some, roll back others) is
+   the only wrong answer.
+2. **Per-item validation runs through the SAME gates as the single door.** Walk 2's caught
+   loophole is the card's war story: single `/enrich` capped narration length via its request
+   model, but batch items never passed through it — 50 oversized items were each a legal paid
+   LLM call. Rule: shared module constants (`MIN/MAX_NARRATION_CHARS`) read by BOTH doors, and
+   the batch judges the NORMALIZED text. Two doors with one gate, or the second door is a hole.
+3. **In-batch dedup before the loop.** N identical lines = 1 LLM call, result replicated to
+   duplicates, response still echoes each item's RAW input, and a `deduped` counter makes the
+   saving observable (walk 1). Identity = the normalized text — same canonical-key move as #9.
+4. **A batch holds ONE admission slot, not N.** Load-shed charges the batch one in-flight slot
+   (H4) — else a 50-item batch counts as 50 users and honest bulk callers get shed first. But
+   the PRICED resource (LLM quota) is still charged per unique item — admission and spend are
+   different meters.
+5. **Know where batch ENDS and a queue begins.** Batch = synchronous, caller waits, bounded
+   count; past that boundary the honest answer is 202 + job rows (P4's async ingest IS the next
+   rung). The boundary question to ask the interviewer: "can the caller hold a connection for
+   the whole batch, and is the batch size bounded by contract?"
+
+**Flagged honestly (and probed in interviews):** per-item idempotency keys don't exist here —
+the `Idempotency-Key` header covers the whole batch body (H3's deliberate no-per-item-keys
+call). Retrying a PARTIALLY failed batch therefore re-sends successes too; dedup absorbs the
+cost but the contract is coarser than Stripe's per-item keys. Name it as the next rung, with
+its cost (a key column per item + a very different replay matrix).
+
+**Trap-Q:** *"why not just let clients call the single endpoint 50 times?"* — they will, and
+50 HTTP round-trips + 50 auth checks + 50 limiter hits is strictly worse for everyone; the
+batch door exists to make the CHEAP parts (transport, auth, admission) amortized while keeping
+the EXPENSIVE part (per-item spend) identical — if your batch endpoint doesn't change that
+cost shape, it's a for-loop with a marketing name.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
