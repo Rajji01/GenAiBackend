@@ -38,7 +38,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock | 3 | started (#12 Islands, #13 topo, #14 multi-source BFS) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | choose/recurse/unchoose = the saga's do/compensate discipline; enumerate-vs-count = the /insights digest-vs-rows split | 1 | started (#20 Combination Sum) |
-| 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 2 | started (#18 Coin Change I+II, #22 House Robber I+II) |
+| 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 3 | started (#18 Coin Change I+II, #22 House Robber I+II, #24 Word Break) |
 | 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 2 | started (#6 Merge Intervals + Meeting Rooms II) |
 | 12 | Greedy | retry budget / load-shed = greedy with an exchange argument; lease claim = monotone reachability | 1 | started (#21 Jump Game I+II) — **ALL 12 PATTERNS NOW OPEN** |
 
@@ -396,3 +396,23 @@ have a run-verified entry**)
 - **Repo bridge (HLD H24):** the trie is the BUILD-time tool, not the query-time one — at real
   QPS you flatten it to precomputed top-K per prefix in a KV store; `wordsWithPrefix(limit)` is
   rung-1 autocomplete, kept to show exactly what H24 precomputes away. 20k-word scale assert.
+
+**#24 · [2026-11-27] Word Break (LC139, DP on prefixes)** — [`dp/WordBreak.java`](dp/WordBreak.java)
+(compiled + self-asserting `main` run green — DP pattern third entry; the blowup PROVEN, not claimed)
+- **Trigger:** "can this string be segmented from a dictionary?" — a decision over all
+  segmentations. The state-design sentence (#22's rule): dp[i] = "can the PREFIX s[0..i) be
+  segmented" — the only thing the future needs from the past is "is this cut reachable?",
+  HOW you reached it is irrelevant → exponential paths collapse into n+1 booleans.
+- **The blowup asserted with a counter:** naive recursion on "a"×22+"b" with {a,aa,aaa} =
+  **900,140 calls** (measured in the main, not quoted from a blog); the DP does ≤ n·maxLen
+  probes for the same answer. Greedy longest-match counter-example KEPT and asserted
+  ("goalspecial"/{goals,go,goal,special} — "goals" strands "pecial"; #21 discipline).
+- **Traps pinned:** dp[0]=true is the SEED (empty prefix), not a hack; inner scan bounded by
+  the LONGEST dict word (O(n²) → O(n·maxLen), earned at a 10k-char assert); Set-not-List for
+  probes (#9's hashing lesson); answer lives at CUTS, not characters.
+- **Named, not built:** LC140 (all segmentations) = enumeration → backtracking (#20's
+  count-vs-enumerate split) with dp[] as the dead-suffix pruner; the #23 trie as the dict
+  probe when the dictionary is huge and prefix-heavy (one forward walk per cut).
+- **Repo echo:** cut positions over a string = chunk boundaries over a document — chunker.py
+  is LICENSED to be greedy (overlap-tolerant), word break is not (exact segmentation): knowing
+  when greedy is licensed is the exchange-argument discipline.
