@@ -398,6 +398,7 @@
       <a class="nav-link" href="#walk-w125"><span class="nav-tag">W125</span>Prompt-version cache bust — W122 ne jo hole khola</a>
       <a class="nav-link" href="#walk-w127"><span class="nav-tag">W127</span>Shadow-runs retention — unbounded table, sweep pe purge</a>
       <a class="nav-link" href="#walk-w128"><span class="nav-tag">W128</span>Embedding backfill — embed-outage ka scar repair lever</a>
+      <a class="nav-link" href="#walk-w131"><span class="nav-tag">W131</span>Embedding quantization — binary/int8 + the oversample dial</a>
     </div>
 
     <div class="nav-group">
@@ -4608,6 +4609,44 @@ Job B deposit:             HLD.md H26 — "design a backfill/
                            reprocessing system" (lazy-vs-batch,
                            query-as-queue, bites, don't-starve-live,
                            invalidate-only-the-derivative trap-Q)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w131">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W131</span>
+        <span class="day-title">Embedding quantization — "32× chhota, par recall ka DIAL tumhara corpus decide karta hai"</span>
+      </div>
+      <span class="day-files">quantization.py (new, pure Python) · eval/run_bench_quantization.py (FREE, seeded) · GENAI.md quantization card</span>
+
+      <p style="font-size:14.5px;"><strong>Net-research walk (§3-14a): 2025 ka production pattern — vector corpus RAM
+      se bada ho jaye to QUANTIZE.</strong> Teen rung, sab pure Python me implement + MEASURE kiye: (1) <strong>int8</strong>
+      — 4× chhota, aur cosine ranking ke liye lagbhag muft kyunki <em>per-vector scale factor cosine me cancel ho
+      jaata hai</em> (dot ko scales wapas chahiye, cosine ko nahi — metric hi shortcut license karta hai); measured
+      recall@10 = <strong>0.972</strong>. (2) <strong>binary</strong> — 1 bit/dim (sign), 32× chhota, similarity = XOR +
+      popcount (Python int ka .bit_count()); RAW measured = <strong>0.306</strong> — akela unusable. (3) <strong>two-stage</strong>
+      — "search on binary, rank on float": binary coarse-scan → k×oversample shortlist → exact cosine rescore
+      (Qdrant/Vespa/Weaviate ka internal pattern).</p>
+
+      <div class="why-box">
+        <div class="why-label">Asli catch — vendor "95%" vs humara measured curve</div>
+        <p>Blogs bolte hain "modest oversampling pe 95%+ recall". Humare seeded clustered corpus (2000×256) pe curve:
+        4× → 0.660, 8× → 0.930, <strong>16× → 1.000</strong> (corpus ka 8% rescore karke). Matlab: <strong>oversample
+        dial corpus-property hai, blog-constant nahi</strong> — course L22 ka uncalibrated-similarity sabak, architecture
+        level pe. Bench isliye seeded + reproducible hai (§3-6: cherry-pick impossible). Dusra catch: bench ne bug-bank
+        #2 ko phir pakda — rag import → Settings → missing key boot-kill; conftest wala placeholder fix bench me bhi.
+        <strong>Honest scope:</strong> rag/cache me WIRE NahI kiya — hundreds of rows pe float scan microseconds hai;
+        trigger named: ~100k+ vectors (symptom pulls the rung — H22 discipline).</p>
+      </div>
+
+      <div class="terminal">uv run python eval/run_bench_quantization.py  (FREE, no key needed)
+  exact float32      1.000   1024 B/vec    1x
+  int8 cosine        0.972    256 B/vec    4x
+  binary RAW         0.306     32 B/vec   32x
+  2-stage: 4x=0.660 · 8x=0.930 · 16x=1.000 (the dial, measured)
+Suite untouched (module unwired by design) — 525/525 stands
+Job B deposit:  GENAI.md quantization-ladder card (GenAI pillar,
+                rotation due) — scale-cancels-in-cosine beat +
+                measure-before-believing close</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

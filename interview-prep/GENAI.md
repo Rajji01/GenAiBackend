@@ -512,3 +512,31 @@ live-caught bug gets a bank entry the walk it happens (walk-29's three catches a
   and tagging them the SAME is a silent quality bug no test catches (the live-proved UBER case,
   P1-W3). Anchor: `rag.embed_text(task_type=...)`. Course twin (+ the Voyage two-vendor beat and
   the MRL not-unit-norm gotcha): [`20_embeddings.md`](../anthropic-course/concepts/20_embeddings.md).
+
+## Embedding quantization — the memory ladder, with the dial the blogs gloss over (walk 131)
+
+**The question:** "your vector corpus outgrew RAM — what now?" The ladder, each rung MEASURED by
+`eval/run_bench_quantization.py` (free, seeded, reproducible — `quantization.py` is the pure-Python
+implementation):
+
+1. **float32** — 4 bytes/dim (256-dim = 1 KiB/vector; 1M vectors ≈ 1 GiB just for the corpus).
+2. **int8** — 4× smaller, and for COSINE ranking it's nearly free: the per-vector scale factor
+   **cancels out of cosine entirely** (cosine(s·a, t·b) = cosine(a,b)) — so int8 codes alone
+   rank, no de-quantization. Measured on the bench: recall@10 = **0.972**. The interview beat:
+   dot products would need the scales back; cosine does not — know WHY your metric licenses the
+   shortcut.
+3. **binary** — 1 bit/dim (sign), 32× smaller, similarity = XOR + popcount. Measured RAW:
+   recall@10 = **0.306** — unusable alone, which is why production never serves stage 1.
+4. **Two-stage** ("search on binary, rank on float" — what Qdrant/Vespa/Weaviate do internally):
+   coarse-scan binary codes, keep k×OVERSAMPLE candidates, rescore just those with exact cosine.
+   **The oversample dial is the design decision**, and it's corpus-dependent — our measured curve:
+   4× → 0.660, 8× → 0.930, **16× → 1.000** (rescoring 8% of the corpus). Vendor blogs quote
+   "95%+ recall at modest oversampling"; on a clustered synthetic corpus it took 16× — **measure
+   on YOUR data before believing a number** (rule 3-6 as an architecture discipline; same lesson
+   as course L22's uncalibrated-absolute-similarity catch).
+
+**Honest scope said out loud:** NOT wired into `rag.py`/the cache — at hundreds of rows the float
+scan is microseconds; the named trigger is ~100k+ vectors (the H23/H26 instinct: build the rung
+when the symptom pulls it, measure before migrating). Quantization-aware embedding models (e.g.
+Voyage's) hold recall better under aggressive schemes — the model choice and the compression
+choice are coupled, not independent.

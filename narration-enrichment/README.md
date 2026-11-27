@@ -565,6 +565,14 @@ under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never 
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
 
+**Embedding quantization bench (walk 131, FREE):** `quantization.py` (int8 — scale cancels in
+cosine so codes alone rank; binary — sign bits + popcount; two-stage binary-scan→exact-rescore)
++ `eval/run_bench_quantization.py` (seeded, no network, no key): measured on a clustered
+2000×256 corpus — int8 recall@10 0.972 at 4× smaller; raw binary 0.306 at 32×; two-stage needs
+**16× oversample for 1.000** here (the dial is a corpus property, not a blog constant).
+Deliberately NOT wired into rag/cache — trigger named at ~100k vectors. Card:
+`interview-prep/GENAI.md` quantization ladder.
+
 **Embedding backfill (walk 128):** rows saved during an embed outage carry `embedding=NULL`
 forever — BM25 finds them, the dense channel and the semantic cache never do. `POST
 /ops/backfill-embeddings?limit=N` (auth; spends embed quota; clamp ≤50; stops on the first

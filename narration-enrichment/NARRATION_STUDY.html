@@ -2255,6 +2255,43 @@
     (narrations NAHI) — sirf wahi derivative backfill karo.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w131">
+    <h3>§3-14 · W131 — Embedding quantization (binary/int8 + two-stage rescore)</h3>
+    <span class="iq-anchor">files: <code>quantization.py</code>, <code>eval/run_bench_quantization.py</code>, <code>interview-prep/GENAI.md</code> quantization card</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the math</span>
+    <p class="iq-question"><strong>Q1.</strong> int8 quantization me har vector apne scale se divide hota hai — fir
+    bhi hum scales STORE nahi karte aur ranking sahi aati hai. Kyu? Aur yahi shortcut DOT-product metric pe kyu
+    toot jaata?</p>
+    <p class="iq-hint">Hint: cosine(s·a, t·b) me s aur t numerator (s·t·a·b) aur denominator (s|a|·t|b|) dono me
+    aate hain → cancel. Dot product me s·t bachta hai — alag vectors ke alag scales ranking corrupt kar dete.
+    Lesson: compression shortcut ka license tumhara METRIC deta hai, scheme nahi.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Read the curve</span>
+    <p class="iq-question"><strong>Q2.</strong> Bench ka measured curve: raw binary 0.306, 4× oversample 0.660,
+    8× 0.930, 16× 1.000. (a) "search on binary, rank on float" me recall kab KHOTA hai, exactly? (b) 16× pe bhi
+    memory win 32× kyu bana rehta hai? (c) vendor blog "4× kaafi" bolta hai — tum interview me kya bologe?</p>
+    <p class="iq-hint">Hint: (a) sirf tab jab true top-k ka koi vector k×oversample shortlist ke BAHAR reh jaaye —
+    rescore exact hai, loss sirf stage-1 filter me. (b) binary codes RAM me rehte hain (32×); float rescore sirf
+    shortlist (160/2000 = 8%) pe — floats disk/cold tier pe reh sakte hain. (c) "oversample corpus-property hai,
+    constant nahi — maine apne corpus pe curve MEASURE kiya, 16× laga" (rule 3-6 as architecture).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the §3-7 discipline</span>
+    <p class="iq-question"><strong>Q3.</strong> Module bana, bench bana, measured — par rag.py/cache me WIRE nahi
+    kiya. Defend karo: ye half-finished kaam kyu nahi hai? Aur bench ne bug-bank #2 ko dubara kaise pakda?</p>
+    <p class="iq-hint">Hint: hundreds of rows pe float scan microseconds — quantized path code+complexity deta,
+    measurable win zero (H22: rung tab jab symptom pull kare; trigger NAMED: ~100k vectors). Built-and-measured
+    ≠ wired-everywhere: estimation-drill discipline. Bug-bank #2: bench imports rag → db → Settings() at import →
+    missing GEMINI_API_KEY boot-kill is machine pe (.env me commented) — fix wahi conftest placeholder, kyunki
+    bench kabhi provider nahi chhoota.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>
