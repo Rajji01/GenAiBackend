@@ -62,6 +62,14 @@ def main() -> int:
         help="'bm25' (free, default) or 'all' (adds dense + hybrid — one live embed call per case)",
     )
     parser.add_argument(
+        "--mmr",
+        action="store_true",
+        help=("walk-137's eval gate: adds a hybrid_mmr row (requires --channels all) "
+              "measuring the SAME production path with RETRIEVAL_MMR toggled on. "
+              "Flip the flag only if this row wins — diversity LOWERS relevance on "
+              "already-clean pools (the 2026 finding), so it must earn itself here."),
+    )
+    parser.add_argument(
         "--rewrite",
         action="store_true",
         help=("walk-51's eval gate, runnable: measure every channel on the RAW query and on "
@@ -100,6 +108,26 @@ def main() -> int:
                 r.id for r in rag.hybrid_find_similar_examples(db, q, _embed_once(q), top_k=K)
             ]
 
+            if args.mmr:
+                # Toggle the real setting around the real call — the gate
+                # measures the production lever, not a reimplementation
+                # (the walk-63 rule). No extra quota: MMR is pure math
+                # over the embed the hybrid row already paid for.
+                def hybrid_mmr(q: str) -> list[int]:
+                    rag._settings.retrieval_mmr = True
+                    try:
+                        return [
+                            r.id for r in rag.hybrid_find_similar_examples(
+                                db, q, _embed_once(q), top_k=K
+                            )
+                        ]
+                    finally:
+                        rag._settings.retrieval_mmr = False
+
+                retrievers["hybrid_mmr"] = hybrid_mmr
+        elif args.mmr:
+            print("(--mmr needs --channels all: MMR requires a live query embedding)")
+
         if args.rewrite:
             # The walk-51 contract, reproduced exactly: the REWRITE feeds the
             # search; a failed rewrite degrades to the original text (so a
@@ -133,6 +161,9 @@ def main() -> int:
             print(f"  [{name}] {c['id']:28} recall={c['recall_at_k']:.2f} rr={c['reciprocal_rank']:.2f}")
     if "dense" not in table:
         print("\n(dense + hybrid skipped — free lexical-only run; add --channels all to spend quota)")
+    if "hybrid_mmr" in table:
+        print("\nmmr gate: compare hybrid vs hybrid_mmr — flip RETRIEVAL_MMR=true only "
+              "if the mmr row WINS; on a clean pool, expect it to lose (that is the point).")
     if any(name.endswith("_rw") for name in table):
         print("\nrewrite gate: compare each channel vs its *_rw twin — flip "
               "CHAT_QUERY_REWRITE=true only if the rewritten rows WIN on this corpus.")

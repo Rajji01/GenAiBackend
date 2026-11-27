@@ -263,3 +263,62 @@ def test_enrich_keeps_real_context_through_an_embed_outage(monkeypatch):
             app.dependency_overrides[get_db] = previous
         else:
             app.dependency_overrides.pop(get_db, None)
+
+
+# --- Walk 137: MMR diversity selection (ships OFF, eval-gated) ------------------
+
+# A ≈ A2 (near-duplicates, cosine ≈ 0.99999), B clearly different but
+# still relevant (rel ≈ 0.70 vs the twins' ≈ 0.98). The query is NOT
+# colinear with A on purpose: a query colinear with the top pick makes
+# redundancy == relevance for every candidate and MMR degenerates to
+# pure relevance — the geometry that exposed λ=0.7 as toothless.
+_Q = [1.0, 0.4, 0.0, 0.0]
+_A = [1.0, 0.2, 0.0, 0.0]
+_A2 = [1.0, 0.19, 0.0, 0.0]
+_B = [0.5, 0.5, 0.6, 0.0]
+
+
+def test_mmr_select_prefers_the_diverse_item_over_the_duplicate():
+    picked = rag.mmr_select(_Q, [(1, _A), (2, _A2), (3, _B)], k=2)
+    assert picked[0] == 1          # most relevant always wins slot 1
+    assert picked[1] == 3          # slot 2: the DIFFERENT item, not the twin
+    # λ=1.0 makes MMR disappear into pure relevance — the twin wins again.
+    assert rag.mmr_select(_Q, [(1, _A), (2, _A2), (3, _B)], k=2, lambda_weight=1.0) == [1, 2]
+
+
+def test_mmr_off_by_default_duplicates_rank_as_before(db_session):
+    r1 = _seed_record(db_session, "UPI/AAA/SWIGGY/order", embedding=_A)
+    r2 = _seed_record(db_session, "UPI/BBB/SWIGGY/order", embedding=_A2)
+    _seed_record(db_session, "NEFT/GYM membership fee", embedding=_B)
+
+    got = rag.hybrid_find_similar_examples(
+        db_session, "swiggy order", _Q, top_k=2, min_similarity=0.0
+    )
+    assert [r.id for r in got] == [r1.id, r2.id]  # the twins, legacy behavior
+
+
+def test_mmr_on_swaps_the_duplicate_for_the_diverse_row(db_session, monkeypatch):
+    monkeypatch.setattr(rag._settings, "retrieval_mmr", True)
+    r1 = _seed_record(db_session, "UPI/AAA/SWIGGY/order", embedding=_A)
+    _seed_record(db_session, "UPI/BBB/SWIGGY/order", embedding=_A2)
+    r3 = _seed_record(db_session, "NEFT/GYM membership fee", embedding=_B)
+
+    got = rag.hybrid_find_similar_examples(
+        db_session, "swiggy order", _Q, top_k=2, min_similarity=0.0
+    )
+    assert [r.id for r in got] == [r1.id, r3.id]  # twin evicted, diverse row in
+
+
+def test_mmr_mixed_pool_falls_back_to_legacy_keeping_resurrected_rows(db_session, monkeypatch):
+    """A BM25-resurrected row (embedding=None) in the pool disables MMR
+    wholesale — silently dropping the unjudgeable row would undo the
+    outage-resurrection story, and outage recovery is the worst moment
+    to change ranking behavior."""
+    monkeypatch.setattr(rag._settings, "retrieval_mmr", True)
+    _seed_record(db_session, "UPI/AAA/SWIGGY/order", embedding=_A)
+    resurrected = _seed_record(db_session, "UPI/outage SWIGGY refund", embedding=None)
+
+    got = rag.hybrid_find_similar_examples(
+        db_session, "swiggy refund", _Q, top_k=2, min_similarity=0.0
+    )
+    assert resurrected.id in [r.id for r in got]

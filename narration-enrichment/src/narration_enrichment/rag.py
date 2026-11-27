@@ -194,6 +194,59 @@ def retrieve_policy_chunks(
 # blind-spot fix.
 
 
+# ---------------------------------------------------------------------------
+# Walk 137 — MMR diversity selection (ships OFF, eval-gated)
+# ---------------------------------------------------------------------------
+# Cosine top-k over-selects near-duplicates: five "UPI/.../Swiggy" rows
+# crowd out the one differently-shaped example that would actually teach
+# the model something (the recurring-payee corpus makes this REAL here —
+# a frequent merchant's history is dozens of near-identical narrations).
+# MMR (maximal marginal relevance) greedily picks items balancing query
+# relevance against similarity to what's already picked:
+#     score(d) = λ·sim(q,d) − (1−λ)·max_{s∈selected} sim(d,s)
+# THE HONEST CAVEAT (why the flag defaults OFF): a 2026 controlled study
+# found classical diversifiers LOWER relevance on already-clean pools —
+# diversity is a property your corpus earns, not a free win. Flip
+# RETRIEVAL_MMR only after eval/run_eval_retrieval.py --mmr shows the
+# recall win on THIS corpus (the walk-51/63 eval-gated-adoption posture).
+
+# λ=0.5 (the classic MMR paper's balanced setting, LangChain's default) —
+# NOT 0.7, and that was measured, not guessed: at 0.7 an exact duplicate
+# of an already-picked item scores 0.7s − 0.3·1.0, which still BEATS a
+# moderately-relevant novel item for any realistic s — the diversifier
+# that never diversifies. At 0.5 a true twin goes negative (0.5s − 0.5)
+# and genuinely novel candidates win the slot.
+MMR_LAMBDA = 0.5       # 1.0 = pure relevance (MMR disappears); 0.0 = pure novelty
+MMR_POOL_FACTOR = 3    # MMR selects top_k from a pool of top_k × this
+
+
+def mmr_select(
+    query_embedding: list[float],
+    candidates: list[tuple[int, list[float]]],
+    k: int,
+    lambda_weight: float = MMR_LAMBDA,
+) -> list[int]:
+    """Greedy MMR over (id, embedding) candidates; returns ids in
+    selection order. Pure arithmetic — no DB, no model."""
+    remaining = {
+        cid: (emb, cosine_similarity(query_embedding, emb)) for cid, emb in candidates
+    }
+    selected: list[int] = []
+    selected_embs: list[list[float]] = []
+    while remaining and len(selected) < k:
+        best_id, best_score = None, None
+        for cid, (emb, relevance) in remaining.items():
+            redundancy = max(
+                (cosine_similarity(emb, s) for s in selected_embs), default=0.0
+            )
+            score = lambda_weight * relevance - (1.0 - lambda_weight) * redundancy
+            if best_score is None or score > best_score:
+                best_id, best_score = cid, score
+        selected.append(best_id)
+        selected_embs.append(remaining.pop(best_id)[0])
+    return selected
+
+
 def _hybrid_rank(dense_ranked_ids, lexical_ranked_ids, top_k):
     from narration_enrichment.bm25 import rrf_fuse
 
@@ -230,6 +283,38 @@ def hybrid_find_similar_examples(
         ]
         scored.sort(key=lambda pair: pair[0], reverse=True)
         lexical_ranked = [rid for _s, rid in scored[:top_k]]
+
+    # Walk 137 — optional MMR diversity pass over a wider fused pool.
+    # Requirements to engage: the flag, a live query embedding (novelty
+    # is measured in embedding space), AND every pool row carrying an
+    # embedding — a mixed pool (BM25-resurrected outage rows) falls back
+    # to the legacy ranking wholesale, because silently dropping an
+    # unjudgeable row would undo the resurrection story, and outage
+    # recovery is the worst moment to change ranking behavior.
+    if _settings.retrieval_mmr and query_embedding is not None:
+        # The dense arm must also see the wider pool, or RRF would feed
+        # MMR only dense-rank ≤ top_k candidates.
+        wide_dense = [
+            r.id for r in find_similar_examples(
+                db, query_embedding,
+                top_k=top_k * MMR_POOL_FACTOR, min_similarity=min_similarity,
+            )
+        ]
+        wide_lexical: list[int] = []
+        if lexical_candidates:
+            wide_lexical = [rid for _s, rid in scored[: top_k * MMR_POOL_FACTOR]]
+        pool = [
+            by_id[rid]
+            for rid, _score in _hybrid_rank(wide_dense, wide_lexical, top_k * MMR_POOL_FACTOR)
+        ]
+        if pool and all(r.embedding is not None for r in pool):
+            picked = mmr_select(
+                query_embedding,
+                [(r.id, json.loads(r.embedding)) for r in pool],
+                k=top_k,
+            )
+            return [by_id[rid] for rid in picked]
+        logger.info("mmr_skipped_mixed_pool pool=%d", len(pool))
 
     return [by_id[rid] for rid, _score in _hybrid_rank(dense_ranked, lexical_ranked, top_k)]
 

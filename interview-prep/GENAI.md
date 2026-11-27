@@ -571,3 +571,39 @@ scan is microseconds; the named trigger is ~100k+ vectors (the H23/H26 instinct:
 when the symptom pulls it, measure before migrating). Quantization-aware embedding models (e.g.
 Voyage's) hold recall better under aggressive schemes — the model choice and the compression
 choice are coupled, not independent.
+
+## Diversity vs relevance — MMR and the reranking-stage ladder (walk 137; shipped OFF, eval-gated)
+
+**The failure cosine top-k can't see:** it scores each candidate against the query
+INDEPENDENTLY, so a redundant corpus returns five near-identical rows — in this repo literally:
+a recurring payee's history is dozens of "UPI/.../SWIGGY/..." narrations, and all three evidence
+slots go to clones of one example while the differently-shaped case that would actually teach
+the model something sits at rank 4. Context slots are a budget (walk 78); spending three on one
+fact is paying triple for one token of signal.
+
+**MMR (maximal marginal relevance), the classic fix (shipped — `rag.mmr_select`):** greedy
+selection, `score(d) = λ·sim(q,d) − (1−λ)·max_{s∈selected} sim(d,s)` — relevance minus
+similarity-to-what-you-already-picked. Two beats interviewers probe:
+- **λ is not a decoration.** We caught λ=0.7 being toothless IN THE MATH before shipping: an
+  exact duplicate of a picked item scores `0.7s − 0.3`, which beats a moderately-relevant novel
+  candidate for any realistic s — a diversifier that never diversifies. λ=0.5 (the original
+  paper's balanced setting) makes a true twin go NEGATIVE. Also the degenerate geometry: a query
+  colinear with the top pick makes redundancy ≡ relevance and MMR collapses into plain top-k —
+  both pinned in tests, not prose.
+- **Ships OFF for a measured reason, not caution:** a 2026 controlled study found classical
+  diversifiers LOWER relevance on already-clean pools — diversity is a property your corpus has
+  to earn. The gate is runnable: `eval/run_eval_retrieval.py --channels all --mmr` measures
+  hybrid vs hybrid_mmr on the golden set via the REAL production path (the walk-63 rule), and
+  the runner itself prints "expect mmr to lose on a clean pool — that is the point."
+
+**The stage ladder (where MMR sits):** retrieval (bi-encoder/BM25/hybrid, cheap, recall-oriented)
+→ **MMR** (pure arithmetic over embeddings you already have — zero model calls, diversity)
+→ cross-encoder/LLM reranker (precision, a model call per candidate — the named NEXT rung,
+quota-gated). MMR is "a diversity-aware stage you get for free BEFORE paying for a reranker."
+Edge honesty: a pool containing embedding-less rows (saved during an embed outage, resurrected
+by BM25) disables MMR wholesale rather than silently dropping the unjudgeable row — outage
+recovery is the worst moment to change ranking behavior.
+
+**One-liner:** *"top-k asks 'how close is each doc to the query'; MMR asks 'what does each doc
+add that I don't already have' — and whether your corpus needs the second question is an eval
+result, not a default."*

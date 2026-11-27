@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**547 tests** (measured 2026-11-28), no network calls, no API key required — the
+**551 tests** (measured 2026-11-28), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -564,6 +564,17 @@ category is a large-but-finite signal instead of a crash, and either window
 under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
+
+**MMR diversity selection (walk 137, ships OFF, FREE when on):** cosine top-k scores each
+candidate independently, so a recurring payee's dozens of near-identical narrations crowd all
+three evidence slots with clones of one fact. `rag.mmr_select` (pure math, zero model calls)
+greedily picks by `λ·relevance − (1−λ)·max-sim-to-already-picked`; wired into evidence retrieval
+behind `RETRIEVAL_MMR` (default false — a 2026 controlled study shows diversifiers LOWER
+relevance on already-clean pools, so the flag must earn itself). λ=0.5, and that was measured:
+at 0.7 an exact duplicate still beats a novel candidate (0.7s−0.3) — the diversifier that never
+diversifies. The gate is runnable: `eval/run_eval_retrieval.py --channels all --mmr` measures
+hybrid vs hybrid_mmr through the real production path. A pool containing embedding-less
+(outage-resurrected) rows skips MMR wholesale — never silently drops the unjudgeable row.
 
 **merchant_evidence — the anti-fabrication contract (walk 136, FREE):** a required `merchant`
 field is an ORDER to produce one — on a merchant-less narration the model INVENTS a name

@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     # that rides the prompt ABOVE the recent-turns block, so a fact
     # from message #1 survives message #30 without resending 30 turns.
     chat_memory_summarize: bool = False
+    # §3-14 walk 137 — MMR diversity pass on evidence retrieval. OFF by
+    # default for a MEASURED reason, not just Card-8 caution: diversity
+    # rerankers lower relevance on already-clean pools (2026 controlled
+    # study) — flip only after eval/run_eval_retrieval.py --mmr shows
+    # the win on this corpus. Zero LLM cost either way (pure math).
+    retrieval_mmr: bool = False
     # §3-14 walk 52 — closes H3's flagged "no TTL (product call)" with the
     # Card-8 default: 0 = disabled = the shipped-since-H3 behavior (keys
     # replay forever). >0 = the sweep purges keys older than this many

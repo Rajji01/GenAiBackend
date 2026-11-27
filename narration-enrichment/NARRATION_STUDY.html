@@ -2493,6 +2493,47 @@
     dono chahiye — akela koi kaafi nahi.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w137">
+    <h3>§3-14 · W137 — MMR diversity selection (eval-gated, ships OFF)</h3>
+    <span class="iq-anchor">files: <code>rag.mmr_select</code>, <code>config.RETRIEVAL_MMR</code>, <code>eval/run_eval_retrieval.py --mmr</code>, <code>interview-prep/GENAI.md</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Dry-run the formula</span>
+    <p class="iq-question"><strong>Q1.</strong> λ=0.5, slot 1 me A select ho chuka. Candidates: A2 (rel 0.98,
+    sim-to-A 0.9999) aur B (rel 0.70, sim-to-A 0.63). Dono ke MMR scores niklo aur batao kaun jeeta. Fir λ=0.7 pe
+    wahi arithmetic — kya badla, aur isi se humne shipped default kyu 0.5 rakha?</p>
+    <p class="iq-hint">Hint: λ=0.5 → A2: 0.5·0.98−0.5·0.9999 = −0.01; B: 0.35−0.315 = +0.035 → B jeeta (twin
+    negative!). λ=0.7 → A2: 0.686−0.3 = 0.386; B: 0.49−0.189 = 0.301 → TWIN jeeta = diversifier jo diversify
+    nahi karta. Ship se pehle math me pakda — "default constant bhi ek measured decision hai" (W131 ka
+    oversample-dial beat, λ pe).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The degenerate geometry + mixed pool</span>
+    <p class="iq-question"><strong>Q2.</strong> (a) Query top-pick se COLINEAR ho to MMR plain top-k kyu ban jaata
+    hai? (b) Pool me ek embedding=None row (embed-outage me saved, BM25 se resurrected) aa jaaye to design MMR
+    wholesale skip karta hai — row ko silently drop karne ki jagah. Dono ka why.</p>
+    <p class="iq-hint">Hint: (a) A ∥ Q ho to har candidate ka sim(X, A) = sim(X, Q) = relevance → score =
+    (2λ−1)·rel + const-shape → ranking = pure relevance, novelty term ka koi kaam nahi. (b) None-embedding row ki
+    redundancy/relevance judge hi nahi ho sakti; drop karna = P7 ka resurrection story undo (outage row dense se
+    pehle hi invisible thi, ab BM25 se bhi gayab?!) — aur outage recovery ranking badalne ki sabse buri timing hai.
+    W134 ka unknown-never-fake, ranking me.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the stage ladder + eval-gated adoption</span>
+    <p class="iq-question"><strong>Q3.</strong> Retrieval-quality stages ka ladder batao (bi-encoder/hybrid → MMR →
+    cross-encoder reranker) — har stage ka cost aur kya improve karta hai. MMR FREE hai, deterministic hai — to bhi
+    OFF kyu ship hua? "Free cheez default ON hona chahiye" argument ka jawab, aur gate command kya hai?</p>
+    <p class="iq-hint">Hint: ladder = recall (cheap, per-doc independent) → diversity (pure math, zero calls — set
+    quality) → precision (model call per candidate, quota). OFF kyu: cost sirf compute nahi hota — BEHAVIOR change
+    bhi cost hai; 2026 study: clean pools pe diversifiers relevance girate hain = free cheez bhi answers kharab kar
+    sakti hai. "Measure before believing" (W131) + eval-gated adoption (W51/63): <code>uv run python
+    eval/run_eval_retrieval.py --channels all --mmr</code> → hybrid_mmr row jeete to hi RETRIEVAL_MMR=true. Runner
+    khud print karta hai: clean pool pe mmr ka haarna hi point hai.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

@@ -404,6 +404,7 @@
       <a class="nav-link" href="#walk-w134"><span class="nav-tag">W134</span>Retrieval sufficiency gate — selective answering</a>
       <a class="nav-link" href="#walk-w135"><span class="nav-tag">W135</span>Rolling memory summary — eviction ladder rung 2</a>
       <a class="nav-link" href="#walk-w136"><span class="nav-tag">W136</span>merchant_evidence — schema-induced fabrication ka tod</a>
+      <a class="nav-link" href="#walk-w137"><span class="nav-tag">W137</span>MMR diversity — duplicate evidence ka eval-gated tod</a>
     </div>
 
     <div class="nav-group">
@@ -4840,6 +4841,42 @@ Job B deposit:             DSA #25 — LC435 Non-overlapping Intervals
 Full suite:                547 passed (was 541)
 Job B deposit:             LLD.md Card 24 — the unreliable-extractor
                            contract (schema as incentive design)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w137">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W137</span>
+        <span class="day-title">MMR diversity selection — "ye doc kya NAYA laata hai" wala sawal, eval-gated</span>
+      </div>
+      <span class="day-files">rag.mmr_select + MMR_LAMBDA=0.5 · RETRIEVAL_MMR=false · eval --mmr gate · GENAI.md diversity card · test_hybrid_retrieval 12→16</span>
+
+      <p style="font-size:14.5px;"><strong>Cosine top-k ka blind spot:</strong> har candidate ko query ke against
+      AKELE score karta hai — redundant corpus pe paanch near-identical rows lautata hai. Yahan ye LITERAL hai:
+      recurring payee ki history = dozens of "UPI/.../SWIGGY/..." — teeno evidence slots ek hi fact ke clones kha
+      jaate hain, aur differently-shaped example rank 4 pe baitha reh jaata hai. <strong>MMR:</strong> greedy pick,
+      <code>λ·rel − (1−λ)·max-sim-to-picked</code> — "kitna relevant" MINUS "jo already uthaya usse kitna same".
+      Pure math, zero model calls — reranker se PEHLE ki free diversity stage.</p>
+
+      <div class="why-box">
+        <div class="why-label">Do measured beats — λ toothless tha, aur OFF default earned hai</div>
+        <p><strong>(1) λ=0.7 kaam hi nahi karta tha</strong> — math me pakda (ship se pehle): exact duplicate ka
+        score 0.7s−0.3 kisi bhi realistic s pe novel candidate ko HARA deta hai = diversifier jo kabhi diversify
+        nahi karta; λ=0.5 (original paper ka setting) pe true twin NEGATIVE ho jaata hai. Degenerate geometry bhi
+        pinned: query top-pick se colinear ho to redundancy ≡ relevance → MMR plain top-k ban jaata hai.
+        <strong>(2) OFF by default MEASURED reason se:</strong> 2026 controlled study — clean pools pe classical
+        diversifiers relevance GIRATE hain. Gate runnable: <code>eval --channels all --mmr</code> hybrid vs
+        hybrid_mmr REAL production path se maapta hai (walk-63 rule). Mixed pool (embedding=None resurrected row)
+        → MMR wholesale skip — outage recovery me ranking behavior badalna sabse buri timing hai.</p>
+      </div>
+
+      <div class="terminal">tests/test_hybrid_retrieval.py — 12 → 16 green
+  · mmr_select: twin evicted, diverse row in; λ=1.0 → pure relevance
+  · flag OFF default → legacy ranking byte-identical
+  · flag ON end-to-end → duplicate swapped for the diverse row
+  · mixed pool → legacy fallback, resurrected row KEPT
+Full suite:                551 passed (was 547)
+Job B deposit:             GENAI.md — diversity-vs-relevance card
+                           (the reranking-stage ladder + the λ math)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">
