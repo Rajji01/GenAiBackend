@@ -939,6 +939,29 @@ def purge_expired_idempotency_keys(
     return purged
 
 
+def purge_old_shadow_runs(
+    db: Session, *, retention_days: float, now: datetime | None = None
+) -> int:
+    """Walk 127 — shadow_runs retention, walk-52's sibling. The table grows
+    one row per sampled /enrich while SHADOW_MODEL is set and NOTHING ever
+    deletes it; the rollup (/ops/shadow) only reads today anyway. One bulk
+    DELETE older than the cutoff; returns the count for the sweep's action
+    log. Unlike the idempotency TTL this changes NO request semantics —
+    it's pure storage hygiene on an observability table — but it still
+    ships opt-in (0 = keep forever) because deleting experiment history
+    is the operator's call, not a default. Caller guards retention_days > 0."""
+    current = now or datetime.now(timezone.utc)
+    cutoff = current - timedelta(days=retention_days)
+    cutoff_naive = cutoff.replace(tzinfo=None)  # SQLite stores naive datetimes
+    purged = (
+        db.query(ShadowRun)
+        .filter(ShadowRun.created_at < cutoff_naive)
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return purged
+
+
 def get_idempotency_record(db: Session, key: str) -> IdempotencyKey | None:
     return db.query(IdempotencyKey).filter(IdempotencyKey.key == key).one_or_none()
 

@@ -565,6 +565,11 @@ under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never 
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
 
+**Retention (walk 127):** `shadow_runs` grows one row per sampled run and nothing deleted it —
+`SHADOW_RETENTION_DAYS` (default 0 = keep forever) now purges old rows on the worker sweep
+(walk-52's piggyback pattern, no new scheduler). Opt-in because deleting experiment history is
+an audit decision; the full what-do-you-keep answer is `interview-prep/FDE.md` S15.
+
 **Operator hand-off (walk 124):** both surfaces are wired into the leave-behinds —
 `RUNBOOK.md` rows 12–13 (model-flip decision + drift triage, incl. `verdict: null ≠ stable`),
 `DEMO.md`'s free "how would you upgrade the model under us?" beat, and two FREE Postman

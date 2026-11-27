@@ -629,6 +629,34 @@ releases). The ladder, each rung anchored to shipped code:
 traffic, the flip is one env var, and the rollback is the same var — nobody finds out the hard
 way." Google-FDE framing: this ladder IS what "productionizing Gemini at a customer" means.
 
+### S15 — "what does your platform retain, and for how long?" (walk 127 — the retention inventory)
+
+Compliance asks this in week one, usually right after the S7 security review. The losing answer
+is "whatever the database holds"; the winning answer is an INVENTORY — every stored table, what's
+in it, why it exists, how long it lives, and which lever changes that. This platform can read its
+own answer off the code:
+
+| What | Contains | Why kept | Lifetime + lever |
+|---|---|---|---|
+| `enrichment_records` | redacted narration + classification + embedding + prompt_version | the product (RAG corpus, insights, cache source) | indefinite BY DESIGN — it IS the customer's data asset; deletion = their data-ownership request, not a TTL |
+| `idempotency_keys` | request hash + stored 200 bytes | replay safety | forever by default; `IDEMPOTENCY_TTL_HOURS` (walk 52) — expiring one CHANGES semantics (replay becomes fresh request), so it's their call with the Stripe-24h precedent named |
+| `shadow_runs` | redacted narration + two models' answers | model-rollout evidence | forever by default; `SHADOW_RETENTION_DAYS` (walk 127) — pure observability, no semantics change, still opt-in because deleting EXPERIMENT HISTORY is an audit decision |
+| `llm_calls` | tokens/latency/outcome + (model, prompt_version) — **no narration text** | billing + bisect trail | indefinite and cheap (a few floats/row); the row deliberately holds no payload so retention is a non-event |
+| `chat_sessions/turns`, `disputes`, `agent_steps`, `tool_invocations`, `webhook/audit` rows | conversation + decision audit | the audit trail IS the product's trust story | indefinite — an audit log with a quiet TTL isn't an audit log; redaction happens BEFORE storage, so what's kept is already clean |
+
+**The three beats that sell it:** (1) **PII is handled at the DOOR, not at deletion time** —
+redaction before the LLM, the embedding, the cache key, the row, and the logs means retention
+debates are about clean data, never about "we must purge the card numbers" (there are none).
+(2) **Retention levers ship opt-OFF with their semantics named** — expiring idempotency keys
+changes replay behavior; expiring shadow runs deletes rollout evidence; both are the customer's
+informed call, not a default we chose for them. (3) **The honest gap, said unprompted:** no
+per-record right-to-be-forgotten endpoint exists — a subject-erasure request today is a manual
+DELETE with a named owner; if their regulator needs it as a product feature, that's a real
+backlog item with a trigger, not a hidden hole.
+
+**One-liner:** *"I can tell you every table, every lifetime, and every lever — and the two
+places where changing the lifetime changes behavior, because those are the ones that bite."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**

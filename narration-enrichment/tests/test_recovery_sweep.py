@@ -189,6 +189,7 @@ def test_sweep_on_healthy_state_does_nothing(db):
         "requeued_failed": 0,
         "dead_at_budget": 0,
         "purged_idempotency_keys": 0,  # walk 52: present, zero at default TTL
+        "purged_shadow_runs": 0,       # walk 127: present, zero at default retention
     }
     assert queue.depth() == 0
 
@@ -342,3 +343,63 @@ def test_ttl_purges_old_keys_and_keeps_fresh_ones(db):
     assert actions["purged_idempotency_keys"] == 1
     remaining = [r.key for r in db.query(IdempotencyKey).all()]
     assert remaining == ["fresh"]
+
+
+# --- walk 127: shadow_runs retention (walk-52's sibling) ----------------------
+
+
+def _seed_shadow_run(db, narration: str, *, age_days: float):
+    from narration_enrichment.db import ShadowRun
+
+    db.add(ShadowRun(
+        narration=narration, primary_model="p", shadow_model="s",
+        primary_category="food_delivery", primary_transaction_type="UPI",
+        primary_confidence=0.9, outcome="ok",
+        created_at=(NOW - timedelta(days=age_days)).replace(tzinfo=None),
+    ))
+    db.commit()
+
+
+def _clean_shadow_runs(db):
+    from narration_enrichment.db import ShadowRun
+
+    db.query(ShadowRun).delete(synchronize_session=False)
+    db.commit()
+
+
+def test_shadow_retention_zero_default_purges_nothing(db):
+    from narration_enrichment.db import ShadowRun
+
+    _clean_shadow_runs(db)
+    _seed_shadow_run(db, "ancient run", age_days=365)
+    queue = InMemoryJobQueue()
+
+    actions = _sweep(db, queue)  # no shadow_retention_days arg = default 0
+
+    # Keep-forever is the shipped-since-walk-121 behavior; deleting
+    # experiment history is the operator's opt-in, never a default (Card 8).
+    assert actions["purged_shadow_runs"] == 0
+    assert db.query(ShadowRun).count() == 1
+
+
+def test_shadow_retention_purges_old_keeps_fresh(db):
+    from narration_enrichment.db import ShadowRun
+
+    _clean_shadow_runs(db)
+    _seed_shadow_run(db, "old run", age_days=31)
+    _seed_shadow_run(db, "fresh run", age_days=1)
+    queue = InMemoryJobQueue()
+
+    actions = run_sweep(
+        db,
+        queue,
+        stale_queued_seconds=STALE_QUEUED,
+        stale_processing_seconds=STALE_PROCESSING,
+        max_attempts=MAX_ATTEMPTS,
+        now=NOW,
+        shadow_retention_days=30.0,
+    )
+
+    assert actions["purged_shadow_runs"] == 1
+    remaining = [r.narration for r in db.query(ShadowRun).all()]
+    assert remaining == ["fresh run"]

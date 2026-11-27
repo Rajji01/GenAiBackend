@@ -150,6 +150,11 @@ class Settings(BaseSettings):
     # experiment must stay smaller than the product.
     shadow_daily_cap: int = 10
 
+    # Walk 127 — shadow_runs retention (days), purged by the worker sweep.
+    # 0 (default) = keep forever (the shipped-since-walk-121 behavior);
+    # the operator opts into deleting experiment history, never a default.
+    shadow_retention_days: float = 0.0
+
     # Walk 41 — prediction-drift monitor (GET /ops/drift). Baseline =
     # this many days ending where the current 24h window begins. Below
     # min rows in EITHER window the verdict is None — "insufficient

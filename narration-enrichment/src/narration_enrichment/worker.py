@@ -183,6 +183,7 @@ def run_sweep(
     max_attempts: int,
     now: datetime | None = None,
     idempotency_ttl_hours: float = 0.0,
+    shadow_retention_days: float = 0.0,
 ) -> dict[str, int]:
     """P4 Day 5 — the recovery decision tree (P4_DESIGN.md §10c), the
     Python edition of ticketing's BookingRecoveryService. Repairs the
@@ -212,6 +213,7 @@ def run_sweep(
         "requeued_failed": 0,
         "dead_at_budget": 0,
         "purged_idempotency_keys": 0,
+        "purged_shadow_runs": 0,
     }
 
     # Walk 52 — the H3 idempotency-key TTL, piggybacked on the sweep the
@@ -223,6 +225,17 @@ def run_sweep(
 
         actions["purged_idempotency_keys"] = purge_expired_idempotency_keys(
             db, ttl_hours=idempotency_ttl_hours, now=now
+        )
+
+    # Walk 127 — shadow_runs retention, same piggyback (no new scheduler,
+    # §3-7). Pure storage hygiene on an observability table (no request
+    # semantics change), still opt-in: deleting experiment history is the
+    # operator's call. 0 (default) = keep forever.
+    if shadow_retention_days > 0:
+        from narration_enrichment.db import purge_old_shadow_runs
+
+        actions["purged_shadow_runs"] = purge_old_shadow_runs(
+            db, retention_days=shadow_retention_days, now=now
         )
 
     for job in list_ingest_jobs_by_status(db, JOB_QUEUED):
@@ -253,10 +266,11 @@ def run_sweep(
     if any(actions.values()):
         logger.info(
             "sweep_actions requeued_stale_queued=%d failed_stale_processing=%d "
-            "requeued_failed=%d dead_at_budget=%d purged_idempotency_keys=%d",
+            "requeued_failed=%d dead_at_budget=%d purged_idempotency_keys=%d "
+            "purged_shadow_runs=%d",
             actions["requeued_stale_queued"], actions["failed_stale_processing"],
             actions["requeued_failed"], actions["dead_at_budget"],
-            actions["purged_idempotency_keys"],
+            actions["purged_idempotency_keys"], actions["purged_shadow_runs"],
         )
     return actions
 
@@ -309,6 +323,7 @@ def run_forever(
     sweep_stale_queued_seconds: float,
     sweep_stale_processing_seconds: float,
     idempotency_ttl_hours: float = 0.0,
+    shadow_retention_days: float = 0.0,
     session_factory=SessionLocal,
     shutdown: threading.Event | None = None,
 ) -> None:
@@ -327,6 +342,7 @@ def run_forever(
                     stale_processing_seconds=sweep_stale_processing_seconds,
                     max_attempts=max_attempts,
                     idempotency_ttl_hours=idempotency_ttl_hours,
+                    shadow_retention_days=shadow_retention_days,
                 )
                 last_sweep = time.monotonic()
             handled = run_once(
@@ -365,6 +381,7 @@ def main() -> None:  # pragma: no cover - thin process wrapper over run_forever
         sweep_stale_queued_seconds=settings.sweep_stale_queued_seconds,
         sweep_stale_processing_seconds=settings.sweep_stale_processing_seconds,
         idempotency_ttl_hours=settings.idempotency_ttl_hours,
+        shadow_retention_days=settings.shadow_retention_days,
     )
 
 

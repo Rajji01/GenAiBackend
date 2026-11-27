@@ -2175,6 +2175,45 @@
     column drop karne se naya-likha data bhi jaata.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w127">
+    <h3>§3-14 · W127 — Shadow-runs retention (the unbounded-table class) + FDE S15</h3>
+    <span class="iq-anchor">files: <code>db.purge_old_shadow_runs</code>, <code>worker.run_sweep</code>, <code>interview-prep/FDE.md</code> S15</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Spot the pattern</span>
+    <p class="iq-question"><strong>Q1.</strong> Purge worker ke sweep pe piggyback kyu hua, apna scheduler kyu nahi?
+    Aur walk-52 (idempotency TTL) aur walk-127 (shadow retention) dono opt-in hain, par REASONS alag hain — dono
+    batao.</p>
+    <p class="iq-hint">Hint: §3-7 — ek aur scheduler = ek aur single-instance problem + lease + config; sweep
+    pehle se har interval DB pe hai, ek aur bulk DELETE free ride hai. Opt-in reasons: walk-52 SEMANTICS badalta
+    hai (expired key pe replay fresh request ban jaata hai — Stripe 24h contract), walk-127 sirf storage hai par
+    EXPERIMENT HISTORY audit evidence hai — dono me decision operator ka, default hamara nahi (Card 8).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the catch</span>
+    <p class="iq-question"><strong>Q2.</strong> Test seed pehli baar me <code>NOT NULL constraint failed:
+    shadow_runs.outcome</code> pe gira. Ye constraint design me kyu hai — outcome nullable kyu NAHI jab
+    shadow_category/confidence nullable HAIN?</p>
+    <p class="iq-hint">Hint: shadow columns nullable isliye ki FAILED candidate call bhi ek RESULT hai (uske paas
+    category nahi hoti) — par outcome hi batata hai ye row KYA hai (ok/error): wo kabhi unknown nahi ho sakta.
+    Error-row ≠ missing-row = /ops/shadow ke errors-count ki ground truth.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the retention inventory (S15)</span>
+    <p class="iq-question"><strong>Q3.</strong> Compliance poochta hai "what do you retain and for how long?" —
+    S15 ka winning answer INVENTORY kyu hai, ek global TTL kyu nahi? Teen beats: PII-at-the-door ka retention
+    debates pe effect; "levers opt-OFF with semantics named" ka matlab; aur jo gap khud bolna chahiye.</p>
+    <p class="iq-hint">Hint: tables ke PURPOSES alag hain — product data (enrichments) vs replay safety vs
+    experiment evidence vs billing trail; ek TTL sabko galat fit karta. PII door pe redact = stored data pehle se
+    clean, retention debate "kitna rakhein" hota hai, "card numbers purge karo" kabhi nahi. Levers: idempotency
+    TTL replay-semantics badalta hai, shadow retention audit evidence mitata hai — dono informed customer call.
+    Gap: per-record right-to-be-forgotten endpoint nahi hai — manual DELETE + named owner; regulator maange to
+    real backlog item.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

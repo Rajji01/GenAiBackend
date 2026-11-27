@@ -396,6 +396,7 @@
       <a class="nav-link" href="#walk-w123"><span class="nav-tag">W123</span>Prediction drift — PSI /ops/drift</a>
       <a class="nav-link" href="#walk-w124"><span class="nav-tag">W124</span>Leave-behind refresh — shadow/drift in RUNBOOK · DEMO · Postman</a>
       <a class="nav-link" href="#walk-w125"><span class="nav-tag">W125</span>Prompt-version cache bust — W122 ne jo hole khola</a>
+      <a class="nav-link" href="#walk-w127"><span class="nav-tag">W127</span>Shadow-runs retention — unbounded table, sweep pe purge</a>
     </div>
 
     <div class="nav-group">
@@ -4534,6 +4535,40 @@ Full suite:                520 passed (was 517, zero regressions)
 Job B deposit:             LLD.md Card 22 — "evolve the schema under
                            a live system" (Flyway vs _ensure_column,
                            expand/contract, rollback-code-not-schema)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w127">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W127</span>
+        <span class="day-title">Shadow-runs retention — "experiment chhoda, table bhoola" wala class band</span>
+      </div>
+      <span class="day-files">db.py purge_old_shadow_runs · worker.run_sweep(+shadow_retention_days) · config SHADOW_RETENTION_DAYS · test_recovery_sweep (+2)</span>
+
+      <p style="font-size:14.5px;"><strong>W121 ne shadow_runs banaya; usko DELETE karne wala code kahin nahi tha.</strong>
+      Har sampled /enrich ek row — SHADOW_MODEL set rahe to table hamesha badhta rahega, jabki rollup
+      (<code>/ops/shadow</code>) sirf aaj ke rows padhta hai. Fix walk-52 ka hubahu sibling: purge sweep pe
+      piggyback (koi naya scheduler nahi, §3-7), <code>SHADOW_RETENTION_DAYS</code> env se, action-log me
+      <code>purged_shadow_runs</code> count. Farq jo bolne layak hai: walk-52 ka TTL request SEMANTICS badalta
+      tha (expired key = fresh request), ye pure storage hygiene hai — phir bhi <strong>opt-in (0 = keep
+      forever)</strong>, kyunki experiment history delete karna audit decision hai, default nahi.</p>
+
+      <div class="why-box">
+        <div class="why-label">Live catch — NOT NULL ne seed pakda</div>
+        <p>Pehla test run red: <code>shadow_runs.outcome</code> NOT NULL hai — seed row ne use chhoda tha.
+        Chhota catch, par W121 ke design ka proof: outcome har row pe MANDATORY hai kyunki "candidate call
+        FAILED" bhi ek result hai (error-row ≠ missing-row). Job B: <strong>FDE S15 — the retention
+        inventory</strong>: har table / kya hai / kyu hai / kitna jeeta hai / kaunsa lever — aur do jagah
+        jahan lifetime badalna BEHAVIOR badalta hai (idempotency TTL, shadow history) unko naam se.</p>
+      </div>
+
+      <div class="terminal">tests/test_recovery_sweep.py — 10 → 12 green
+  · default 0 = keep forever (365-din purana row zinda)
+  · retention 30d: 31d-old purged, 1d-old kept, count=1
+  · healthy-sweep dict me naya key zero (walks ki no-op proof)
+Job B deposit:             FDE.md S15 — retention inventory
+                           (PII-at-the-door = clean retention debates;
+                           levers opt-OFF with semantics named;
+                           right-to-be-forgotten gap said unprompted)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">
