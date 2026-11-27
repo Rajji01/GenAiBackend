@@ -354,3 +354,140 @@ def test_rewrite_failure_degrades_to_the_original_question(db_session, monkeypat
     # A retrieval-quality lever must never become an availability
     # liability: rewrite dead ⇒ retrieval runs on the original text.
     assert mock_embed.call_args.args[1] == "what about food?"
+
+
+# ---------------------------------------------------------------------------
+# Walk 134 — retrieval sufficiency gate (selective answering)
+# ---------------------------------------------------------------------------
+
+from narration_enrichment import retrieval_confidence
+
+
+def test_assess_verdict_grid():
+    """The pure classifier, all four verdicts. No new threshold exists:
+    the floors passed in ARE the shipped channel floors."""
+    common = dict(evidence_floor=0.65, policy_floor=0.60)
+    # Nothing retrieved on either channel — empty regardless of embed state.
+    assert retrieval_confidence.assess(
+        embed_available=False, evidence_count=0, policy_count=0,
+        evidence_top_sim=None, policy_top_sim=None, **common,
+    ) == "empty"
+    # Items exist but the query never got embedded — strength unjudgeable.
+    assert retrieval_confidence.assess(
+        embed_available=False, evidence_count=1, policy_count=0,
+        evidence_top_sim=None, policy_top_sim=None, **common,
+    ) == "unknown"
+    # One channel clears its floor — grounded (policy alone suffices).
+    assert retrieval_confidence.assess(
+        embed_available=True, evidence_count=0, policy_count=1,
+        evidence_top_sim=None, policy_top_sim=0.61, **common,
+    ) == "grounded"
+    # Items exist, nothing clears a floor (BM25-only entrants) — weak.
+    assert retrieval_confidence.assess(
+        embed_available=True, evidence_count=2, policy_count=1,
+        evidence_top_sim=0.10, policy_top_sim=0.05, **common,
+    ) == "weak"
+    # A retrieved row with embedding=None contributes no similarity at
+    # all (excluded, not scored 0) — alone, that is still weak.
+    assert retrieval_confidence.top_similarity([1.0, 0.0], [None]) is None
+
+
+def test_grounded_retrieval_adds_no_abstain_block_and_flags_reply(db_session):
+    session_id = _seed_session(db_session)
+    _seed_matching_enrichment(db_session)  # cosine 1.0 vs FAKE_EMBEDDING
+
+    with patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="ok"),
+    ) as mock_create:
+        reply = chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+
+    assert reply.retrieval_confidence == "grounded"
+    prompt = mock_create.call_args.kwargs["messages"][0]["content"]
+    assert "RETRIEVAL CONFIDENCE" not in prompt
+
+
+def test_weak_retrieval_bm25_only_match_gets_abstain_block(db_session):
+    """THE case the gate exists for: a row reaches the prompt via BM25
+    token overlap alone while its dense cosine is nowhere near the
+    floor. The model must be told the match is surface-level."""
+    session_id = _seed_session(db_session)
+    # Orthogonal to FAKE_EMBEDDING ⇒ cosine 0.0 (below the 0.65 floor),
+    # but the narration shares the token "foodpanda" with the question,
+    # so BM25 retrieves it and the hybrid returns it.
+    orthogonal = [1.0, -1.0] * 4
+    _seed_matching_enrichment(db_session, embedding=orthogonal, merchant="Foodpanda")
+    rec = db_session.query(EnrichmentRecord).first()
+    rec.narration = "POS FOODPANDA order 991"
+    db_session.commit()
+
+    with patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="I don't have that information."),
+    ) as mock_create:
+        reply = chat_service.answer_message(
+            db_session, session_id=session_id, user_message="foodpanda refund status?"
+        )
+
+    assert reply.retrieval_confidence == "weak"
+    # The evidence STAYS in the prompt (instruct-to-abstain, not block)…
+    prompt = mock_create.call_args.kwargs["messages"][0]["content"]
+    assert "FOODPANDA" in prompt
+    # …and the abstain instruction rides with it.
+    assert "RETRIEVAL CONFIDENCE: LOW" in prompt
+    # Citations remain earned, exactly as before the gate.
+    assert reply.cited_enrichment_ids == [rec.id]
+
+
+def test_empty_retrieval_gets_no_matches_block(db_session):
+    session_id = _seed_session(db_session)  # nothing else seeded
+
+    with patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="I don't have that information."),
+    ) as mock_create:
+        reply = chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+
+    assert reply.retrieval_confidence == "empty"
+    prompt = mock_create.call_args.kwargs["messages"][0]["content"]
+    assert "RETRIEVAL CONFIDENCE: NO MATCHES" in prompt
+
+
+def test_embed_outage_with_bm25_hit_is_unknown_not_weak(db_session):
+    """During an embed outage the gate must not bias every answer
+    toward abstention: BM25 overlap is a real signal, strength is
+    simply unjudgeable. Verdict 'unknown', prompt unchanged."""
+    session_id = _seed_session(db_session)
+    _seed_matching_enrichment(db_session)
+    rec = db_session.query(EnrichmentRecord).first()
+    rec.narration = "UPI food order Swiggy"  # shares token "food" with the question
+    db_session.commit()
+
+    with patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        side_effect=RuntimeError("embed provider down"),
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="ok"),
+    ) as mock_create:
+        reply = chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+
+    assert reply.retrieval_confidence == "unknown"
+    assert reply.cited_enrichment_ids == [rec.id]  # BM25 resurrection still works
+    prompt = mock_create.call_args.kwargs["messages"][0]["content"]
+    assert "RETRIEVAL CONFIDENCE" not in prompt

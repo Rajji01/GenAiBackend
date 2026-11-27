@@ -2368,6 +2368,47 @@
     drift input drift ka SYMPTOM ho sakta hai, isliye diagnosis order input-first.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w134">
+    <h3>§3-14 · W134 — Retrieval sufficiency gate (selective answering)</h3>
+    <span class="iq-anchor">files: <code>retrieval_confidence.py</code>, <code>chat_service.answer_message</code>, <code>ChatReply.retrieval_confidence</code>, <code>interview-prep/FDE.md</code> S16</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the four verdicts</span>
+    <p class="iq-question"><strong>Q1.</strong> Ek chat question aata hai aur hybrid retrieval 2 enrichments + 1 policy
+    chunk lautata hai. <code>assess()</code> kis order me kya check karta hai, aur chaaro verdicts (grounded / weak /
+    empty / unknown) me se har ek kis EXACT condition pe milta hai? Emptiness embed-availability se PEHLE kyu judge
+    hoti hai?</p>
+    <p class="iq-hint">Hint: empty = dono counts 0 (BM25 embed ke bina bhi chala tha, isliye "kuch nahi mila" embed
+    state se independent sach hai); unknown = items hain par query_embedding None (strength unjudgeable); grounded =
+    koi retrieved item apni channel floor (0.65/0.60) ≥ cosine; warna weak (sab BM25-only entrants). Floor pass
+    karne wala item dense channel ke ANDAR hi floor crossing karke aaya tha — gate wahi endorsement padhta hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The None-embedding exclusion</span>
+    <p class="iq-question"><strong>Q2.</strong> <code>top_similarity()</code> embedding=None wali rows ko max se EXCLUDE
+    karta hai, 0.0 score nahi deta. Kya farak padta? Aur agar embed-outage-era ki ek row hi akela BM25 hit ho (query
+    embedding zinda), verdict kya banega — aur kya wo honest hai?</p>
+    <p class="iq-hint">Hint: 0.0 dena = "maine compare kiya aur bilkul unrelated nikla" ka claim — jhooth, compare
+    hua hi nahi (W123 ka None-never-fake-0.0). Akela None-embedding hit: top_sim None → floor fail → "weak" + abstain
+    block. Honest kyu: us row ki semantic strength sach me unverified hai; evidence prompt me rehta hai, model use
+    KAR sakta hai — bas guess karne se mana kiya. W128 ka backfill is row ko wapas judgeable banata hai.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · instruct-to-abstain vs hard block</span>
+    <p class="iq-question"><strong>Q3.</strong> Teen design alternatives the: (a) weak/empty pe LLM call hi mat karo —
+    canned "I don't know" lauta do (zero spend!), (b) ek LLM-judge se retrieval relevance score karao (CRAG ka asli
+    evaluator), (c) shipped: instruct-to-abstain + verdict surface. Har ek ka trade-off batao aur defend karo ki (c)
+    is system ke liye sahi rung kyu hai. "Abstain-always bhi to safe hai" trap ka kya jawab?</p>
+    <p class="iq-hint">Hint: (a) conversation memory + tools ko MAAR deta hai — "kitni baar Swiggy?" count-tool se
+    answer hota hai, retrieval weak ho to bhi; (b) har message pe extra LLM call = cost+latency, aur evaluator khud
+    LLM hai (kaun judge karega?) — named next rung, eval-gated (walk-51 pattern); (c) zero spend, legitimate paths
+    khule, risk-path biased. Trap ka jawab: selective prediction DONO taraf grade hota hai (+1 correct, −1 wrong,
+    0 abstain — Geifman/El-Yaniv) — covered question pe abstain bhi eval FAIL hai; golden set dono maapta hai.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

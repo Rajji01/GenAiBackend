@@ -401,6 +401,7 @@
       <a class="nav-link" href="#walk-w131"><span class="nav-tag">W131</span>Embedding quantization — binary/int8 + the oversample dial</a>
       <a class="nav-link" href="#walk-w132"><span class="nav-tag">W132</span>Contextual retrieval — chunk ko uska document wapas do</a>
       <a class="nav-link" href="#walk-w133"><span class="nav-tag">W133</span>Input drift — centroid z-score, self-calibrated</a>
+      <a class="nav-link" href="#walk-w134"><span class="nav-tag">W134</span>Retrieval sufficiency gate — selective answering</a>
     </div>
 
     <div class="nav-group">
@@ -4719,6 +4720,45 @@ Job B deposit:             GENAI.md contextual-retrieval card (the
 Full suite:                532 passed (was 527)
 Job B deposit:             HLD.md H25 — layer 3 completed with both
                            halves + the input-vs-output diagnosis table</div>
+    </article>
+
+    <article class="card day-card" id="walk-w134">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W134</span>
+        <span class="day-title">Retrieval sufficiency gate — corpus edge pe LLM guess nahi karega, bolega "pata nahi"</span>
+      </div>
+      <span class="day-files">retrieval_confidence.py (NEW) · chat_service wiring · ChatReply.retrieval_confidence · FDE S16 · test_chat_llm 8→13</span>
+
+      <p style="font-size:14.5px;"><strong>Problem (ICLR-2025 "sufficient context" finding):</strong> retrieval thin ya
+      off-topic ho to LLM abstain karne ki jagah HALLUCINATE karta hai — jo bhi junk prompt me aaya, usse confident
+      answer pattern-complete kar deta hai. Earned citations damage cap karti hain (fake answer ki citation list
+      EMPTY hoti hai), par answer ka TEXT phir bhi jhooth bol sakta hai. <strong>Fix: model ke bolne se PEHLE
+      retrieval ko classify karo</strong> — <code>grounded</code> (koi item dense floor clear kar gaya — semantic
+      channel ne endorse kiya) / <code>weak</code> (sab BM25 token-overlap se aaye, meaning unverified — CRAG ka
+      "ambiguous" bucket, structurally derived) / <code>empty</code> / <code>unknown</code> (embed outage —
+      strength judge ho hi nahi sakti, fake nahi karenge). Weak/empty → prompt me explicit abstain block;
+      verdict har ChatReply + SSE retrieval event pe ride karta hai.</p>
+
+      <div class="why-box">
+        <div class="why-label">Teen design beats jo interview me bikte hain</div>
+        <p><strong>(1) Naya magic number ZERO:</strong> har confidence-gating paper maanta hai threshold "per-system
+        tuning" maangta hai — humne shipped dense floors (0.65/0.60) hi reuse kiye; tuning decision pehle se jahan
+        belong karta tha wahi hai. <strong>(2) Instruct-to-abstain, block nahi:</strong> evidence prompt me REHTA hai
+        — conversation memory aur tool results legitimate answer paths hain (count-question ko retrieval chahiye hi
+        nahi); hard block unhe tod deta. <strong>(3) unknown ≠ weak:</strong> embed outage me BM25 overlap real
+        signal hai — har outage ko "I don't know" bias dena degrade path ko quality cliff bana deta.
+        W123/W133 ka rule yahan bhi: verdict None/unknown beats manufactured verdict.</p>
+      </div>
+
+      <div class="terminal">tests/test_chat_llm.py — 8 → 13 green
+  · assess() verdict grid (4 verdicts + None-embedding exclusion)
+  · grounded → NO abstain block, reply flagged "grounded"
+  · BM25-only hit (cosine 0.0) → "weak" + LOW block, evidence stays in
+  · nothing seeded → "empty" + NO MATCHES block
+  · embed outage + BM25 hit → "unknown", prompt untouched
+Full suite:                537 passed (was 532)
+Job B deposit:             FDE.md S16 — the abstention story ("I don't
+                           know" is a feature you demo, not a failure)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

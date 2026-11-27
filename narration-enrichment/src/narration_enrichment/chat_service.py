@@ -42,7 +42,7 @@ from typing import Callable, Literal
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from narration_enrichment import rag, tools
+from narration_enrichment import rag, retrieval_confidence, tools
 from narration_enrichment.circuit_breaker import llm_breaker
 from narration_enrichment.db import (
     ChatTurn,
@@ -376,7 +376,31 @@ def answer_message(
     except Exception as exc:  # noqa: BLE001
         logger.warning("chat_policy_retrieval_failed error=%s", exc)
 
-    _emit("retrieval", {"evidence": len(evidence), "policy": len(policy)})
+    # ---- Walk 134: retrieval sufficiency gate ----------------------
+    # Classify how well retrieval actually matched the question, using
+    # ONLY signals already in hand (the query embedding + the retrieved
+    # rows' stored embeddings + the two shipped dense floors — no new
+    # threshold, no extra LLM call). weak/empty seed the prompt with an
+    # explicit abstention instruction; the verdict rides the reply and
+    # the SSE retrieval event. See retrieval_confidence.py.
+    verdict = retrieval_confidence.assess(
+        embed_available=query_embedding is not None,
+        evidence_count=len(evidence),
+        policy_count=len(policy),
+        evidence_top_sim=retrieval_confidence.top_similarity(
+            query_embedding, [r.embedding for r in evidence]
+        ),
+        policy_top_sim=retrieval_confidence.top_similarity(
+            query_embedding, [c.embedding for _score, c in policy]
+        ),
+        evidence_floor=CHAT_MIN_SIMILARITY,
+        policy_floor=CHAT_POLICY_MIN_SIMILARITY,
+    )
+
+    _emit(
+        "retrieval",
+        {"evidence": len(evidence), "policy": len(policy), "confidence": verdict},
+    )
 
     # ---- memory (last N turns, ignoring the just-inserted user
     #      turn since it IS the current question) -------------------
@@ -399,8 +423,9 @@ def answer_message(
     )
 
     logger.info(
-        "chat_llm_call session_id=%s evidence_count=%d policy_count=%d memory_turns=%d",
-        session_id, len(evidence), len(policy), len(memory_turns),
+        "chat_llm_call session_id=%s evidence_count=%d policy_count=%d "
+        "memory_turns=%d retrieval_confidence=%s",
+        session_id, len(evidence), len(policy), len(memory_turns), verdict,
     )
 
     def _call(with_catalog: bool, observations: list[str], epilogue: str | None = None) -> _ChatLLMReply:
@@ -445,6 +470,13 @@ def answer_message(
         return step
 
     observations: list[str] = []
+    # Walk 134: the abstain block (weak/empty only) is seeded FIRST into
+    # observations so every call in the loop — and the forced-final call —
+    # carries it, placed after the question where recency bias makes an
+    # instruction strongest. grounded/unknown add nothing.
+    abstain = retrieval_confidence.abstain_block(verdict)
+    if abstain:
+        observations.append(abstain)
     executed_ok: list[tools.ToolOutcome] = []
     final_answer: str | None = None
 
@@ -525,6 +557,7 @@ def answer_message(
         cited_enrichment_ids=[r.id for r in evidence],
         cited_policy_chunk_ids=[c.id for _score, c in policy],
         tools_used=[o.tool_name for o in executed_ok],
+        retrieval_confidence=verdict,
     )
 
     # ---- persist the assistant turn with ground-truth citation

@@ -418,7 +418,10 @@ def test_chat_stream_emits_progress_then_final_with_the_messages_reply_shape():
     # The final event IS the ChatReply JSON the sync route returns —
     # one reply contract, two transports.
     final = events[-1][1]
-    assert set(final) == {"answer", "cited_enrichment_ids", "cited_policy_chunk_ids", "tools_used"}
+    assert set(final) == {
+        "answer", "cited_enrichment_ids", "cited_policy_chunk_ids",
+        "tools_used", "retrieval_confidence",  # walk 134: the sufficiency verdict
+    }
     assert final["answer"].startswith("[mocked-chat]")
     # The user turn was persisted trimmed, same as the sync route.
     db = _TestSessionLocal()

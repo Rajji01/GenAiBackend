@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**532 tests** (measured 2026-11-27), no network calls, no API key required — the
+**537 tests** (measured 2026-11-28), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -564,6 +564,18 @@ category is a large-but-finite signal instead of a crash, and either window
 under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
+
+**Retrieval sufficiency gate (walk 134, FREE):** thin or off-topic retrieval is where an LLM
+hallucinates instead of abstaining (the ICLR-2025 "sufficient context" finding) — so the chat
+path now CLASSIFIES retrieval before the model speaks (`retrieval_confidence.py`): **grounded**
+(some retrieved item cleared its dense floor — the semantic channel endorsed it) / **weak**
+(BM25 token-overlap only, meaning unverified) / **empty** / **unknown** (embed outage: strength
+unjudgeable, never faked). Weak/empty put an explicit abstain instruction in the prompt
+(instruct-to-abstain, never block — conversation memory and tool results stay legitimate answer
+paths); the verdict rides every `ChatReply.retrieval_confidence` and the SSE retrieval event, so
+a UI can badge low-confidence answers. No new tunable: the gate reuses the two shipped retrieval
+floors (0.65/0.60). The LLM-judge relevance evaluator (CRAG proper) is the named next rung,
+eval-gated.
 
 **Input drift (walk 133, FREE):** `GET /ops/drift/input` — the INPUT half of drift (W123's PSI
 watches outputs): the last-24h narration-embedding centroid vs the baseline centroid, judged as

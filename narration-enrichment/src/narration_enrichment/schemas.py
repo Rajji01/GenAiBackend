@@ -452,6 +452,12 @@ class ChatReply(BaseModel):
     # executed successfully for this reply, in call order, from the
     # executor's own record (never from anything the model claimed).
     tools_used: list[str] = Field(default_factory=list)
+    # Walk 134 — the sufficiency gate's verdict for this reply:
+    # "grounded" | "weak" | "empty" | "unknown" (see
+    # retrieval_confidence.py). Surfaced so a client can badge
+    # low-confidence answers instead of presenting every reply with
+    # equal authority. None only on paths that never ran retrieval.
+    retrieval_confidence: str | None = None
 
 
 class ChatTurnResponse(BaseModel):

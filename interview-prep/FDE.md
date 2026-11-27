@@ -657,6 +657,43 @@ backlog item with a trigger, not a hidden hole.
 **One-liner:** *"I can tell you every table, every lifetime, and every lever — and the two
 places where changing the lifetime changes behavior, because those are the ones that bite."*
 
+### S16 — "what happens when someone asks a question your corpus doesn't cover?" (walk 134 — the abstention story)
+
+The customer's CFO will ask the assistant something off-corpus in the first ten minutes —
+usually on purpose. What happens next decides whether the room trusts the product, because
+**hallucination risk is highest exactly at the corpus edge**: thin or off-topic retrieval is
+where an LLM pattern-completes a confident wrong answer (the ICLR-2025 "sufficient context"
+finding: models hallucinate more than they abstain when context is lacking).
+
+**The shipped ladder, bottom-up:**
+1. **Earned citations** (P2/P3) — whatever the model invents, it cannot invent SOURCES; a
+   fabricated answer ships with an empty citation list. Damage capped, but the text can still lie.
+2. **The sufficiency gate** (walk 134, `retrieval_confidence.py`) — retrieval is CLASSIFIED
+   before the model speaks: *grounded* (the semantic channel cleared its floor), *weak*
+   (keyword-only match — the retrieved rows share tokens with the question but not meaning),
+   *empty*, *unknown* (embed outage — strength honestly unjudgeable, never faked). Weak/empty
+   put an explicit abstain instruction in the prompt: "say you don't have that information; do
+   not guess from unrelated records."
+3. **The verdict is SURFACED** — `retrieval_confidence` rides every chat reply, so the UI can
+   badge a low-confidence answer instead of presenting every reply with equal authority. The
+   system saying "I don't know" is a **feature you demo**, not a failure you hide.
+
+**The three FDE beats:**
+- **No new magic number.** Every confidence-gating paper admits thresholds "need per-system
+  tuning." This gate reuses the two retrieval floors the corpus already shipped with — the
+  tuning decision was made once, where it belonged, and the gate inherits it.
+- **Instruct-to-abstain, never block.** The evidence stays in the prompt; conversation memory
+  and tool results remain legitimate answer paths (a count question needs no retrieval at all).
+  A hard block would break those; an instruction biases only the risky path.
+- **The trap-Q, answered before it's asked:** "can't it just always say I-don't-know?" —
+  abstain-always is trivially safe and useless. Selective prediction grades BOTH sides: answer
+  when grounded, abstain when not; the golden-set evals (walks 7/10) measure each. An assistant
+  that abstains on covered questions fails the eval the same way one that guesses on uncovered
+  ones does.
+
+**One-liner:** *"the corpus edge is where trust is won — my system knows where its knowledge
+ends, says so in the prompt, and admits it on the wire."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**
