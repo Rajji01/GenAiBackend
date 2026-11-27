@@ -484,7 +484,14 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
 </div>
 
 <div class="card">
-  <h3><span class="qno">32.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
+  <h3><span class="qno">32.</span>Safe change management — shadow + prompt versions + drift (W121–123 ka study twin)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> LLM system mein teen cheezein badalti hain — MODEL (tum ya vendor), PROMPT (tum), TRAFFIC (duniya) — aur teeno ke liye alag instrument chahiye: (1) <b>Model badalna ho? SHADOW pehle.</b> <code>SHADOW_MODEL</code> set karo to sampled real requests ke response ke BAAD candidate bhi wahi (redacted) narration + wahi context pe chalta hai — jawab KABHI serve nahi hota, sirf <code>shadow_runs</code> mein agreement verdict banta hai. Blast-radius invariants yaad rakho: response byte-identical on/off, shadow kabhi raise nahi karta, breaker untouched, apna daily cap — "experiment incident nahi ban sakta" BY CONSTRUCTION. Flip ka input = <code>/ops/shadow</code> ka agreement_rate (null = evidence nahi, fake 0.0 kabhi nahi). (2) <b>Prompt badla? VERSION khud bana.</b> version = sha256(template)[:12] — edit karna hi bump hai, bhoolna impossible (idempotent-by-checksum prompts pe); har llm_calls row <b>(model, prompt_version)</b> carry karti hai = quality regression ka BISECT pair; walk 125 ne yahi version cache-bust tak pahunchaya (purane-template ka answer stale). (3) <b>Kisi ne kuch NAHI badla announce kiya? DRIFT dekho.</b> PSI last-24h category mix vs 7-din baseline — zero labels, zero quota, always-on; verdict null = thin window (insufficient evidence ≠ stable); drift "moved" bolta hai, "worse" judges batate hain. Alert flow pyramid se neeche: drift → versions (humne badla?) → health (unhone?) → judges (direction) → shadow (fix).</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Main deploy hone wali cheez version karta hoon (template), per-call varying cheez nahi — aur model flip ka decision ek dashboard number hai, vibe nahi: shadow agreement rate on MY traffic. Drift free hai isliye always-on hai; jo cheez label maangti hai (direction) wo judges ka kaam hai. Change management = teen instruments, ek pyramid."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>shadow.py</code> · <code>prompt_registry.py</code> · <code>drift.py</code> (walks 121–123, cloud-port) · <code>/ops/shadow</code>+<code>/ops/drift</code> · RUNBOOK rows 12–13 (walk 124) · walk-125 cache bust · GENAI.md change-management card · FDE S14 ladder · HLD H25 pyramid.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">33.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
   <table>
     <tr><th>Sawal</th><th>Ek-line jawab</th></tr>
     <tr><td>Hallucination kya hai?</td><td>Confident galat output — model probability complete kar raha hai, fact-check nahi; ilaaj: grounding (RAG) + earned citations + faithfulness eval, "prompt mein mana karna" nahi.</td></tr>
@@ -498,7 +505,7 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
   </table>
 </div>
 
-<p class="foot">Banaya: 2026-11-11 · Refreshed: 2026-11-21 (walk 58 — cards 24–28: invalidation+kill-switch, two-gate CI, query-rewrite ladder, streaming-as-contract, zero-LLM insights) · Anchors is repo ke asli code pe — padho, phir code kholo, phir khud ko explain karo. Bhai-style revision loop: card ka EASY WAY padho → diagram/dry-run apne haath se dobara banao → INTERVIEW MEIN BOL ko bina dekhe bolo.</p>
+<p class="foot">Banaya: 2026-11-11 · Refreshed: 2026-11-27 (walk 126 — card 32: safe change management, shadow+versions+drift; rapid-fire → 33) · Anchors is repo ke asli code pe — padho, phir code kholo, phir khud ko explain karo. Bhai-style revision loop: card ka EASY WAY padho → diagram/dry-run apne haath se dobara banao → INTERVIEW MEIN BOL ko bina dekhe bolo.</p>
 
 </div>
 </body>
