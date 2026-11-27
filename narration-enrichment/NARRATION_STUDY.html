@@ -2574,6 +2574,44 @@
     config interrogate karo — wahi discipline jo H14 refusals-vs-failures me thi.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w139">
+    <h3>§3-14 · W139 — DEMO honesty beat + FDE S17 (the improvement loop)</h3>
+    <span class="iq-anchor">files: <code>DEMO.md</code>, <code>interview-prep/FDE.md</code> S17, <code>RUNBOOK.md</code> rows 13/15</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The demo move</span>
+    <p class="iq-question"><strong>Q1.</strong> Demo me skeptic se KHUD off-corpus sawal kyu pucchwana better hai,
+    bajaye khud koi safe question dikhane ke? Aur beat ke दो halves kya hain (reply me kya dikhta hai, aur
+    follow-through kya hai)?</p>
+    <p class="iq-hint">Hint: skeptic ka apna sawal = cherry-picking ka ilzaam structurally khatam (S11 ka move:
+    objection ko AGREE karke artifact dikhao). Half 1: "I don't have that information" + wire pe
+    retrieval_confidence:"empty" (admission response me hai, sirf prose me nahi). Half 2: GET /ops/gaps me wahi
+    question backlog me — failure feature ban gaya ("ye isi se smart hota hai").</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Loops vs promises</span>
+    <p class="iq-question"><strong>Q2.</strong> S17 ke chaar loops batao jo vendor ke bina chalte hain, aur har ek
+    kis shipped surface pe khada hai. "We'll support you" promise se ye alag kyu hai?</p>
+    <p class="iq-hint">Hint: (1) coverage → /ops/gaps (users roadmap likhte hain); (2) model churn → SHADOW_MODEL env
+    + /ops/shadow agreement (S14); (3) decay visibility → /ops/drift + /ops/drift/input + weak-rate (RUNBOOK 13/15);
+    (4) self-repair → backfill lever + prompt/policy cache busts. Promise = vendor ki availability pe bet; loop =
+    artifact jo unke paas hai — handover ka wahi S12 test: "operate/change/explain WITHOUT you".</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the renewal claim that survives scrutiny</span>
+    <p class="iq-question"><strong>Q3.</strong> Week-4 renewal meeting me "it gets smarter" claim ko evidence ke saath
+    kaise pesh karoge, aur kaunsi do cheezein UNPROMPTED bologe jo khud-ba-khud improve NAHI hoti? Unko bolna
+    deal ko kamzor karta hai ya mazboot — defend karo.</p>
+    <p class="iq-hint">Hint: evidence = gap feed shrinking with dates (week-1 ke failed questions ab grounded —
+    queryable table, slide nahi) + PILOT.md ke value stories. Unprompted honesty: (a) model unke data se train nahi
+    hota (no fine-tune loop BY DESIGN — S10 residency ka flip side), (b) categories schema-decision ke bina nahi
+    badhte. Mazboot karta hai: unka staff engineer claim padhega — precise scope wala claim survive karta hai,
+    inflated claim poore document ki authority le doobta hai (walk-96 ka stale-runbook principle, claims pe).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

@@ -97,6 +97,14 @@ conversation comes from this endpoint, from YOUR pilot traffic."* Close.
 ## If the room asks for more (each costs quota — judge the moment)
 - **Grounded chat with earned citations:** `POST /chat/session` → `POST /chat/{id}/message` —
   the citation list is overwritten from ground truth in code; the model cannot invent one.
+- **The honesty beat — ask it something you KNOW isn't covered (walks 134+138):** invite the
+  skeptic to ask the assistant an off-corpus question. The reply says "I don't have that
+  information" AND carries `retrieval_confidence: "empty"` on the wire — *"the system knows
+  where its knowledge ends, and admits it in the response, not just the prose."* Then the
+  follow-through that sells: `GET /ops/gaps` (FREE) shows that exact question sitting in the
+  knowledge-gap feed — *"your unanswered questions become our corpus backlog automatically;
+  this is how it gets smarter next month, and you can audit that list any day."* One LLM call
+  for the question; the gap feed is a pure read.
 - **…streamed (walk 42):** the same question via `curl -N POST /chat/{id}/stream` — the room
   WATCHES retrieval → thinking → tool → final arrive as events. *"We stream the work, not raw
   tokens — the answer is validated and its citations earned before you see it."*

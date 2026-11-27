@@ -694,6 +694,36 @@ finding: models hallucinate more than they abstain when context is lacking).
 **One-liner:** *"the corpus edge is where trust is won — my system knows where its knowledge
 ends, says so in the prompt, and admits it on the wire."*
 
+### S17 — "you're gone in a month — how does it keep getting BETTER?" (walk 138/139 — the improvement loop as a renewal artifact)
+
+The buyer's real fear isn't launch quality, it's decay: *"it'll demo great, then our policies
+change, our users ask new things, and the vendor's gone."* The answer is not "we'll support
+you" (a promise) — it's showing the LOOPS that run without you (artifacts):
+
+1. **Coverage improves itself into a queue.** Every question the corpus couldn't ground lands
+   in `GET /ops/gaps` with the question attached — their ops person reads a short list weekly,
+   adds the missing policy doc, re-ingests, and the verdict flips grounded. **The customer's
+   own users write the roadmap.** No vendor in the loop.
+2. **Model churn is survivable without us.** When the provider ships a new model, THEIR team
+   runs the shadow (env var), reads `/ops/shadow`'s agreement rate, flips one env var, and can
+   flip it back (S14's ladder — handed over, not performed).
+3. **Decay is visible before it's felt.** Drift (input + output) and the weak-rate trend say
+   "moved" before any user complains; the RUNBOOK rows (13, 15) say what to do about each.
+4. **Damage heals.** Outage-era rows get re-embedded by the backfill lever; stale caches bust
+   themselves on prompt/policy changes. The system's default state is self-repairing, with
+   every lever documented and auth-gated.
+
+**The renewal tie-in (PILOT.md's month-2 chapter):** week-4's renewal meeting shows the gap
+feed SHRINKING — questions that failed in week 1 now grounded, with the dates. That's the
+"it gets smarter" claim as a queryable table, not a slide. And the S7 honesty move still
+applies: what does NOT improve alone is said unprompted — the model itself doesn't learn from
+their data (no fine-tuning loop, by design — residency, S10), categories don't expand without
+a schema decision. Improvement here means coverage, calibration, and operations — named
+precisely, so the renewal claim survives their staff engineer reading it.
+
+**One-liner:** *"I don't promise it gets better — I hand them the queue it gets better FROM,
+and a month of dated evidence that the queue drains."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**
