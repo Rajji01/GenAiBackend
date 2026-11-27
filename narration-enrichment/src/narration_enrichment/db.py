@@ -261,6 +261,21 @@ def get_category_counts_between(
     )
 
 
+def get_embeddings_between(db: Session, start: datetime, end: datetime) -> list[list[float]]:
+    """Walk 133 — the INPUT-drift monitor's window: stored narration
+    embeddings for rows created in [start, end). Rows without embeddings
+    (embed-outage scars, until walk-128's backfill heals them) are honestly
+    absent — they carry no input-space position to measure."""
+    rows = (
+        db.query(EnrichmentRecord.embedding)
+        .filter(EnrichmentRecord.embedding.isnot(None))
+        .filter(EnrichmentRecord.created_at >= start)
+        .filter(EnrichmentRecord.created_at < end)
+        .all()
+    )
+    return [json.loads(r[0]) for r in rows]
+
+
 def get_category_counts(db: Session) -> list[tuple[str, int]]:
     # GROUP BY in the database, not "fetch everything and Counter() it in
     # Python" — the aggregation belongs where the data lives, and this

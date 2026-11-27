@@ -955,6 +955,17 @@ cannot, and every layer here maps to a shipped module:
    that knows direction — and the priciest, so it runs deliberately (releases, drift alarms),
    never per-request.
 
+**Layer 3 has two halves (walk 133 completed it):** the PSI monitor watches the OUTPUTS (what
+the model said); `/ops/drift/input` watches the INPUTS — the narration-embedding centroid vs
+the baseline centroid, judged as a **z-score against the baseline's own day-to-day wobble**
+(the self-calibration answer to "every centroid threshold needs corpus tuning": don't invent a
+distance constant, measure the corpus's natural variance and count standard deviations). The
+pair is a DIAGNOSIS, not just two alarms: input-major + output-stable = upstream data changed
+(new format, new segment — go look at the data); output-major + input-stable = the MODEL's
+behavior changed (check prompt_version/model/provider). Both halves zero-label, zero-quota.
+The honesty edge: a zero-variance baseline (replayed batches, mock vectors) CANNOT
+self-calibrate — distance reported, verdict None, never a manufactured "major".
+
 **The interview close:** metrics layers 1–3 are cheap and always-on; 4–5 are priced and
 triggered. An alert flows DOWN the pyramid: drift fires → check layer 2 (did we deploy?) →
 layer 1 (provider incident?) → run layer 5 on the window to learn direction → layer 4 to

@@ -40,7 +40,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from narration_enrichment.config import get_settings
-from narration_enrichment.db import get_category_counts_between
+from narration_enrichment.db import get_category_counts_between, get_embeddings_between
 
 # The standard PSI thresholds — named, not magic.
 PSI_MODERATE = 0.10
@@ -138,4 +138,119 @@ def build_report(db: Session, now: datetime | None = None) -> DriftReport:
         psi=round(psi, 4),
         verdict=verdict_for(psi),
         categories=shares,
+    )
+
+
+# --- Walk 133: INPUT drift — embedding centroids, self-calibrated -------------
+#
+# PSI above watches the OUTPUT side (what the model said). This watches the
+# INPUT side: the narrations themselves, via the embeddings we already store
+# (zero quota — pure read). A new upstream format, a new customer segment, a
+# merchant-name convention change: all of it moves the centroid (mean vector)
+# of recent inputs away from the baseline's.
+#
+# THE THRESHOLD PROBLEM, solved honestly: every vendor doc admits the centroid-
+# distance threshold "requires tuning for your corpus" — i.e. it's a magic
+# number. Instead of inventing one, the baseline calibrates ITSELF: split the
+# baseline into per-day centroids, measure how far each day sits from the
+# overall baseline centroid (the corpus's own day-to-day wobble, mean ± std),
+# and judge today as a z-score against that wobble. z-thresholds (2 = moderate,
+# 3 = major) are the standard-deviations reading, not a corpus constant.
+#
+# Honesty rules, same lineage: thin current window or fewer than
+# INPUT_MIN_BASELINE_DAYS usable baseline days → verdict None. A baseline whose
+# days show (near-)ZERO variance cannot self-calibrate (z would divide by ~0 —
+# in practice: constant mock vectors, or one identical batch replayed daily) →
+# distance reported, z and verdict None, never a fake "major".
+
+INPUT_Z_MODERATE = 2.0
+INPUT_Z_MAJOR = 3.0
+INPUT_MIN_BASELINE_DAYS = 3
+INPUT_MIN_DAY_ROWS = 5
+_STD_FLOOR = 1e-9
+
+
+@dataclass(frozen=True)
+class InputDriftReport:
+    current_rows: int
+    baseline_days_used: int
+    min_rows: int
+    centroid_distance: float | None   # 1 − cosine(current centroid, baseline centroid)
+    baseline_mean_distance: float | None
+    baseline_std_distance: float | None
+    z_score: float | None
+    verdict: str | None  # None = insufficient evidence OR uncalibratable
+
+
+def compute_centroid(vectors: list[list[float]]) -> list[float] | None:
+    if not vectors:
+        return None
+    dims = len(vectors[0])
+    acc = [0.0] * dims
+    for v in vectors:
+        for i in range(dims):
+            acc[i] += v[i]
+    n = len(vectors)
+    return [x / n for x in acc]
+
+
+def centroid_distance(a: list[float], b: list[float]) -> float:
+    from narration_enrichment.rag import cosine_similarity
+
+    return 1.0 - cosine_similarity(a, b)
+
+
+def input_verdict_for(z: float) -> str:
+    if z >= INPUT_Z_MAJOR:
+        return VERDICT_MAJOR
+    if z >= INPUT_Z_MODERATE:
+        return VERDICT_MODERATE
+    return VERDICT_STABLE  # includes negative z — closer than usual is not drift
+
+
+def build_input_report(db: Session, now: datetime | None = None) -> InputDriftReport:
+    settings = get_settings()
+    now = now or datetime.now(timezone.utc)
+    current_start = now - timedelta(days=1)
+
+    current_vecs = get_embeddings_between(db, current_start, now)
+
+    day_centroids: list[list[float]] = []
+    baseline_vecs: list[list[float]] = []
+    for d in range(1, settings.drift_baseline_days + 1):
+        day_end = current_start - timedelta(days=d - 1)
+        day_vecs = get_embeddings_between(db, day_end - timedelta(days=1), day_end)
+        if len(day_vecs) >= INPUT_MIN_DAY_ROWS:
+            day_centroids.append(compute_centroid(day_vecs))  # type: ignore[arg-type]
+            baseline_vecs.extend(day_vecs)
+
+    if len(current_vecs) < settings.drift_min_rows or len(day_centroids) < INPUT_MIN_BASELINE_DAYS:
+        return InputDriftReport(
+            current_rows=len(current_vecs), baseline_days_used=len(day_centroids),
+            min_rows=settings.drift_min_rows, centroid_distance=None,
+            baseline_mean_distance=None, baseline_std_distance=None,
+            z_score=None, verdict=None,
+        )
+
+    baseline_centroid = compute_centroid(baseline_vecs)
+    distances = [centroid_distance(c, baseline_centroid) for c in day_centroids]
+    mean_d = sum(distances) / len(distances)
+    std_d = math.sqrt(sum((x - mean_d) ** 2 for x in distances) / len(distances))
+    current_d = centroid_distance(compute_centroid(current_vecs), baseline_centroid)
+
+    if std_d < _STD_FLOOR:
+        # The corpus's own wobble is ~zero — nothing to calibrate against.
+        return InputDriftReport(
+            current_rows=len(current_vecs), baseline_days_used=len(day_centroids),
+            min_rows=settings.drift_min_rows, centroid_distance=round(current_d, 6),
+            baseline_mean_distance=round(mean_d, 6), baseline_std_distance=0.0,
+            z_score=None, verdict=None,
+        )
+
+    z = (current_d - mean_d) / std_d
+    return InputDriftReport(
+        current_rows=len(current_vecs), baseline_days_used=len(day_centroids),
+        min_rows=settings.drift_min_rows, centroid_distance=round(current_d, 6),
+        baseline_mean_distance=round(mean_d, 6), baseline_std_distance=round(std_d, 6),
+        z_score=round(z, 3), verdict=input_verdict_for(z),
     )

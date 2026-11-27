@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**527 tests** (measured 2026-11-27), no network calls, no API key required — the
+**532 tests** (measured 2026-11-27), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -564,6 +564,14 @@ category is a large-but-finite signal instead of a crash, and either window
 under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
+
+**Input drift (walk 133, FREE):** `GET /ops/drift/input` — the INPUT half of drift (W123's PSI
+watches outputs): the last-24h narration-embedding centroid vs the baseline centroid, judged as
+a **z-score against the baseline's own per-day centroid wobble** — self-calibrated, no
+corpus-tuned distance constant (2σ moderate / 3σ major). The pair diagnoses: input-major +
+output-stable = upstream data changed; output-major + input-stable = the model changed.
+Zero-variance baselines honestly refuse to calibrate (distance reported, verdict None).
+RUNBOOK row 13 carries the decision tree.
 
 **Contextual retrieval (walk 132, the free structural rung):** every policy chunk is now
 embedded — and BM25-indexed — as `[<doc title> · part i/n] <content>`, while the stored content

@@ -2330,6 +2330,44 @@
     nahi; isliye adoption eval-gated honi chahiye (walk-51 rule) apne golden set pe, unke numbers pe nahi.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w133">
+    <h3>§3-14 · W133 — Input drift (embedding centroids, self-calibrated z-score)</h3>
+    <span class="iq-anchor">files: <code>drift.build_input_report</code>, <code>GET /ops/drift/input</code>, <code>interview-prep/HLD.md</code> H25 layer-3</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the calibration</span>
+    <p class="iq-question"><strong>Q1.</strong> "Centroid distance threshold corpus pe depend karta hai" — vendor docs
+    ka ye confession design me kaise solve hua? Baseline ke per-day centroids se z-score tak ka poora rasta trace karo,
+    aur batao 2σ/3σ thresholds "magic numbers" kyu NAHI hain jabki ek fixed distance (jaise 0.15) hota.</p>
+    <p class="iq-hint">Hint: baseline (7d) → per-day centroids (≥5 rows/day wale din) → har din ka overall-baseline-
+    centroid se distance → mean+std = corpus ki apni wobble → aaj ka z = (dist − mean)/std. 0.15 jaisa constant kisi
+    aur embedding model/corpus pe meaningless hai; z sigma COUNT hai — unit corpus khud deta hai. Wahi /stats lineage:
+    number tabhi bolo jab uska unit earned ho.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The zero-variance edge</span>
+    <p class="iq-question"><strong>Q2.</strong> Zero-variance baseline (har din identical vectors) pe design distance
+    REPORT karta hai par z aur verdict None deta hai. Kya galat hota agar hum std ko chhota epsilon maan ke z nikal
+    lete? Aur ye case practically kab aata hai?</p>
+    <p class="iq-hint">Hint: std→0 me z explode hota — koi bhi tiny distance "major" ban jaata = ÷0 se MANUFACTURED
+    alert (fake-stable ka ulta jhooth, equally bura). Practically: mock/constant embeddings (test world — walk-29 ka
+    false-hit cousin), ya same batch roz replay. Fact (distance) aur verdict alag rakhna = unknown-never-fake.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the diagnosis pair</span>
+    <p class="iq-question"><strong>Q3.</strong> Ab layer 3 ke do half hain: output (PSI, W123) + input (centroid z,
+    W133). Char combinations banao (input stable/major × output stable/major) aur har ek ka on-call diagnosis + agla
+    step batao. Kaunsa combination sabse tricky hai?</p>
+    <p class="iq-hint">Hint: I-stable+O-stable = normal. I-major+O-stable = upstream data badla par model absorb kar
+    raha — data dekho, golden set me naya segment daalo. I-stable+O-major = model/prompt/provider badla — /ops/llm
+    (model, prompt_version) changepoint, fir provider status. I-major+O-major = dono hile — PEHLE input side jao
+    (naya traffic mix output distribution ko legitimately bhi hila sakta hai: confound!) — yahi tricky hai: output
+    drift input drift ka SYMPTOM ho sakta hai, isliye diagnosis order input-first.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

@@ -79,6 +79,33 @@ def _seed(category: str, count: int, *, days_ago: float):
         db.close()
 
 
+def _seed_vecs(vectors, *, days_ago: float):
+    """Walk 133 — rows WITH embeddings, for the input-drift half."""
+    import json as _json
+
+    db = _TestSessionLocal()
+    try:
+        for i, v in enumerate(vectors):
+            db.add(EnrichmentRecord(
+                narration=f"vec {days_ago} {i}",
+                merchant="M", category="other", transaction_type="upi",
+                confidence=0.9, embedding=_json.dumps(v),
+                created_at=NOW - timedelta(days=days_ago),
+            ))
+        db.commit()
+    finally:
+        db.close()
+
+
+def _day_batch(base, *, jitter: float, n: int, seed: int):
+    """n vectors around `base` with deterministic per-day jitter, so day
+    centroids wobble a LITTLE — the self-calibration needs real variance."""
+    import random as _random
+
+    rng = _random.Random(seed)
+    return [[x + rng.uniform(-jitter, jitter) for x in base] for _ in range(n)]
+
+
 # --- the pure metric --------------------------------------------------------------
 
 
@@ -162,3 +189,81 @@ def test_ops_drift_route_rolls_it_up_and_is_auth_gated():
     top = body["categories"][0]
     assert top["category"] in {"food_delivery", "shopping"}
     assert top["psi_contribution"] > 0
+
+
+# --- Walk 133: INPUT drift (embedding centroids, self-calibrated z-score) -----
+
+BASE = [1.0, 0.2, -0.3]
+SHIFTED = [-0.2, 1.0, 0.4]  # a genuinely different input neighborhood
+
+
+def _seed_baseline_days(days: int = 4, jitter: float = 0.05):
+    for d in range(1, days + 1):
+        _seed_vecs(_day_batch(BASE, jitter=jitter, n=6, seed=d), days_ago=d + 0.5)
+
+
+def test_input_drift_same_neighborhood_is_stable():
+    _seed_baseline_days()
+    _seed_vecs(_day_batch(BASE, jitter=0.05, n=20, seed=99), days_ago=0.5)
+
+    db = _TestSessionLocal()
+    report = drift.build_input_report(db, now=NOW)
+    db.close()
+
+    assert report.current_rows == 20 and report.baseline_days_used == 4
+    assert report.verdict == "stable"
+    assert report.z_score is not None  # calibrated, not dodged
+
+
+def test_input_drift_shifted_neighborhood_is_major():
+    _seed_baseline_days()
+    _seed_vecs(_day_batch(SHIFTED, jitter=0.05, n=20, seed=99), days_ago=0.5)
+
+    db = _TestSessionLocal()
+    report = drift.build_input_report(db, now=NOW)
+    db.close()
+
+    # The centroid moved far outside the baseline's own day-to-day wobble.
+    assert report.verdict == "major"
+    assert report.z_score > drift.INPUT_Z_MAJOR
+    assert report.centroid_distance > report.baseline_mean_distance
+
+
+def test_input_drift_thin_windows_mean_none_not_stable():
+    _seed_baseline_days(days=2)  # < INPUT_MIN_BASELINE_DAYS usable days
+    _seed_vecs(_day_batch(BASE, jitter=0.05, n=20, seed=99), days_ago=0.5)
+
+    db = _TestSessionLocal()
+    report = drift.build_input_report(db, now=NOW)
+    db.close()
+
+    assert report.verdict is None and report.z_score is None
+
+
+def test_input_drift_zero_variance_baseline_cannot_self_calibrate():
+    # Every baseline day = the IDENTICAL constant vector (the mock-embedding
+    # world): day centroids don't wobble at all -> std ~ 0 -> dividing would
+    # manufacture a verdict. Distance still reported; z + verdict honestly None.
+    for d in range(1, 5):
+        _seed_vecs([list(BASE) for _ in range(6)], days_ago=d + 0.5)
+    _seed_vecs([list(BASE) for _ in range(20)], days_ago=0.5)
+
+    db = _TestSessionLocal()
+    report = drift.build_input_report(db, now=NOW)
+    db.close()
+
+    assert report.baseline_std_distance == 0.0
+    assert report.z_score is None and report.verdict is None
+    assert report.centroid_distance is not None  # the fact, without the fake verdict
+
+
+def test_ops_drift_input_endpoint_auth_and_shape():
+    assert client.get("/ops/drift/input").status_code == 401
+
+    _seed_baseline_days()
+    _seed_vecs(_day_batch(BASE, jitter=0.05, n=20, seed=99), days_ago=0.5)
+    body = client.get("/ops/drift/input", headers={"X-API-Key": RAW_KEY}).json()
+
+    assert body["verdict"] == "stable"
+    assert body["thresholds"] == {"z_moderate": 2.0, "z_major": 3.0}
+    assert body["baseline_days_used"] == 4

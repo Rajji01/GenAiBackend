@@ -340,6 +340,20 @@
      }
     },
     {
+     "name": "GET /ops/drift/input (input-side drift, self-calibrated)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/ops/drift/input",
+      "description": "Walk 133: are the NARRATIONS themselves moving? Embedding-centroid distance judged as a z-score against the baseline's own day-to-day wobble (no magic threshold). Pair with /ops/drift: input-major+output-stable = upstream changed; output-major+input-stable = the model changed. FREE - pure read over stored embeddings."
+     }
+    },
+    {
      "name": "POST /ops/backfill-embeddings (SPENDS embed quota - outage repair)",
      "request": {
       "method": "POST",

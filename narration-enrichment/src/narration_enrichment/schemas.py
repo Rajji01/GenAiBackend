@@ -214,6 +214,24 @@ class OpsDriftResponse(BaseModel):
     categories: list[DriftCategoryShare]
 
 
+class OpsInputDriftResponse(BaseModel):
+    """Walk 133 — GET /ops/drift/input: INPUT-side drift via stored
+    embedding centroids, judged as a z-score against the baseline's OWN
+    day-to-day centroid wobble (self-calibrated — no corpus-specific magic
+    distance threshold). verdict None = insufficient evidence OR a
+    zero-variance baseline that cannot self-calibrate."""
+
+    current_rows: int
+    baseline_days_used: int
+    min_rows: int
+    centroid_distance: float | None
+    baseline_mean_distance: float | None
+    baseline_std_distance: float | None
+    z_score: float | None
+    verdict: str | None  # stable | moderate | major | None
+    thresholds: dict[str, float]
+
+
 class ShadowDisagreement(BaseModel):
     """One row where the candidate answered differently — the sample an
     operator eyeballs before trusting the aggregate rate."""

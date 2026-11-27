@@ -113,6 +113,7 @@ from narration_enrichment.schemas import (
     OpsLlmResponse,
     OpsLlmSurfaceStats,
     OpsDriftResponse,
+    OpsInputDriftResponse,
     DriftCategoryShare,
     OpsShadowResponse,
     ShadowDisagreement,
@@ -1296,6 +1297,30 @@ def ops_version(
 # in the real LLM call and its cost / flakiness. If a bug shows up
 # after Day 4, we know from this day's tests that it's an LLM-side
 # problem, not a plumbing bug.
+
+
+@app.get("/ops/drift/input", response_model=OpsInputDriftResponse)
+def ops_drift_input(
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> OpsInputDriftResponse:
+    # Walk 133 — the INPUT half of layer 3: are the NARRATIONS themselves
+    # moving (new upstream format, new customer segment), measured on the
+    # embeddings we already store? Zero quota. The threshold is a z-score
+    # against the baseline's own day-to-day wobble — self-calibrated, not
+    # a magic distance constant.
+    report = drift.build_input_report(db)
+    return OpsInputDriftResponse(
+        current_rows=report.current_rows,
+        baseline_days_used=report.baseline_days_used,
+        min_rows=report.min_rows,
+        centroid_distance=report.centroid_distance,
+        baseline_mean_distance=report.baseline_mean_distance,
+        baseline_std_distance=report.baseline_std_distance,
+        z_score=report.z_score,
+        verdict=report.verdict,
+        thresholds={"z_moderate": drift.INPUT_Z_MODERATE, "z_major": drift.INPUT_Z_MAJOR},
+    )
 
 
 @app.get("/ops/drift", response_model=OpsDriftResponse)
