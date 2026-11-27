@@ -24,7 +24,7 @@ from instructor.core.exceptions import InstructorRetryException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from narration_enrichment import drift, insights, pii, rag, semantic_cache, shadow
+from narration_enrichment import drift, insights, pii, prompt_registry, rag, semantic_cache, shadow
 from narration_enrichment.circuit_breaker import CircuitOpenError
 from narration_enrichment.config import get_settings
 from narration_enrichment.load_shed import LoadShedError, enrich_shed
@@ -246,7 +246,12 @@ def _enrich_and_persist(
     # retrieval, the rate limiter, the breaker, and the generative step. Reuses
     # the query embedding just computed; degrade-not-fail inside (a miss OR an
     # error both fall through to the normal path).
-    cached = semantic_cache.lookup(db, query_embedding)
+    # Walk 125: the current enrich prompt version rides along on both the
+    # cache lookup (an answer produced under a different/unknown template is
+    # stale — editing the prompt busts the cache, exactly like a policy
+    # ingest) and the saved row (so FUTURE lookups can make the same call).
+    enrich_prompt_version = prompt_registry.get("enrich").version
+    cached = semantic_cache.lookup(db, query_embedding, prompt_version=enrich_prompt_version)
     if cached is not None:
         cached_result, _score = cached
         logger.info("enrich_cache_hit similarity=%.4f category=%s", _score, cached_result.category)
@@ -302,7 +307,7 @@ def _enrich_and_persist(
     except Exception as exc:  # noqa: BLE001 - degrade, don't fail the request
         logger.warning("rag_embedding_failed error=%s", exc)
 
-    save_enrichment(db, narration, result, embedding=embedding)
+    save_enrichment(db, narration, result, embedding=embedding, prompt_version=enrich_prompt_version)
 
     # Walk 39 — shadow-mode model evaluation. Scheduled POST-response
     # (BackgroundTasks) so the user never waits on the experiment, and

@@ -871,6 +871,51 @@ it (§3-7 under interview pressure: scope honestly, don't improvise an isolation
 
 ---
 
+### Card 22 — "Evolve the schema under a live system" (§3-14 walk 125 — the migration discipline, both stacks shipped)
+
+**The question behind the question:** "add a column" is trivial; the interviewer is asking *what
+happens to the rows, the replicas, and the rollback while you do it*. The answer is a discipline,
+not a DDL statement — and this repo ships it twice, at two deliberately different weights:
+
+1. **Flyway (ticketing, §3-10) — the heavy, ordered, audited rung.** Versioned files
+   (`V<N>__desc.sql`), `ddl-auto: validate` so Hibernate can never silently "fix" the schema
+   (Bug 7: a NOT-NULL column skipped on a populated table), `baseline-on-migrate` to adopt
+   already-populated volumes. The rule that carries the card: **never edit a shipped migration —
+   append a new one.** History is append-only because every copy of the DB must replay to the
+   same terminal state.
+2. **`db._ensure_column` (narration, walk 122) — the honest lightweight rung.** A guarded,
+   idempotent, ADDITIVE-ONLY `ALTER TABLE` behind a PRAGMA check — SQLite's mini-Flyway. Right
+   because the constraints differ: single process, SQLite, nullable columns only. Say the
+   boundary out loud: the moment you need NOT-NULL + backfill, renames, or multiple writers,
+   you've outgrown it — that's rung 1's job.
+
+**The five probes and their one-line answers:**
+- *Existing rows?* New columns arrive NULLABLE (walk 125's `prompt_version` = honest "unknown
+  provenance", never a fake default); NOT-NULL comes later, after a backfill, as its own step.
+- *Zero-downtime?* **Expand → migrate → contract** (H17): add the new column, ship code that
+  writes both/reads either, backfill, then drop the old — each step independently deployable
+  AND reversible; both app versions must tolerate the schema between steps.
+- *Rollback?* You roll back CODE, not schema — down-migrations lie once real writes landed
+  (dropping a column destroys data the new code wrote). Additive-only expand steps make
+  code-rollback safe by construction.
+- *Who runs it?* The migration runs ONCE fleet-wide (Flyway's lock / compose's one schema owner,
+  P8 D3) — two replicas racing the same ALTER is the scheduler_locks problem in DDL clothes.
+- *How do you know it ran?* `validate` fails loudly on drift (RUNBOOK row: "Flyway
+  validate-fails-loudly"); the schema version is as much a deploy artifact as the git sha
+  (`/ops/version` discipline applied to the DB).
+
+**Repo echo that makes it GenAI-shaped:** walk 125 used the new column the same walk it was
+added — `prompt_version` stamped on enrichment rows so the semantic cache can refuse answers
+produced under an edited template. Schema evolution isn't plumbing; it's how a versioned-artifact
+discipline (prompts, walk 122) reaches the data layer.
+
+**Trap-Q:** *"why not `ddl-auto: update` — it's automatic?"* — automatic is the problem: it
+diffs entities against the live schema and applies whatever it infers, silently skips what it
+can't (Bug 7), keeps no history, and can't be reviewed. A migration is a COMMIT against the
+database; you wouldn't let a tool auto-commit inferred code.
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).

@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**517 tests** (measured 2026-11-27), no network calls, no API key required — the
+**520 tests** (measured 2026-11-27), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -159,6 +159,14 @@ every ingest implicitly busts the whole cache, deliberately over-invalidating be
 costs more than a re-compute). `stale_skips` on `/ops/cache` separates freshness-misses from
 novel-text-misses. Design + remaining honest limits (`policy_citations` skipped on a hit;
 in-process counters): `SEMANTIC_CACHE_DESIGN.md`.
+
+**Prompt-version bust (walk 125 — the hole walk 122 opened, closed):** the enrich template is a
+versioned artifact now, and editing it changes what the right answer IS — so every saved
+enrichment row carries the `prompt_version` that produced it (`db._ensure_column` used in anger
+on a second table), and the cache refuses any row whose version differs from the CURRENT
+template's. Pre-125 rows are `NULL` = unknown provenance = also refused (deliberate one-time
+cold start — a false hit serves a wrong answer silently; a cold start costs a few LLM calls).
+Editing the prompt now busts the cache exactly like a policy ingest does.
 
 **Kill-switch (walk 29):** `SEMANTIC_CACHE_ENABLED=false` + restart turns the cache off with
 no deploy — every request takes the normal LLM path, and `/ops/cache` reports `enabled=false`

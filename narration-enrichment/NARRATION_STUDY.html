@@ -2137,6 +2137,44 @@
     (SHADOW_DAILY_CAP-bounded), dashboards padhna hamesha muft.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w125">
+    <h3>§3-14 · W125 — Prompt-version cache bust (the third freshness guard)</h3>
+    <span class="iq-anchor">files: <code>semantic_cache.py</code>, <code>db.py</code> (enrichment_records.prompt_version), <code>interview-prep/LLD.md</code> Card 22</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the bust</span>
+    <p class="iq-question"><strong>Q1.</strong> Cache me ek row hai jiska vector query se cosine 1.0 deta hai —
+    SAME text — par wo <code>stale_skip</code> ho jaata hai aur /enrich real LLM call karta hai. Teen alag reasons
+    batao jo ye kara sakte hain (walk 25 ke do + walk 125 ka naya), aur naya check loop me SABSE PEHLE kyu aata hai?</p>
+    <p class="iq-hint">Hint: (1) TTL — row 168h se purani; (2) policy bust — row newest policy ingest se pehle bani;
+    (3) prompt bust — row ka prompt_version current template ke sha se alag (ya NULL). Pehle kyu: cheapest-first —
+    ek string compare, na datetime math na cosine; jo row waise bhi ineligible hai uspe mehenga kaam kyu karna.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Defend the NULL call</span>
+    <p class="iq-question"><strong>Q2.</strong> Pre-125 rows ke paas prompt_version NULL hai. Design ne unhe
+    "grandfather" (eligible maano) karne ki jagah BUST karna chuna — defend karo. Aur ye "unknown-never-fake" rule
+    (/stats, drift verdict None) ka ulta kyu NahI hai?</p>
+    <p class="iq-hint">Hint: false hit = galat answer chupchap serve (cost: trust + correctness), cold start = kuch
+    LLM calls (cost: paisa, bounded). Walk 25 ka apna principle — deliberate over-invalidation. Ulta nahi hai:
+    unknown-never-fake kehta hai unknown ko confident value mat banao — yahan bhi wahi ho raha hai: NULL ko
+    "current version hi hoga" maan lena fake-known hota; use honestly UNKNOWN maan ke reuse se mana kiya.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the schema-evolution beat (Card 22)</span>
+    <p class="iq-question"><strong>Q3.</strong> Ye walk `_ensure_column` (additive-only, idempotent, PRAGMA-guarded)
+    se utar gaya — Flyway kyu nahi? Boundary batao: kab mini-migration kaafi hai, kab Flyway zaroori, aur
+    "rollback = code, not schema" ka expand/contract se kya rishta hai?</p>
+    <p class="iq-hint">Hint: mini kaafi jab — single writer, SQLite, NULLABLE additive column, no backfill/rename.
+    Flyway jab — NOT-NULL + backfill, multiple services/replicas (ALTER race = scheduler_locks in DDL clothes),
+    audited ordered history chahiye. Rishta: additive expand steps code-rollback ko safe-by-construction banate
+    hain — naya code naya column likhta hai, purana code use ignore karta hai; down-migration jhooth bolti kyunki
+    column drop karne se naya-likha data bhi jaata.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

@@ -49,6 +49,12 @@ class EnrichmentRecord(Base):
     # production-scale version would reach for a vector index; this
     # project's actual row count doesn't justify one yet.
     embedding = Column(String, nullable=True)
+    # Walk 125: which enrich prompt template produced this answer (the walk-122
+    # registry's sha256[:12]). Lets the semantic cache refuse to serve an answer
+    # generated under an OLD prompt after the template is edited — the same
+    # bust the policy-version check does for corpus changes. Nullable: rows
+    # from before this column exist and are honestly "unknown provenance".
+    prompt_version = Column(String, nullable=True)
 
 
 class PolicyDoc(Base):
@@ -156,6 +162,7 @@ def _ensure_column(table: str, column: str, ddl_type: str) -> None:
 
 
 _ensure_column("llm_calls", "prompt_version", "VARCHAR")
+_ensure_column("enrichment_records", "prompt_version", "VARCHAR")
 
 
 def get_db():
@@ -171,6 +178,7 @@ def save_enrichment(
     narration: str,
     result: TransactionEnrichment,
     embedding: list[float] | None = None,
+    prompt_version: str | None = None,
 ) -> EnrichmentRecord:
     record = EnrichmentRecord(
         narration=narration,
@@ -179,6 +187,7 @@ def save_enrichment(
         transaction_type=result.transaction_type,
         confidence=result.confidence,
         embedding=json.dumps(embedding) if embedding is not None else None,
+        prompt_version=prompt_version,
     )
     db.add(record)
     db.commit()

@@ -18,7 +18,7 @@ Guardrails that make this prod-safe, not a footgun:
     normal LLM path then runs. The cache can never turn a 200 into a 500.
   - Embed outage (query_embedding=None) → no semantic match possible → miss.
 
-Freshness guards (§3-14 walk 25 — the old limitation 2, closed):
+Freshness guards (§3-14 walks 25 + 125):
   - TTL: a stored answer older than SEMANTIC_CACHE_TTL_HOURS (default 168 =
     7 days) is never reused. Taxonomy/world drift bound: however stable
     merchant/category mappings are, an answer can't outlive a week unexamined.
@@ -30,6 +30,15 @@ Freshness guards (§3-14 walk 25 — the old limitation 2, closed):
     the corpus-version key the original design sketched, in its cheapest form.
     Cost honesty: one tiny MAX() query per lookup; eligible-candidate filtering
     happens in the same loop the similarity scan already runs.
+  - PROMPT-VERSION BUST (walk 125 — the hole walk 122 opened): the enrich
+    template is now a versioned artifact (sha256[:12], prompt_registry), and
+    editing it changes what the right answer IS just like a policy ingest does.
+    Each stored row carries the prompt_version that produced it; the caller
+    passes the CURRENT version and any mismatch is ineligible. Rows from before
+    the column existed are NULL = unknown provenance = also ineligible once a
+    version is passed (deliberate over-invalidation — a one-time cache cold
+    start costs a few LLM calls; a false hit serves a wrong answer silently).
+    Callers that pass no version (offline analysis, old tests) skip the check.
 
 Known limitations (flagged, not hidden):
   1. A hit does NOT reproduce `policy_citations` (retrieval is skipped). Near-
@@ -91,6 +100,7 @@ def lookup(
     query_embedding: list[float] | None,
     *,
     threshold: float = CACHE_SIMILARITY_THRESHOLD,
+    prompt_version: str | None = None,
 ) -> tuple[TransactionEnrichment, float] | None:
     """Return (cached_result, similarity) for a near-identical past narration,
     or None (a miss — the caller proceeds to the normal LLM path). Never raises."""
@@ -113,6 +123,12 @@ def lookup(
         best: EnrichmentRecord | None = None
         stale_seen = False
         for record in list_records_with_embeddings(db):
+            # Cheapest check first (one string compare, no datetime math, no
+            # cosine): an answer produced under a different enrich prompt —
+            # or under an unknown one (NULL, pre-walk-125 rows) — is stale.
+            if prompt_version is not None and record.prompt_version != prompt_version:
+                stale_seen = True
+                continue
             created = record.created_at
             if created is not None and created.tzinfo is None:
                 # SQLite hands back naive datetimes for tz-aware writes.

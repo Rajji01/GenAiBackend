@@ -21,7 +21,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import narration_enrichment.main as main_module
-from narration_enrichment import semantic_cache
+from narration_enrichment import prompt_registry, semantic_cache
 from narration_enrichment.db import Base, EnrichmentRecord, get_db
 from narration_enrichment.main import app
 from narration_enrichment.models import TransactionEnrichment
@@ -49,13 +49,18 @@ client = TestClient(app)
 SEED_VEC = [1.0, 0.0, 0.0]
 ORTHOGONAL_VEC = [0.0, 1.0, 0.0]  # cosine 0 vs SEED_VEC → clear miss
 
+# Walk 125: the live enrich-prompt version (registered by service.py at import).
+# /enrich now stamps this on every saved row and refuses cached answers made
+# under any OTHER version — so seeds default to it to stay cache-eligible.
+_ENRICH_VERSION = prompt_registry.get("enrich").version
+
 
 def _seed(db, narration, embedding, merchant="Swiggy", category="food_delivery",
-          transaction_type="UPI", confidence=0.91):
+          transaction_type="UPI", confidence=0.91, prompt_version=_ENRICH_VERSION):
     db.add(EnrichmentRecord(
         narration=narration, merchant=merchant, category=category,
         transaction_type=transaction_type, confidence=confidence,
-        embedding=json.dumps(embedding),
+        embedding=json.dumps(embedding), prompt_version=prompt_version,
     ))
     db.commit()
 
@@ -136,7 +141,59 @@ def test_stats_count_hits_and_misses():
     assert s["threshold"] == semantic_cache.CACHE_SIMILARITY_THRESHOLD
 
 
+# --- unit: prompt-version bust (walk 125) -------------------------------------
+
+
+def test_lookup_prompt_version_mismatch_is_stale():
+    db = _Session()
+    _seed(db, "UPI/SWIGGY/Payment", SEED_VEC, prompt_version="aaaa00000000")
+    # Same vector (cosine 1.0) but produced under a DIFFERENT template:
+    # editing the prompt changed what the right answer IS → ineligible.
+    assert semantic_cache.lookup(db, SEED_VEC, prompt_version="bbbb11111111") is None
+    assert semantic_cache.get_stats()["stale_skips"] == 1
+    # Matching version → the same row is a perfectly good hit.
+    hit = semantic_cache.lookup(db, SEED_VEC, prompt_version="aaaa00000000")
+    assert hit is not None and hit[0].merchant == "Swiggy"
+    db.close()
+
+
+def test_lookup_null_provenance_row_is_stale_once_a_version_is_passed():
+    db = _Session()
+    _seed(db, "UPI/SWIGGY/Payment", SEED_VEC, prompt_version=None)  # pre-125 row
+    # Unknown provenance = deliberate over-invalidation (a false hit serves a
+    # wrong answer silently; a one-time cold start just costs a few LLM calls).
+    assert semantic_cache.lookup(db, SEED_VEC, prompt_version="cccc22222222") is None
+    # A caller that passes NO version (offline analysis / legacy) skips the check.
+    assert semantic_cache.lookup(db, SEED_VEC) is not None
+    db.close()
+
+
 # --- integration: /enrich ----------------------------------------------------
+
+
+def test_enrich_stale_prompt_version_busts_the_cache(monkeypatch):
+    db = _Session()
+    # Near-identical narration, but its answer came from an OLD template.
+    _seed(db, "UPI/SWIGGY/Payment", SEED_VEC, prompt_version="dead00000000")
+    db.close()
+    monkeypatch.setattr(main_module.rag, "embed_text", lambda *a, **k: SEED_VEC)
+    llm = MagicMock(return_value=TransactionEnrichment(
+        merchant="Swiggy", category="food_delivery", transaction_type="UPI", confidence=0.9,
+    ))
+    monkeypatch.setattr(main_module, "enrich_narration", llm)
+
+    resp = client.post("/enrich", json={"narration": "UPI/SWIGGY/Payment"})
+
+    assert resp.status_code == 200
+    llm.assert_called_once()  # cache refused the old-prompt answer → real call
+    assert semantic_cache.get_stats()["hits"] == 0
+    assert semantic_cache.get_stats()["stale_skips"] == 1
+    # And the fresh row is stamped with the CURRENT version → future-eligible.
+    db = _Session()
+    newest = (db.query(EnrichmentRecord)
+                .order_by(EnrichmentRecord.id.desc()).first())
+    assert newest.prompt_version == _ENRICH_VERSION
+    db.close()
 
 
 def test_enrich_cache_hit_skips_the_llm(monkeypatch):
