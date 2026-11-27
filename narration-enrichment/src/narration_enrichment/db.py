@@ -113,6 +113,13 @@ class PolicyChunk(Base):
     )
     chunk_index = Column(Integer, nullable=False)
     content = Column(String, nullable=False)
+    # Walk 132 — structural contextual retrieval (the LLM-free half of
+    # Anthropic's technique): "[<doc title> · part i/n]", computed at ingest.
+    # The EMBEDDING was made from header+content; BM25 indexes header+content
+    # at query time; `content` itself stays RAW so citations/serving never
+    # carry index plumbing. NULL = chunk ingested before this walk (old
+    # behavior, honestly unenriched until its doc is re-ingested).
+    context_header = Column(String, nullable=True)
     # Same JSON-encoded shape as EnrichmentRecord.embedding — same
     # rag.py cosine code reads both. Kept nullable so a failed embed
     # can be repaired later without a schema change; the ingest
@@ -163,6 +170,7 @@ def _ensure_column(table: str, column: str, ddl_type: str) -> None:
 
 _ensure_column("llm_calls", "prompt_version", "VARCHAR")
 _ensure_column("enrichment_records", "prompt_version", "VARCHAR")
+_ensure_column("policy_chunks", "context_header", "VARCHAR")
 
 
 def get_db():
@@ -405,13 +413,18 @@ def upsert_policy_doc_with_chunks(
         )
         db.add(doc)
 
-    for chunk_index, content, embedding in chunks:
+    for row in chunks:
+        # Walk 132: rows may be (index, content, embedding) — the pre-132
+        # shape, kept working for existing callers/tests — or carry a 4th
+        # element, the context header the embedding was built with.
+        chunk_index, content, embedding, *rest = row
         db.add(
             PolicyChunk(
                 doc_id=doc_id,
                 chunk_index=chunk_index,
                 content=content,
                 embedding=json.dumps(embedding),
+                context_header=rest[0] if rest else None,
             )
         )
 

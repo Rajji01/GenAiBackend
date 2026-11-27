@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**525 tests** (measured 2026-11-27), no network calls, no API key required — the
+**527 tests** (measured 2026-11-27), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -564,6 +564,15 @@ category is a large-but-finite signal instead of a crash, and either window
 under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
+
+**Contextual retrieval (walk 132, the free structural rung):** every policy chunk is now
+embedded — and BM25-indexed — as `[<doc title> · part i/n] <content>`, while the stored content
+stays raw (index-text ≠ serve-text: citations never carry plumbing). Fixes the chunking failure
+no reranker can undo: a query naming the DOCUMENT now reaches a chunk whose body never says it
+(test-pinned with two identical bodies tie-broken by header alone). Pre-132 rows have
+`context_header=NULL` = old behavior, healed by re-ingest. The LLM-written-context upgrade is
+named with Anthropic's numbers in `interview-prep/GENAI.md`, deliberately not built (quota per
+chunk = operator decision).
 
 **Embedding quantization bench (walk 131, FREE):** `quantization.py` (int8 — scale cancels in
 cosine so codes alone rank; binary — sign bits + popcount; two-stage binary-scan→exact-rescore)

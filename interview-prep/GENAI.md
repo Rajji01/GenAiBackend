@@ -513,6 +513,37 @@ live-caught bug gets a bank entry the walk it happens (walk-29's three catches a
   P1-W3). Anchor: `rag.embed_text(task_type=...)`. Course twin (+ the Voyage two-vendor beat and
   the MRL not-unit-norm gotcha): [`20_embeddings.md`](../anthropic-course/concepts/20_embeddings.md).
 
+## Contextual retrieval — give the chunk back its document (walk 132; shipped, the free half)
+
+**The failure it fixes (say this first):** chunking RIPS context away — "refunds must be
+requested within 30 days" is a different rule in *Corporate Card Policy* than in *UPI Dispute
+Policy*, and the chunk text alone cannot say which it is. No reranker can recover at query time
+what indexing threw away.
+
+**The ladder (Anthropic's technique, 2024–25, our implementation of the free rung):**
+1. **Structural context — SHIPPED (walk 132):** prepend `[<doc title> · part i/n]` to the text
+   that gets EMBEDDED and to the text BM25 INDEXES, while the stored `content` stays raw
+   (citations and prompts never carry index plumbing). Zero LLM calls — the title already
+   exists. Test-pinned: a query naming the document reaches a chunk whose body never says it.
+2. **LLM-written context — named, not built (§3-7):** a small model writes 50–100 tokens
+   situating each chunk ("this chunk is from the section on corporate card refunds…"),
+   prepended the same way. Anthropic's measured numbers: contextual embeddings cut top-20
+   retrieval failures **35%** (5.7%→3.7%), + contextual BM25 **49%** (→2.9%), + reranking
+   **67%** (→1.9%); one-time cost ~$1.02 per million document tokens (prompt-caching-dependent).
+   The honest caveat from the critics: that metric is "golden chunk in top-k", not end-answer
+   quality. Our trigger: when the policy corpus is big/heterogeneous enough that structural
+   headers stop disambiguating — a quota-spending ingest step is an operator decision (the
+   walk-128 lever model, applied at ingest).
+3. **Reranking — named:** retrieve generously (30–50), rescore with a cross-encoder; the
+   walk-51 eval-gated-adoption rule applies before any of it ships ON.
+
+**Design rules that carried it (interview beats):** index-text ≠ serve-text (the embedding and
+BM25 see header+content, the citation sees raw content — one row, two views); NULL header =
+pre-132 row behaves exactly as before, healed by re-ingest, never by a fake default; the
+header is STRUCTURAL (title, position) so it's deterministic, idempotent-by-checksum friendly,
+and free. Anchors: `policy_ingest.ingest` (header build + embed), `rag.hybrid_retrieve_policy_chunks`
+(BM25 over header+content), `db.PolicyChunk.context_header` (`_ensure_column` #3).
+
 ## Embedding quantization — the memory ladder, with the dial the blogs gloss over (walk 131)
 
 **The question:** "your vector corpus outgrew RAM — what now?" The ladder, each rung MEASURED by

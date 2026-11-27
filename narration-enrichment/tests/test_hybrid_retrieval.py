@@ -168,6 +168,36 @@ def test_policy_hybrid_returns_fused_scores_for_citations(db_session):
     assert fused_score == pytest.approx(2.0 / 61)
 
 
+def test_policy_bm25_reaches_a_chunk_through_its_doc_title(db_session):
+    # Walk 132 — THE failure contextual retrieval exists for: the query names
+    # the DOCUMENT ("corporate card...") but the chunk BODY never says it.
+    # Two docs, same body text; only one was ingested with a context header.
+    db_session.add(PolicyDoc(doc_id="cc", title="Corporate Card Policy", checksum="c1"))
+    db_session.add(PolicyChunk(
+        doc_id="cc", chunk_index=0,
+        content="refunds must be requested within thirty days",
+        embedding=json.dumps(EMB_A),
+        context_header="[Corporate Card Policy · part 1/1] ",
+    ))
+    db_session.add(PolicyDoc(doc_id="upi", title="UPI Dispute Policy", checksum="c2"))
+    db_session.add(PolicyChunk(
+        doc_id="upi", chunk_index=0,
+        content="refunds must be requested within thirty days",
+        embedding=json.dumps(EMB_A),
+        context_header=None,  # pre-132 row: honestly unenriched until re-ingest
+    ))
+    db_session.commit()
+
+    # Dense skipped (query_embedding=None) → pure lexical: "corporate card
+    # policy" tokens exist ONLY in the header. Identical bodies tie on body
+    # tokens; the header is the only separator — and it ranks cc first.
+    scored = rag.hybrid_retrieve_policy_chunks(
+        db_session, "corporate card policy refund window", query_embedding=None
+    )
+    assert scored, "lexical channel must reach the chunk via its header"
+    assert scored[0][1].doc_id == "cc"
+
+
 # --- the availability upgrade, end to end ------------------------------------------
 
 

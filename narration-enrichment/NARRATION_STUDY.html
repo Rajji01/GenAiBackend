@@ -2292,6 +2292,44 @@
     bench kabhi provider nahi chhoota.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w132">
+    <h3>§3-14 · W132 — Contextual retrieval (structural rung, shipped)</h3>
+    <span class="iq-anchor">files: <code>policy_ingest.py</code>, <code>rag.hybrid_retrieve_policy_chunks</code>, <code>PolicyChunk.context_header</code>, <code>interview-prep/GENAI.md</code> card</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the two views</span>
+    <p class="iq-question"><strong>Q1.</strong> "Index-text ≠ serve-text" — ek PolicyChunk row ke liye batao: embedding
+    KIS text se bana, BM25 KIS text pe chala, aur citation snippet me KYA dikhta hai? Header ko content column me hi
+    kyu nahi ghusa diya — kya tootta?</p>
+    <p class="iq-hint">Hint: embed = header+content (ingest pe), BM25 = header+content (query-time concat), citation =
+    RAW content. Content me ghusate to: /enrich ke policy_citations aur chat ke snippets me "[Corporate Card Policy ·
+    part 1/2]" leak hota (prompt plumbing user-facing), aur checksum/chunker contracts bhi ganda hote. Ek row, do
+    views — walk-9 ke "keys group, display shows" ka retrieval twin.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The failure, concretely</span>
+    <p class="iq-question"><strong>Q2.</strong> Test me do chunks ka BODY bilkul same hai ("refunds must be requested
+    within thirty days") — ek Corporate Card Policy ka, ek UPI Dispute Policy ka. Query "corporate card policy refund
+    window" pehle wale ko kaise alag karti hai, aur NULL-header row ka kya hota hai (heal kaise)?</p>
+    <p class="iq-hint">Hint: "corporate/card/policy" tokens sirf header me hain — BM25 header+content index karta hai
+    to headered chunk ko extra matches milte hain; bodies tie hoti par header separator hai. NULL header (pre-132 row)
+    = purana behavior, koi fake default nahi — doc re-ingest karo to chunker dobara chalega aur header mil jaayega
+    (chunks = rebuildable cache, P2 ka design).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the ladder + the caveat</span>
+    <p class="iq-question"><strong>Q3.</strong> Anthropic ke numbers: contextual embeddings −35% top-20 failures,
+    +contextual BM25 −49%, +rerank −67%. Humne sirf STRUCTURAL rung kyu banaya (LLM-written context kyu nahi), aur
+    critics ka metric-caveat kya hai jo interview me khud bolna chahiye?</p>
+    <p class="iq-hint">Hint: LLM context = har chunk pe quota + ingest ka cost model badalta hai (one-time ~$1.02/Mtok,
+    prompt-caching pe depend) — operator decision, default nahi (§3-7; trigger: jab title+position disambiguate karna
+    band kare). Caveat: unka metric "golden chunk top-k me aaya?" hai — narrow retrieval metric, end-answer quality
+    nahi; isliye adoption eval-gated honi chahiye (walk-51 rule) apne golden set pe, unke numbers pe nahi.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

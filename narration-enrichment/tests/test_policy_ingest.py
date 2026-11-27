@@ -75,6 +75,38 @@ def test_ingest_stores_doc_and_chunks(db_session):
     assert [c.chunk_index for c in chunks] == [0, 1, 2]
 
 
+def test_ingest_embeds_header_plus_content_but_stores_raw(db_session):
+    # Walk 132 — structural contextual retrieval: the EMBEDDED text carries
+    # "[<title> · part i/n]" (whose-document-is-this, the thing a chunk loses
+    # when ripped out), while the STORED content stays raw so citations and
+    # prompts never leak index plumbing.
+    seen: list[str] = []
+
+    def embed(text: str) -> list[float]:
+        seen.append(text)
+        return [0.1, 0.2]
+
+    ingest(
+        db_session,
+        doc_id="card_policy",
+        title="Corporate Card Policy",
+        content="A" * 700,  # 2 chunks at default 500/50
+        embed_fn=embed,
+    )
+
+    assert seen[0].startswith("[Corporate Card Policy · part 1/2] ")
+    assert seen[1].startswith("[Corporate Card Policy · part 2/2] ")
+    chunks = (
+        db_session.query(PolicyChunk)
+        .filter(PolicyChunk.doc_id == "card_policy")
+        .order_by(PolicyChunk.chunk_index)
+        .all()
+    )
+    assert all(not c.content.startswith("[") for c in chunks)  # raw stays raw
+    assert chunks[0].context_header == "[Corporate Card Policy · part 1/2] "
+    assert chunks[1].context_header == "[Corporate Card Policy · part 2/2] "
+
+
 def test_reingest_same_content_is_noop(db_session):
     embed = _CountingEmbedder()
     content = "Merchant: SWIGGY -> food_delivery. Merchant: OLA -> transport."

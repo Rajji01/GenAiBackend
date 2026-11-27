@@ -257,7 +257,11 @@ def hybrid_retrieve_policy_chunks(
 
     lexical_ranked: list[int] = []
     if candidates:
-        bm25 = BM25([c.content for c in candidates])
+        # Walk 132: BM25 indexes header+content so a query naming the DOC
+        # ("corporate card policy…") can reach a chunk whose body never says
+        # it. content itself stays raw; pre-132 rows have header=None and
+        # behave exactly as before (honestly unenriched until re-ingest).
+        bm25 = BM25([(c.context_header or "") + c.content for c in candidates])
         scored = [
             (s, c.id) for s, c in zip(bm25.scores(query_text), candidates) if s > 0
         ]

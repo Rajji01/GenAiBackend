@@ -121,10 +121,23 @@ def ingest(
     # whole ingest — partial-embed state is worse than no state,
     # because retrieval would find the embedded chunks and miss the
     # rest without any signal that the doc is incomplete.
-    embedded: list[tuple[int, str, list[float]]] = []
+    #
+    # Walk 132 — structural contextual retrieval: a chunk ripped out of its
+    # document loses the one thing no ranker can recover at query time —
+    # WHOSE document it came from. "Refunds within 30 days" means different
+    # things in "Corporate Card Policy" vs "UPI Dispute Policy", but the
+    # chunk text alone can't say which. So the EMBEDDED text (and later the
+    # BM25-indexed text) is header+content, while the STORED content stays
+    # raw — citations and prompts never carry index plumbing. This is the
+    # LLM-free half of Anthropic's contextual retrieval (their full version
+    # has a model write 50–100 tokens of context per chunk — named as the
+    # upgrade in GENAI.md, deliberately not built: quota per chunk, §3-7).
+    n = len(chunks)
+    embedded: list[tuple[int, str, list[float], str]] = []
     for c in chunks:
-        vector = embed_fn(c.content)
-        embedded.append((c.index, c.content, vector))
+        header = f"[{title} · part {c.index + 1}/{n}] "
+        vector = embed_fn(header + c.content)
+        embedded.append((c.index, c.content, vector, header))
 
     upsert_policy_doc_with_chunks(
         db,
