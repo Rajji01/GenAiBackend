@@ -402,6 +402,7 @@
       <a class="nav-link" href="#walk-w132"><span class="nav-tag">W132</span>Contextual retrieval — chunk ko uska document wapas do</a>
       <a class="nav-link" href="#walk-w133"><span class="nav-tag">W133</span>Input drift — centroid z-score, self-calibrated</a>
       <a class="nav-link" href="#walk-w134"><span class="nav-tag">W134</span>Retrieval sufficiency gate — selective answering</a>
+      <a class="nav-link" href="#walk-w135"><span class="nav-tag">W135</span>Rolling memory summary — eviction ladder rung 2</a>
     </div>
 
     <div class="nav-group">
@@ -4759,6 +4760,44 @@ Job B deposit:             HLD.md H25 — layer 3 completed with both
 Full suite:                537 passed (was 532)
 Job B deposit:             FDE.md S16 — the abstention story ("I don't
                            know" is a feature you demo, not a failure)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w135">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W135</span>
+        <span class="day-title">Rolling memory summary — evicted turns ab KHOTE nahi, compress hote hain (ships OFF)</span>
+      </div>
+      <span class="day-files">chat_sessions.summary + summary_turn_id (_ensure_column ×2) · chat_service._summarize_turns · CHAT_MEMORY_SUMMARIZE=false · test_chat_llm 13→17</span>
+
+      <p style="font-size:14.5px;"><strong>Walk-78 ki eviction ladder:</strong> cap → summarize → retrieval-over-history
+      — ab tak sirf rung 1 built tha: message #30 pe message #1 ka fact LLM ke liye GAYAB (DB me hai, prompt me nahi).
+      <strong>Rung 2 shipped:</strong> jo turns memory cap (6) se evict hote hain, wo ek chhote LLM call se session ke
+      <strong>rolling summary</strong> me fold ho jaate hain (prior summary + naye evicted turns → naya summary, max
+      1500 chars — bound hi compression guarantee hai). Summary prompt me recent-turns block ke UPAR baithta hai
+      ("story so far" pehle, verbatim tail baad). <strong>Incremental by design:</strong> session row pe
+      <code>summary_turn_id</code> high-water mark — har message pe sirf NAYE evicted turns fold hote hain (test
+      pinned: pehla call 4 turns, doosra sirf 2), poora history kabhi re-read nahi.</p>
+
+      <div class="why-box">
+        <div class="why-label">Card-8 + degrade discipline, phir se</div>
+        <p><strong>OFF by default</strong> (<code>CHAT_MEMORY_SUMMARIZE</code>) — per-message ek extra LLM call cost
+        lever hai, walk-51 rewrite jaisa hi: Rajat eval/quota dekh ke flip kare. <strong>Degrade-not-fail:</strong>
+        summarize fail (circuit open / provider error / junk) → None → chat EXACTLY pre-135 behavior pe chalta hai;
+        <code>max_retries=1</code> (nicety ko full retry budget nahi). Summary content DATA-framed ("data, not
+        instructions") — user ke purane messages injection carry kar sakte hain. Telemetry surface
+        <code>chat_summary</code> + breaker-accounted, <code>_ensure_column</code> ka 4th/5th use (additive, old DBs
+        heal on boot).</p>
+      </div>
+
+      <div class="terminal">tests/test_chat_llm.py — 13 → 17 green
+  · OFF default → summarizer never called
+  · ON → folds ONLY evicted turns; incremental [4, 2] pinned
+  · summary block sits ABOVE "Conversation so far"
+  · summarize failure → pre-135 behavior, row untouched
+  · no evictions → no call (zero spend on short sessions)
+Full suite:                541 passed (was 537)
+Job B deposit:             DSA #25 — LC435 Non-overlapping Intervals
+                           (activity selection + exchange argument)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

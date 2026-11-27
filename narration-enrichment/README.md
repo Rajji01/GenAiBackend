@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**537 tests** (measured 2026-11-28), no network calls, no API key required — the
+**541 tests** (measured 2026-11-28), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -564,6 +564,15 @@ category is a large-but-finite signal instead of a crash, and either window
 under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
+
+**Rolling conversation summary (walk 135, ships OFF):** the walk-78 eviction ladder's rung 2 —
+turns the chat memory cap (6) evicts are folded into a per-session **rolling summary**
+(`chat_sessions.summary`, `_ensure_column`-added) by one small LLM call, made only when NEW
+turns get evicted (`summary_turn_id` high-water mark = incremental, never a re-read; test-pinned
+folding [4, 2] across two messages). The summary rides the prompt above the recent-turns block,
+data-framed (old user messages can carry injection into long-lived memory). `CHAT_MEMORY_SUMMARIZE`
+defaults false (a per-message LLM call is a cost lever — Card 8); any summarize failure degrades
+to exactly the pre-135 behavior. Rung 3 (retrieval-over-history) stays named, not built (§3-7).
 
 **Retrieval sufficiency gate (walk 134, FREE):** thin or off-topic retrieval is where an LLM
 hallucinates instead of abstaining (the ICLR-2025 "sufficient context" finding) — so the chat

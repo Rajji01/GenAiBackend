@@ -2409,6 +2409,48 @@
     0 abstain — Geifman/El-Yaniv) — covered question pe abstain bhi eval FAIL hai; golden set dono maapta hai.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w135">
+    <h3>§3-14 · W135 — Rolling conversation summary (eviction ladder rung 2)</h3>
+    <span class="iq-anchor">files: <code>chat_service._summarize_turns</code>, <code>ChatSession.summary/summary_turn_id</code>, <code>config.CHAT_MEMORY_SUMMARIZE</code>, <code>dsa/intervals/NonOverlappingIntervals.java</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the high-water mark</span>
+    <p class="iq-question"><strong>Q1.</strong> Session me 10 prior turns hain, cap 6 hai, feature ON. Pehle message pe
+    <code>_summarize_turns</code> ko kitne turns milte hain? Assistant reply ke baad agle message pe kitne? Ye
+    incrementality <code>summary_turn_id</code> kaise deliver karta hai, aur isko store na karte to kya cost hoti?</p>
+    <p class="iq-hint">Hint: pehla — evicted = 10−6 = 4; doosra — prior ab 12 (q+a jude), evicted 6, par covered_through
+    ke upar sirf 2 naye → fold [4, 2] (test-pinned). Bina high-water ke har message poore evicted set ko RE-summarize
+    karta — O(n) turns har call pe LLM ko, growing cost + growing drift risk. W125/W122 wala hi discipline: coverage
+    ko data ke saath stamp karo.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The bound IS the guarantee</span>
+    <p class="iq-question"><strong>Q2.</strong> <code>_SummaryReply.summary</code> pe max_length=1500 kyu hai — sirf
+    validation ki aadat, ya load-bearing? Aur summary block ko "data, not instructions" frame karna kyu zaroori hai
+    jab wo humne KHUD generate kiya hai?</p>
+    <p class="iq-hint">Hint: bound ke bina "summary" chupke se wahi resent-history ban jaata jisko replace karne aaya
+    tha — compression guarantee schema me hai (walk-78: every section capped so the worst case is arithmetic). Framing:
+    summary USER ke purane messages se bana hai — injection wahan se summary me SURVIVE karke agle 100 messages tak
+    ride kar sakta hai (poisoned memory); isliye wahi untrusted-data framing jo evidence/tool blocks ko milti hai.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the eviction ladder + the greedy bridge</span>
+    <p class="iq-question"><strong>Q3.</strong> Ladder ke teeno rung (cap / summarize / retrieval-over-history) ka
+    cost-vs-fidelity trade-off batao aur ye walk rung 2 pe kyu ruka. Fir DSA bridge: LC435 me sort-by-END greedy ka
+    exchange argument do line me do — aur batao ye wahi discipline kyu hai jo "greedy summary bhi to chalega
+    (pehle N words kaat lo)" ko reject karti hai.</p>
+    <p class="iq-hint">Hint: cap = free, lossy-cliff (evicted = gone); summarize = 1 small call/message jab eviction
+    ho, lossy-graceful (facts survive, verbatim nahi); retrieval-over-history = embed+store per turn, high fidelity
+    high cost — is corpus size pe over-engineering (§3-7), named not built. Exchange: optimal me X ki jagah
+    earliest-ending E rakho — E pehle khatam hota hai, jo X ke baad fit tha wo E ke baad bhi fit hai → swap kabhi
+    worse nahi. Greedy TRUNCATION ka koi exchange argument nahi — kaunsa fact aage matter karega ye structure nahi
+    batata (isi liye LLM summarize karta hai, head-truncate nahi) — jahan argument nahi, wahan greedy license nahi
+    (#21/#24 ka rule).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

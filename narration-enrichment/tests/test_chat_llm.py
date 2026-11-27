@@ -491,3 +491,144 @@ def test_embed_outage_with_bm25_hit_is_unknown_not_weak(db_session):
     assert reply.cited_enrichment_ids == [rec.id]  # BM25 resurrection still works
     prompt = mock_create.call_args.kwargs["messages"][0]["content"]
     assert "RETRIEVAL CONFIDENCE" not in prompt
+
+
+# ---------------------------------------------------------------------------
+# Walk 135 — rolling conversation summarization (eviction ladder rung 2)
+# ---------------------------------------------------------------------------
+
+
+def _seed_long_session(db, history_pairs: int = 5) -> str:
+    """A session with `history_pairs` user+assistant exchanges, THEN the
+    current user question as the last turn (the route's contract)."""
+    raw = auth.generate_raw_key()
+    api_key_hash = auth.hash_key(raw)
+    insert_api_key(db, key_hash=api_key_hash, label="summary-test")
+    session_id = "summary-session-uuid"
+    create_chat_session(db, session_id=session_id, api_key_hash=api_key_hash)
+    for i in range(history_pairs):
+        append_chat_turn(db, session_id=session_id, role="user",
+                         content=f"question {i} about Swiggy")
+        append_chat_turn(db, session_id=session_id, role="assistant",
+                         content=f"answer {i}")
+    append_chat_turn(db, session_id=session_id, role="user", content="what about food?")
+    return session_id
+
+
+def test_summarize_is_off_by_default_and_never_called(db_session):
+    session_id = _seed_long_session(db_session)  # 10 prior turns > cap of 6
+
+    with patch(
+        "narration_enrichment.chat_service._summarize_turns"
+    ) as mock_summ, patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="ok"),
+    ) as mock_create:
+        chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+
+    mock_summ.assert_not_called()
+    assert "Summary of the earlier conversation" not in (
+        mock_create.call_args.kwargs["messages"][0]["content"]
+    )
+
+
+def test_summary_folds_only_evicted_turns_and_is_incremental(db_session, monkeypatch):
+    """First message: the 4 turns the cap evicts (10 prior − 6 kept) get
+    folded once, high-water stamped on the session row, summary rides
+    the prompt ABOVE the memory block. Second message: only the turns
+    newly pushed past the cap are folded — never a re-read."""
+    monkeypatch.setattr(chat_service._settings, "chat_memory_summarize", True)
+    session_id = _seed_long_session(db_session)  # 10 prior + current q
+
+    folds: list[int] = []
+
+    def fake_summarize(prior_summary, turns):
+        folds.append(len(turns))
+        return "User has been asking about Swiggy orders."
+
+    with patch(
+        "narration_enrichment.chat_service._summarize_turns",
+        side_effect=fake_summarize,
+    ), patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="ok"),
+    ) as mock_create:
+        chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+        prompt1 = mock_create.call_args.kwargs["messages"][0]["content"]
+
+        # Round 2 — the route persists the next user turn first.
+        append_chat_turn(db_session, session_id=session_id, role="user",
+                         content="and groceries?")
+        chat_service.answer_message(
+            db_session, session_id=session_id, user_message="and groceries?"
+        )
+
+    sess = db_session.query(ChatSession).filter(ChatSession.id == session_id).first()
+    assert sess.summary == "User has been asking about Swiggy orders."
+    assert sess.summary_turn_id is not None
+
+    # Round 1 evicted 10-6=4 turns; round 2's prior grew by the round-1
+    # question + assistant reply, evicting 2 MORE — only those 2 fold.
+    assert folds == [4, 2]
+
+    # The summary sits in the prompt, before the verbatim recent turns.
+    assert "Summary of the earlier conversation" in prompt1
+    assert prompt1.index("Summary of the earlier conversation") < prompt1.index(
+        "Conversation so far"
+    )
+
+
+def test_summary_failure_degrades_to_pre_135_behavior(db_session, monkeypatch):
+    monkeypatch.setattr(chat_service._settings, "chat_memory_summarize", True)
+    session_id = _seed_long_session(db_session)
+
+    with patch(
+        "narration_enrichment.chat_service._summarize_turns",
+        return_value=None,  # circuit open / provider error / junk
+    ), patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="ok"),
+    ) as mock_create:
+        reply = chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+
+    assert reply.answer == "ok"  # the chat itself never suffers
+    sess = db_session.query(ChatSession).filter(ChatSession.id == session_id).first()
+    assert sess.summary is None and sess.summary_turn_id is None
+    assert "Summary of the earlier conversation" not in (
+        mock_create.call_args.kwargs["messages"][0]["content"]
+    )
+
+
+def test_no_evictions_means_no_summary_call(db_session, monkeypatch):
+    monkeypatch.setattr(chat_service._settings, "chat_memory_summarize", True)
+    session_id = _seed_session(db_session)  # 0 prior turns besides the question
+
+    with patch(
+        "narration_enrichment.chat_service._summarize_turns"
+    ) as mock_summ, patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="ok"),
+    ):
+        chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+
+    mock_summ.assert_not_called()

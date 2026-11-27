@@ -39,8 +39,8 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | choose/recurse/unchoose = the saga's do/compensate discipline; enumerate-vs-count = the /insights digest-vs-rows split | 1 | started (#20 Combination Sum) |
 | 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 3 | started (#18 Coin Change I+II, #22 House Robber I+II, #24 Word Break) |
-| 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 2 | started (#6 Merge Intervals + Meeting Rooms II) |
-| 12 | Greedy | retry budget / load-shed = greedy with an exchange argument; lease claim = monotone reachability | 1 | started (#21 Jump Game I+II) — **ALL 12 PATTERNS NOW OPEN** |
+| 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 3 | started (#6 Merge Intervals + Meeting Rooms II, #25 Non-overlapping) |
+| 12 | Greedy | retry budget / load-shed = greedy with an exchange argument; lease claim = monotone reachability | 2 | started (#21 Jump Game I+II, #25 activity selection) — **ALL 12 PATTERNS NOW OPEN** |
 
 **Suggested order:** 1 → 2 → 3 → 5 → 4 → 6 → 7 → 8 → 11 → 12 → 9 → 10
 (high-frequency + foundational first; DP/backtracking last).
@@ -416,3 +416,20 @@ have a run-verified entry**)
 - **Repo echo:** cut positions over a string = chunk boundaries over a document — chunker.py
   is LICENSED to be greedy (overlap-tolerant), word break is not (exact segmentation): knowing
   when greedy is licensed is the exchange-argument discipline.
+
+**#25 · [2026-11-28] Non-overlapping Intervals (LC435, activity selection)** — [`intervals/NonOverlappingIntervals.java`](intervals/NonOverlappingIntervals.java)
+(compiled + self-asserting `main` ALL GREEN first run — feeds BOTH intervals (3rd) and greedy (2nd))
+- **The flip:** "minimum removals" = n − "maximum kept" — and maximum-compatible-intervals is
+  textbook ACTIVITY SELECTION, the one greedy whose exchange argument is clean enough to say
+  in full: sort by END, keep the earliest-ending compatible interval; swapping any optimal
+  choice X for the earlier-ending E can never block anything X admitted, so greedy ties optimal.
+- **The trap asserted, both ways (#21 discipline):** sort-by-START keeps `[1,100]` and evicts
+  three compatible intervals (3 removals vs the correct 1 — the giant blocks everything), AND
+  it AGREES on an easy case — luck is not an argument; a strategy being right somewhere proves
+  nothing. Touching ≠ overlapping (`start >= lastEnd`, LC435's contract) pinned too.
+- **Never update lastEnd to a later end on conflict** — keeping the earliest end open IS the
+  strategy; nested intervals resolve to the shorter one automatically. 200k-interval scale
+  assert with a closed-form answer (+ the every-interval-doubled variant = exactly n removals).
+- **Repo echo:** seat-hold windows are intervals; "which holds to reject to keep the calendar
+  conflict-free" is this problem — and the walk-16 lease design dodges the whole class by
+  refusing overlaps at INSERT time, so no one computes a minimal eviction set at 3am.

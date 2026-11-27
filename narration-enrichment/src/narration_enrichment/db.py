@@ -171,6 +171,8 @@ def _ensure_column(table: str, column: str, ddl_type: str) -> None:
 _ensure_column("llm_calls", "prompt_version", "VARCHAR")
 _ensure_column("enrichment_records", "prompt_version", "VARCHAR")
 _ensure_column("policy_chunks", "context_header", "VARCHAR")
+_ensure_column("chat_sessions", "summary", "VARCHAR")
+_ensure_column("chat_sessions", "summary_turn_id", "INTEGER")
 
 
 def get_db():
@@ -538,6 +540,14 @@ class ChatSession(Base):
     )
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     last_active_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    # Walk 135 — rolling conversation summary (the walk-78 eviction
+    # ladder's rung 2). `summary` compresses turns the memory cap has
+    # evicted; `summary_turn_id` is the high-water ChatTurn.id the
+    # summary covers THROUGH, so each message summarizes only newly
+    # evicted turns (incremental, never the whole history again).
+    # Both NULL = feature off or nothing evicted yet (old behavior).
+    summary = Column(String, nullable=True)
+    summary_turn_id = Column(Integer, nullable=True)
 
     turns = relationship(
         "ChatTurn",

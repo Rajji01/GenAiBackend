@@ -42,6 +42,14 @@ class Settings(BaseSettings):
     # retrieval-friendly search text BEFORE embed/BM25; the PROMPT still
     # sees the original question — rewrite feeds retrieval only.
     chat_query_rewrite: bool = False
+    # §3-14 walk 135 — rolling conversation summarization (the walk-78
+    # eviction ladder's rung 2), OFF by default for the same Card-8
+    # reason as the rewrite above: it adds at most one small LLM call
+    # per message (only when the memory cap newly evicts turns). ON:
+    # evicted turns are compressed into a per-session rolling summary
+    # that rides the prompt ABOVE the recent-turns block, so a fact
+    # from message #1 survives message #30 without resending 30 turns.
+    chat_memory_summarize: bool = False
     # §3-14 walk 52 — closes H3's flagged "no TTL (product call)" with the
     # Card-8 default: 0 = disabled = the shipped-since-H3 behavior (keys
     # replay forever). >0 = the sweep purges keys older than this many
