@@ -117,6 +117,10 @@ class OpsLlmSurfaceStats(BaseModel):
     p95_latency_ms: float | None = None
     prompt_tokens: int | None = None      # None = no priced calls, not zero usage
     completion_tokens: int | None = None
+    # Walk 40 — prompt versions seen on this surface TODAY. None = this
+    # surface's calls carry no version yet. Two entries in one day means
+    # a prompt deploy happened mid-traffic — the bisect line.
+    prompt_versions: list[str] | None = None
 
 
 class OpsLlmBudget(BaseModel):
@@ -133,6 +137,9 @@ class OpsLlmResponse(BaseModel):
 
     surfaces: dict[str, OpsLlmSurfaceStats]
     budget: OpsLlmBudget
+    # Walk 40 — the registry's CURRENT versions (what is deployed now).
+    # Compare against a surface's prompt_versions seen today.
+    active_prompts: dict[str, str] = {}
 
 
 class OpsVersionResponse(BaseModel):
@@ -169,6 +176,60 @@ class OpsCacheResponse(BaseModel):
     # Walk 29 — the ops kill-switch (SEMANTIC_CACHE_ENABLED). false explains
     # a 0% hit-rate at a glance during an incident.
     enabled: bool
+
+
+class DriftCategoryShare(BaseModel):
+    category: str
+    baseline_share: float
+    current_share: float
+    psi_contribution: float
+
+
+class OpsDriftResponse(BaseModel):
+    """Walk 41 — GET /ops/drift: PSI of the last-24h category
+    distribution vs the preceding baseline window. verdict None =
+    insufficient evidence (either window under min_rows) — the /stats
+    rule, never a fake 'stable'."""
+
+    baseline_rows: int
+    current_rows: int
+    min_rows: int
+    baseline_days: int
+    psi: float | None
+    verdict: str | None  # stable | moderate | major | None
+    thresholds: dict[str, float]
+    categories: list[DriftCategoryShare]
+
+
+class ShadowDisagreement(BaseModel):
+    """One row where the candidate answered differently — the sample an
+    operator eyeballs before trusting the aggregate rate."""
+
+    narration: str
+    primary_category: str
+    primary_transaction_type: str
+    shadow_category: str | None
+    shadow_transaction_type: str | None
+
+
+class OpsShadowResponse(BaseModel):
+    """Walk 39 — GET /ops/shadow: today's shadow-experiment rollup, the
+    number a model-rollout decision reads. Rates are None (no evidence
+    yet), never a fake 0.0, when nothing compared today. confidence_delta
+    is signed (shadow − primary): a systematically less-confident
+    candidate shows up as a negative mean, not just a rate."""
+
+    enabled: bool
+    shadow_model: str | None
+    runs_today: int
+    compared: int          # outcome == ok (candidate produced an answer)
+    errors: int            # candidate call failed — a result, not a gap
+    agreement_rate: float | None          # category AND transaction_type
+    category_agreement_rate: float | None
+    avg_confidence_delta: float | None
+    daily_cap: int
+    cap_remaining: int
+    disagreements: list[ShadowDisagreement]
 
 
 class RecurringMerchant(BaseModel):

@@ -63,6 +63,7 @@ Walk it as an FDE would, in this order (each maps to real code already built):
 | **S3** | **"The customer wants their OWN AI agent (Claude Desktop / a copilot they're building) to query our platform — not use our UI."** | MCP arc (§3H) | **drafted 2026-11-03** ↓ |
 | **S4** | **"You put a queue between the customer's services — now THEY have to operate it at 3am."** | Redis Streams EventBus (ticketing walks 20+24) | **drafted 2026-11-08** ↓ |
 | **S5** | **"A second customer wants it — what changes?"** | config seams + the tenancy honesty | **drafted 2026-11-15** ↓ |
+| **S14** | **"Move the customer to a newer/cheaper model — without anyone noticing if it's worse."** | shadow.py + `/ops/shadow` (walk 121) + model_router + judges | **drafted 2026-11-27 (cloud-port)** ↓ |
 | _…_ | _next walk adds one_ | | |
 
 ### S2 — "their data is 10× dirtier than the demo" (the no-lost-rows scenario)
@@ -592,6 +593,41 @@ exists, and the page becomes the kickoff record S12's handover eventually audits
 **The one-liner:** *"day 0 is for buying down the three risks that kill embeds — wrong data,
 wrong number, wrong room — and all three are cheaper to fix than any line of code I could have
 written that day."*
+
+### S14 — "change the model under a live customer" (the safe-rollout ladder; walk 121, cloud-port)
+
+> *The provider ships a newer, cheaper model. The customer's CFO wants the bill cut; the
+> customer's ops lead remembers the last silent regression and wants nobody experimenting on
+> production. Both are right. What's your rollout plan?*
+
+The FDE point: a model swap is a **deployment**, not a config tweak — the output distribution
+changes while every test stays green (CI mocks the LLM; P8's line: tests gate commits, evals gate
+releases). The ladder, each rung anchored to shipped code:
+
+1. **Offline eval first** (`eval/run_eval.py` on the golden set, candidate model) — the cheap
+   filter. Exit-1 below threshold means the ladder stops here, zero customer involvement.
+2. **Shadow on live traffic** (`shadow.py`, walk 121) — `SHADOW_MODEL=<candidate>`, restart.
+   The candidate now answers the customer's REAL narrations (same redacted text, same retrieval
+   context) with **zero user exposure**: the primary serves every response, the candidate's
+   answers land in `shadow_runs`. The golden set can't contain their traffic's weirdness;
+   the shadow sees exactly that weirdness. Bounds already in the design: deterministic
+   sampling, its own daily cap (never eats user quota), failures recorded-not-raised, breaker
+   untouched — *an experiment must not be able to cause an incident*.
+3. **Read the verdict** — `GET /ops/shadow`: agreement rate, signed confidence delta, error
+   count (a candidate that 503s on real load fails the audition right there), plus the
+   disagreement sample. Run the **judges** (faithfulness/dispute rubric) over disagreements:
+   an 85% agreement rate means nothing until you know WHO was right in the 15%.
+4. **Flip = an env change, not a deploy** — `MODEL_ENRICH=<candidate>` (model_router: routing
+   is data, not code). Flip one surface, not all; keep `FALLBACK_MODEL=<old>` so the first
+   provider-down exhaustion retries on the model you trust.
+5. **Rollback story before the flip** (the ops lead's real question): revert the env var,
+   restart — the old client is still cached in the router. `/ops/llm` per-model telemetry is
+   the watch-dashboard; the shadow can then run in REVERSE (old model shadowing the new
+   primary) to confirm the rollback reasoning with data.
+
+**The one-line close:** "offline evals audition the model, the shadow auditions it on YOUR
+traffic, the flip is one env var, and the rollback is the same var — nobody finds out the hard
+way." Google-FDE framing: this ladder IS what "productionizing Gemini at a customer" means.
 
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).

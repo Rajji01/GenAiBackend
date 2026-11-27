@@ -64,9 +64,9 @@ When a pillar file would just duplicate a STUDY entry, **link to it** instead of
 
 | Pillar | Seeded | Depth | Last touched |
 |---|---|---|---|
-| FDE | ✅ anchor + S1–S13 (S11 the skeptic's objection map, S12 the handover playbook, S13 day-0 discovery) + the embed family of SEVEN (demo/runbook/cost/runsheet/SLO/security/pilot) + the embedded-update story | solid | 2026-11-22 |
-| GenAI | ✅ topic map + LangChain Rosetta + cards (incl. structured-outputs ladder, w69) + **`GENAI_STUDY.html`** (basics→advanced, **32 cards** — w116 added the adaptation ladder: prompt vs RAG vs fine-tune with escalation triggers) | solid | 2026-11-22 |
-| HLD | ✅ H1–H24 walkthroughs (H22 the 0→1M ladder, H23 distributed cache, H24 typeahead) + all 3 estimation drills | solid | 2026-11-22 |
+| FDE | ✅ anchor + S1–S14 (S11 the skeptic's objection map, S12 the handover playbook, S13 day-0 discovery, S14 the safe-model-rollout ladder) + the embed family of SEVEN (demo/runbook/cost/runsheet/SLO/security/pilot) + the embedded-update story | solid | 2026-11-27 |
+| GenAI | ✅ topic map + LangChain Rosetta + cards (incl. structured-outputs ladder, w69; safe change management — shadow + prompt versions, w121–122) + **`GENAI_STUDY.html`** (basics→advanced, **32 cards** — w116 added the adaptation ladder: prompt vs RAG vs fine-tune with escalation triggers) | solid | 2026-11-27 |
+| HLD | ✅ H1–H25 walkthroughs (H22 the 0→1M ladder, H23 distributed cache, H24 typeahead, H25 LLM-monitoring pyramid) + all 3 estimation drills | solid | 2026-11-27 |
 | LLD | ✅ pattern catalog (+Facade) + Cards 1–21 (CHM, rate limiter, scheduled jobs, cache, webhook receiver, SOLID, idempotent consumer, ops levers, audit log, state machines, flaky-API wrapper, testability, list-endpoint, notification system, ID generator, doc-ingestion, concurrency table, parking lot, Splitwise, logging framework, transactional KV store) | solid | 2026-11-22 |
 | DSA | ✅ plan + pattern list | **22 solved** (LRU; Top-K; Hit Counter; Hash Ring; Bloom; Intervals ×2; Rotated Search; Daily Temperatures; Group Anagrams; Reverse + Floyd; Kth Largest; Islands; Course Schedule; Rotten Oranges; LC3 window; Subarray Sum = K; Validate BST; Coin Change; LCA ×2; Combination Sum; Jump Game ×2; House Robber ×2 — Java, run-verified; **ALL 12 patterns open**) | 2026-11-22 |
 

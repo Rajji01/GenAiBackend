@@ -210,6 +210,33 @@ its first real run) → compose + zero-quota smoke (the 401 assert) → the go-l
 the honest authored-vs-run boundary. Rehearse it as the 60-second version of the FDE anchor
 scenario.
 
+## Safe change management for an LLM system — shadow + prompt versions (walks 121–122, cloud-port)
+
+The interview shape: *"your tests mock the LLM, so a model swap or a prompt edit keeps CI
+green while production quality silently moves. How do you manage change?"* The answer is a
+pair of shipped primitives — one per silent-regression source:
+
+**Model changes → shadow mode** (`shadow.py`, `GET /ops/shadow`). The candidate model
+auditions on live traffic post-response: same redacted narration, same retrieval context,
+answer never served, agreement verdict persisted. The experiment structurally cannot cause
+an incident (never raises, breaker untouched, own daily cap, deterministic sampling). Full
+rollout ladder: `FDE.md` S14 — offline eval → shadow → judge the disagreements → env-var
+flip → rollback.
+
+**Prompt changes → content-derived versions** (`prompt_registry.py`). A template registers
+itself and its version IS its sha256 prefix — editing the text is the bump, forgetting to
+bump is impossible (the idempotent-by-checksum move applied to prompts). Telemetry stamps
+the version on every `llm_calls` row, so each output is traceable to **(model,
+prompt_version)** — the pair a quality regression bisects over. `/ops/llm` shows versions
+seen today next to the registry's current ones: two versions on one surface in one day =
+a prompt deploy happened mid-traffic, there's your changepoint.
+
+The one-liner that lands: *"version what you deploy (the template), not what varies per
+call (the rendered prompt) — and stamp it where the money is spent (the call log), not in
+a doc."* Named tools in this space, for fluency: LangSmith / PromptLayer / MLflow prompt
+registry — we built the 60-line core they wrap. The third leg (changes NOBODY makes —
+vendor updates, traffic shifts) is the drift monitor: `HLD.md` H25's five-layer pyramid.
+
 ## Query rewriting — the retrieval-quality ladder (shipped, Walk 51 — `_rewrite_query`)
 
 **The problem:** users ask conversationally ("wait, how much did that food place charge me??");

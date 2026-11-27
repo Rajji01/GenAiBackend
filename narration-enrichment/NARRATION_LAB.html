@@ -391,6 +391,9 @@
       <a class="nav-link" href="#walk-w80"><span class="nav-tag">W80</span>PILOT.md — prove it</a>
       <a class="nav-link" href="#walk-w96"><span class="nav-tag">W96</span>Runbook/demo refresh — triage ladder</a>
       <a class="nav-link" href="#walk-w112"><span class="nav-tag">W112</span>build_info — sha in the scrape</a>
+      <a class="nav-link" href="#walk-w121"><span class="nav-tag">W121</span>Shadow-mode model evaluation</a>
+      <a class="nav-link" href="#walk-w122"><span class="nav-tag">W122</span>Prompt versioning — deployable artifacts</a>
+      <a class="nav-link" href="#walk-w123"><span class="nav-tag">W123</span>Prediction drift — PSI /ops/drift</a>
     </div>
 
     <div class="nav-group">
@@ -4330,6 +4333,135 @@ suite untouched (doc walk)</div>
       </div>
 
       <div class="terminal">+2 metrics (build_info{git_sha} · uptime_seconds) · test_api 25/25 · full suite baaki (hygiene walk pe)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w121">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W121</span>
+        <span class="day-title">Shadow-mode model evaluation — "naya model pehle AUDITION deta hai, serve baad mein karta hai" (cloud-port)</span>
+      </div>
+      <span class="day-files">shadow.py (new) · shadow_runs table · GET /ops/shadow · service.py +surface · tests/test_shadow.py (11)</span>
+
+      <p style="font-size:14.5px;"><strong>FDE ka signature sawal:</strong> provider ne naya/sasta model nikala —
+      customer ke LIVE traffic pe kaise pata chale ki wo chupchaap kharab to nahi, bina kisi user ko risk kiye?
+      Offline eval golden set pe grade karta hai; <strong>shadow candidate ko customer ke ASLI narrations pe grade
+      karta hai, zero exposure ke saath:</strong> primary hamesha serve karta hai (response byte-identical, shadow
+      on ya off), aur response JAANE KE BAAD (FastAPI <code>BackgroundTasks</code>) candidate ko wahi redacted
+      narration + wahi retrieval context milta hai — alag prompt hota to comparison hi confound ho jaata. Candidate
+      ka jawab kabhi serve nahi hota: <code>shadow_runs</code> row mein primary ke bagal mein baithta hai, agreement
+      verdict ke saath; <code>GET /ops/shadow</code> aaj ke rows ko us number mein rollup karta hai jo rollout
+      decision padhta hai.</p>
+
+      <div class="why-box">
+        <div class="why-label">Blast-radius invariants — experiment incident nahi bana sakta</div>
+        <p>(1) Shadow failure user ko invisible: <code>run_shadow</code> kabhi raise nahi karta, aur <strong>breaker
+        ko kabhi nahi chhoota</strong> — primary ki apni success hi provider-alive proof thi. (2) User rate limiter
+        BYPASS (experiment user ke quota slots nahi khaata) — badle mein apna <code>SHADOW_DAILY_CAP</code>.
+        (3) Sampling deterministic (narration ka hash) — same input hamesha same side, results reproducible, koi
+        assignment table nahi. (4) Sirf single <code>/enrich</code> shadow karta hai — batch ek upload mein pura cap
+        phoonk deta. (5) Telemetry apne "shadow" surface pe — experiment ka kharcha <code>/ops/llm</code> mein
+        production se alag dikhta hai, kabhi mix nahi. (6) Candidate ka 503 bhi RESULT hai (outcome=error row) —
+        "real load pe candidate girta hai" exactly wahi cheez hai jo rollout decision ko dekhni thi.</p>
+      </div>
+
+      <div class="two-col">
+        <div class="mini-card">
+          <h4>Ladder: eval → shadow → /ops/shadow → flip → rollback</h4>
+          <p>Offline eval audition hai, shadow TERE traffic pe audition hai, flip ek env var hai
+          (<code>MODEL_ENRICH</code>, router already data-driven), rollback wahi var ulta. Poora ladder
+          FDE.md <strong>S14</strong> mein — is walk ka Job-B deposit.</p>
+        </div>
+        <div class="mini-card">
+          <h4>Gotcha: enrich_narration nahi, _call_llm</h4>
+          <p>Shadow deliberately <code>service._call_llm</code> ko call karta hai, <code>enrich_narration</code> ko
+          nahi — warna experiment breaker ko RE-GATE karta aur apne outcomes se breaker ko FEED karta. Same prompt
+          template, same tenacity whitelist, same telemetry wrapper — sirf model aur surface alag.</p>
+        </div>
+      </div>
+
+      <div class="terminal">tests/test_shadow.py — 11 green
+  · off by default: 1 call, 0 rows (byte-identical behavior)
+  · response == primary always; row carries agreed verdict
+  · same prompt inputs both calls · candidate crash = recorded
+    result, 200 unchanged, breaker CLOSED · cap=1 → 2nd request
+    product chalta, experiment rukta · percent=0 → kabhi nahi
+  · /ops/shadow: rates None-not-0.0 on empty, auth-gated 401
+Full suite:                503 passed (was 492)
+Job B deposit:             FDE.md S14 — the safe-rollout ladder</div>
+    </article>
+
+    <article class="card day-card" id="walk-w122">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W122</span>
+        <span class="day-title">Prompt versioning — "prompt bhi deploy hota hai, to uska version kahan hai?" (cloud-port)</span>
+      </div>
+      <span class="day-files">prompt_registry.py (new) · llm_calls +prompt_version · service.py/chat_service.py register · /ops/llm +active_prompts · tests/test_prompt_registry.py (7)</span>
+
+      <p style="font-size:14.5px;"><strong>W121 ka jodidaar.</strong> Silent regression ke do source hain: model
+      badla (W121 ka shadow) aur <strong>prompt badla</strong> — template ki ek line edit karo, output distribution
+      shift ho jaata hai jabki CI green rehta hai (tests LLM mock karte hain) aur system mein KAHIN record nahi
+      hota ki kuch badla tha. On-call ka sawal "kya pichhle mangalvaar ke prompt change se quality giri?" tab tak
+      unanswerable hai jab tak har call row ye na bataye ki use KIS prompt ne produce kiya.</p>
+
+      <div class="why-box">
+        <div class="why-label">Version DERIVED hai, hand-bumped nahi — bhoolna impossible</div>
+        <p><code>prompt_registry.register("enrich", TEMPLATE)</code> → version = template ke sha256 ke pehle 12
+        hex chars. <strong>Text edit karna hi version bump hai</strong> — P2 ke idempotent-by-checksum wala hi
+        move, prompts pe. Version hota hai jo DEPLOY hota hai (template/system header), wo nahi jo har call pe
+        varies (narration, memory, retrieval). <code>telemetry.record</code> ab har row pe stamp karta hai — har
+        output <strong>(model, prompt_version)</strong> pair se traceable, wahi pair jis pe quality regression
+        bisect hota hai. <code>/ops/llm</code> aaj ke seen versions ko registry ke current ke bagal mein dikhata
+        hai: ek surface pe ek din mein DO versions = prompt deploy traffic ke beech hua — changepoint mil gaya.
+        Dispute/judge surfaces is walk mein None (unknown-never-fake, P7-D3 tokens precedent). Bonus prod-reality:
+        pehla column-add migration — db.py ka guarded <code>ALTER TABLE</code> (SQLite ka chhota Flyway, §3-10 ka
+        Python cousin).</p>
+      </div>
+
+      <div class="terminal">tests/test_prompt_registry.py — 7 green
+  · version stable + derived; edit = bump; re-register same = noop,
+    different = ValueError · enrich+chat registered at import
+  · enrich row carries registered version · /ops/llm: seen versions
+    + active_prompts side by side · unversioned surface → None
+Full suite:                510 passed (was 503)
+Job B deposit:             GENAI.md "safe change management" card
+                           (shadow + prompt versions, W121+W122 pair)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w123">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W123</span>
+        <span class="day-title">Prediction drift — "koi announce nahi karta, DISTRIBUTION bata deta hai" (cloud-port)</span>
+      </div>
+      <span class="day-files">drift.py (new) · GET /ops/drift · db.py get_category_counts_between · tests/test_drift.py (7)</span>
+
+      <p style="font-size:14.5px;"><strong>W121/W122 un changes ko cover karte hain jo HUM karte hain.</strong> Ye
+      walk us change ko pakadta hai jo koi announce nahi karta: vendor same naam ke peeche model silently update
+      kar deta hai, customer ka traffic mix shift ho jaata hai — har request individually theek dikhti hai, par
+      <strong>category DISTRIBUTION hil jaati hai.</strong> Wahi MLOps ka "prediction drift" hai, aur categories
+      pehle se discrete bins hain — na binning strategy chahiye, na sketches (§3-7): ek windowed GROUP BY (last
+      24h) vs baseline (uske pehle ke 7 din) aur <strong>PSI</strong> — industry-standard drift number, standard
+      thresholds ke saath: &lt;0.1 stable · 0.1–0.25 moderate · ≥0.25 major.</p>
+
+      <div class="why-box">
+        <div class="why-label">Teen honesty rules jo metric ko prod-grade banate hain</div>
+        <p>(1) <strong>Laplace smoothing:</strong> ek window mein dikha, doosri mein nahi — naya category
+        ln(0)/÷0 pe crash nahi karta, large-but-finite contribution deta hai (naya category drift HAI, error
+        nahi). (2) <strong>Thin window = verdict None</strong>, fake "stable" kabhi nahi — min 20 rows dono
+        taraf, warna "insufficient evidence" (/stats ka None-not-0 rule). (3) <strong>Baseline wahin khatam
+        hota hai jahan current shuru hota hai</strong> — aaj ka drift apne hi reference ko contaminate nahi kar
+        sakta. Per-category psi_contribution blame-sorted — operator ki pehli nazar sabse bade mover pe. Alert
+        ka flow: drift fire → /ops/llm pe prompt_version/model check (W122 ka changepoint) → judges se direction.</p>
+      </div>
+
+      <div class="terminal">tests/test_drift.py — 7 green
+  · identical mix → psi≈0 stable · inverted mix → ≥0.25 major
+  · unseen category → finite, not inf/NaN · thresholds standard
+  · thin windows → None-not-fake-stable · baseline/current windows
+    disjoint · /ops/drift auth-gated, blame-sorted categories
+Full suite:                517 passed (was 510)
+Job B deposit:             HLD.md H25 — "design monitoring for an
+                           ML/LLM system": the 5-layer pyramid, all
+                           shipped (telemetry→versions→drift→shadow→judges)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

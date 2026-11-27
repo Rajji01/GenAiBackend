@@ -2031,6 +2031,75 @@
     <p class="iq-hint">Hint: main.py startup pe metrics import karta hai — top-level wapas-import = circular import, boot crash. Render-time tak main poora loaded hai, isliye late import safe. Defence: test har scrape pe uptime parse karta hai — agar koi refactor cycle banaye to test collection/request pe hi phat jaayega, chupke nahi. (Alternative jo reject hua: metrics apna apna timestamp rakhe — do "process start" truths = walk-79 ke single-source rule ka ulta.)</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w121">
+    <h3>§3-14 · W121 — Shadow-mode model evaluation (the safe-rollout primitive; cloud-port)</h3>
+    <span class="iq-anchor">files: <code>shadow.py</code>, <code>main.py</code> (/ops/shadow + the BackgroundTasks hook), <code>interview-prep/FDE.md</code> S14</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace this code</span>
+    <p class="iq-question"><strong>Q1.</strong> SHADOW_MODEL set hai, sample 100%, cap bacha hai. <code>POST /enrich</code> aata hai — trace karo: <code>should_shadow</code> KAB evaluate hota hai (request ke dauraan ya baad), <code>run_shadow</code> KAB chalta hai, aur wo apni DB row request wale session se kyu NahI likh sakta? Fir ulta case: semantic-cache HIT hota to shadow kyu nahi chalta?</p>
+    <p class="iq-hint">Hint: should_shadow request path pe (task schedule hone se pehle, cheap: 3 settings + 1 hash + 1 COUNT); run_shadow response bhejne ke BAAD (BackgroundTasks) — tab tak request ka session band ho chuka, isliye apna SessionLocal (telemetry.py ka pattern). Cache hit upar hi return kar deta hai — shadow sirf FRESH primary call ke peechhe chalta hai, kyunki primary ki success hi provider-alive gate hai aur comparison ko live call chahiye.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Spot the design decision</span>
+    <p class="iq-question"><strong>Q2.</strong> <code>run_shadow</code> <code>service._call_llm</code> ko call karta hai, <code>enrich_narration</code> ko nahi — halaanki enrich_narration "zyada complete" hai (breaker gate + fallback chain ke saath). Ye downgrade kyu CORRECT hai? Dono wajah batao, aur ye bhi ki shadow ka telemetry surface="shadow" kyu hai "enrich" kyu nahi.</p>
+    <p class="iq-hint">Hint: (1) enrich_narration breaker ko FEED karta hai (record_success/failure) — experiment production posture badal sakta tha; (2) wo fallback chain consult karta — experiment ka jawab fir KIS model ka tha, comparison hi toot jaata. Surface alag isliye ki /ops/llm mein experiment ka kharcha production ke kharche mein mix na ho — budget shout production spend pe honest rahe.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> Teen evaluation mechanisms ab platform pe hain: offline eval (golden set, exit-1 gate), LLM-as-judge (faithfulness/dispute rubric), aur shadow (walk 121). Interviewer poochhta hai: "naya model aaya — teeno ka ORDER kya hoga aur har step kis sawal ka jawab deta hai jo pichla NahI de sakta?" Fir follow-up: shadow ka 85% agreement rate akela rollout decision ke liye kaafi kyu nahi?</p>
+    <p class="iq-hint">Hint: offline eval = "kya ye MINIMUM bar paas karta hai?" (sasta, controlled, par golden set traffic ki weirdness nahi rakhta) → shadow = "TUMHARE traffic pe kya karta hai?" (real inputs, zero exposure, par sirf AGREEMENT dikhata hai) → judge disagreements pe = "jahan alag the, SAHI kaun tha?" — 85% agreement ka matlab 15% mein candidate galat BHI ho sakta hai aur BEHTAR bhi; agreement rate direction nahi batata, judge batata hai. Isi liye FDE.md S14 ka ladder teeno ko isi order mein chain karta hai.</p>
+  </div>
+
+  <div class="iq-day-header" id="iq-walk-w122">
+    <h3>§3-14 · W122 — Prompt versioning (prompts are deployable artifacts; cloud-port)</h3>
+    <span class="iq-anchor">files: <code>prompt_registry.py</code>, <code>telemetry.py</code> (+prompt_version), <code>db.py</code> (_ensure_column)</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Python basics</span>
+    <p class="iq-question"><strong>Q1.</strong> Registry ka version <code>sha256(template)[:12]</code> hai, koi hand-maintained "v3" string nahi. Teen concrete faide batao, aur ye bhi: <code>register()</code> same name pe SAME text ko noop kyu maanta hai par DIFFERENT text pe raise karta hai — dono halves kis bug class ko rokte hain?</p>
+    <p class="iq-hint">Hint: (1) edit = bump, bhoolna impossible; (2) do machines pe same text = same version (coordination-free); (3) version content ko PROVE karta hai, claim nahi karta. Noop: modules re-import hote hain (test collection, reload) — wahi text dobara aana normal hai. Raise: ek process mein ek surface ke do live prompt versions ka matlab do code paths alag templates bana rahe — wo drift bug hai, feature nahi (P5 ke catalog-from-registry wala hi "can't drift" move).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the schema</span>
+    <p class="iq-question"><strong>Q2.</strong> <code>llm_calls</code> mein naya column aaya. Fresh clone pe sab theek, par Rajat ki machine pe purani <code>narration_enrichment.db</code> padi hai. <code>Base.metadata.create_all</code> us case mein kya KARTA hai aur kya NahI karta? <code>_ensure_column</code> ka PRAGMA + guarded ALTER trace karo, aur batao ye §3-10 (Flyway) ka kaunsa sa mini-version hai — aur Flyway se kya NahI milta ismein?</p>
+    <p class="iq-hint">Hint: create_all missing TABLES banata hai, missing COLUMNS kabhi nahi — pehli query jo naya column SELECT karti wo OperationalError se girti. PRAGMA table_info se existing columns → absent to ALTER TABLE ADD COLUMN (idempotent, additive-only). Flyway se missing: version history table, ordering guarantees, non-additive changes (drop/rename), checksums. Dev-SQLite ke liye §3-7 ka smallest honest answer; Postgres aata to asli migrations aate.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> "Version the template, not the rendered prompt" — ye line defend karo. Rendered prompt (narration + memory + retrieval samet) hash karte to kya milta aur kya TOOT jaata? Fir W121+W122 ko ek saath bandho: ek quality regression aayi hai — <code>(model, prompt_version)</code> pair + shadow + judges se bisect ka exact sequence kya hai?</p>
+    <p class="iq-hint">Hint: rendered hash = har call ka unique version → "version" signal hi khatm (sab alag), aur PII/narration hash telemetry mein leak hota. Template hash = deploys ke beech STABLE, deploy pe CHANGE — wahi changepoint chahiye. Bisect: /ops/llm pe regression window ke versions dekho → us window mein prompt_version badla? (prompt suspect) → model badla? (model suspect) → model suspect hai to candidate ko shadow mein wapas chalao aur disagreements ko judge se grade karao — direction ke saath jawab, andaaze ke bina.</p>
+  </div>
+
+  <div class="iq-day-header" id="iq-walk-w123">
+    <h3>§3-14 · W123 — Prediction drift (PSI over the category distribution; cloud-port)</h3>
+    <span class="iq-anchor">files: <code>drift.py</code>, <code>GET /ops/drift</code>, <code>interview-prep/HLD.md</code> H25</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the math</span>
+    <p class="iq-question"><strong>Q1.</strong> <code>compute_psi({"food":80,"shop":20}, {"food":20,"shop":80})</code> ko haath se trace karo (smoothing +1 ke saath): har category ka (q−b)·ln(q/b) term kya sign rakhta hai, total PSI roughly kya, verdict kya? Fir: PSI hamesha ≥0 kyu hota hai — term negative kab ho sakta hai?</p>
+    <p class="iq-hint">Hint: food: q&lt;b to (q−b) negative AUR ln(q/b) negative → product positive; shop: dono positive → positive. Har term (q−b) aur ln(q/b) ka sign hamesha same hai (ln monotonic), isliye har contribution ≥0, PSI ≥0. Is case mein PSI ~1.6 — "major" se bahut upar (threshold 0.25).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Spot the honesty rule</span>
+    <p class="iq-question"><strong>Q2.</strong> Teen design choices defend karo: (a) thin window pe verdict None kyu, "stable" kyu nahi; (b) baseline window current ke shuru hote hi kyu KHATAM ho jaata hai; (c) smoothing +1 dono windows mein kyu, sirf zero wali mein kyu nahi?</p>
+    <p class="iq-hint">Hint: (a) 5 rows ka "stable" jhooth bol sakta hai — evidence hi nahi hai; /stats ka None-never-fake rule. (b) baseline mein aaj ke rows aa jaate to drift apna hi reference contaminate karta — shift dilute ho jaata. (c) ek-taraf smoothing shares ka total 1 se alag bias karta aur comparison asymmetric ho jaata; dono taraf +1 = consistent estimator (Laplace).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the separator</span>
+    <p class="iq-question"><strong>Q3.</strong> (H25 ka core.) Drift monitor bina ground-truth labels ke kaam karta hai — ye uski superpower bhi hai aur limit bhi. Dono explain karo: kya pakad leta hai jo eval/judge nahi pakad sakte (cost/latency pe), aur kaunse do failure classes USSE structurally nahi dikhte? Fir 5-layer pyramid mein alert ka downward flow batao.</p>
+    <p class="iq-hint">Hint: superpower — labels/quota ZERO kharch, always-on, vendor ka silent model update ya traffic-mix shift pakadta hai jahan eval chalana roz afford nahi hota. Limits — (1) same-proportions wrong answers (distribution intact, quality giri), (2) direction nahi batata ("moved", "worse" nahi). Flow: drift fire → layer 2 (prompt_version/model changepoint?) → layer 1 (provider incident?) → layer 5 judges us window pe (direction) → layer 4 shadow (fix choose karo).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

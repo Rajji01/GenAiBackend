@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**468 tests** (measured 2026-11-14), no network calls, no API key required — the
+**517 tests** (measured 2026-11-27), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -498,6 +498,64 @@ the window mirrors Gemini's own hard external quota; the bucket encodes
 algorithm follows the abuse shape (`interview-prep/LLD.md` Card 2). The
 real stdio/HTTP transport shell + the `mcp` SDK's `FastMCP` + a live
 Claude-Desktop drill remain the deployment leg (`pip install mcp`).
+
+## Shadow-mode model evaluation (walk 121) — audition a model on live traffic, risk nobody
+
+The safe-model-rollout primitive (`shadow.py`). `SHADOW_MODEL=<candidate>` turns it
+on; the default (empty) is byte-identical to not having the feature.
+
+- The **primary always serves the response**. After it is sent (FastAPI
+  `BackgroundTasks`), the candidate model is called with the SAME redacted
+  narration and the SAME retrieval/policy context — a different prompt would
+  confound the comparison. The candidate's answer is never served: it lands in
+  `shadow_runs` next to the primary's with an agreement verdict.
+- **An experiment cannot cause an incident:** `run_shadow` never raises, never
+  touches the circuit breaker (the primary's own success is the provider-alive
+  gate), bypasses the user rate limiter and carries its own `SHADOW_DAILY_CAP`
+  instead, and a candidate failure is a recorded `outcome=error` row — "the
+  candidate 503s on real load" is a rollout answer, not a gap.
+- **Sampling is deterministic** (`hash(narration) % 100 < SHADOW_SAMPLE_PERCENT`):
+  sticky per input, reproducible, no assignment table. Only the single `/enrich`
+  path shadows — batch would burn the whole cap on one upload.
+- `GET /ops/shadow` (auth-gated) rolls today's rows into the rollout number:
+  agreement rate, signed confidence delta, error count, a disagreement sample.
+  Rates are `null` (no evidence), never a fake `0.0`. Shadow spend shows in
+  `/ops/llm` under its own `shadow` surface, never mixed into production's.
+- The full rollout ladder (offline eval → shadow → judge the disagreements →
+  flip via `MODEL_ENRICH` → rollback story) is written up as the FDE scenario
+  `interview-prep/FDE.md` §S14.
+
+## Prompt versioning (walk 122) — every output traceable to (model, prompt_version)
+
+The other silent-regression source, covered (`prompt_registry.py`): a prompt
+template registers itself and its version is DERIVED — the first 12 hex chars of
+the template's sha256. Editing the text IS the version bump; forgetting to bump
+is impossible (the idempotent-by-checksum move, applied to prompts). What is
+versioned is what gets deployed (the template / system header), not what varies
+per call (narration, memory, retrieval).
+
+`telemetry.record` stamps the version onto every `llm_calls` row, and
+`GET /ops/llm` shows the versions **seen today per surface** next to the
+registry's **currently-deployed** ones (`active_prompts`) — two versions on one
+surface in one day means a prompt deploy happened mid-traffic: there's your
+changepoint. Enrich + chat are versioned; dispute/judge surfaces stay
+`prompt_version=None` (unknown, never fake) until their walk. A guarded
+`ALTER TABLE` in `db.py` (`_ensure_column`) carries pre-existing dev SQLite
+files over the new column — the smallest honest cousin of the Java track's
+Flyway rule.
+
+## Prediction drift (walk 123) — `GET /ops/drift`, the unannounced-change detector
+
+W121/W122 cover changes we make; this catches the ones nobody announces (a vendor
+silently updating the model, the traffic mix shifting): **PSI** of the last-24h
+category distribution vs the preceding `DRIFT_BASELINE_DAYS` (7) — categories are
+already discrete bins, so the whole monitor is two windowed GROUP BYs and 30
+lines of math (`drift.py`). Standard thresholds (0.1 moderate / 0.25 major),
+per-category contributions sorted by blame, Laplace smoothing so a brand-new
+category is a large-but-finite signal instead of a crash, and either window
+under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
+fake "stable". Needs zero labels and zero quota, so it is always-on; the full
+five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
 
 ## Multi-model platform (P7) — measure, retrieve on two channels, route by config
 

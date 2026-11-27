@@ -12,6 +12,7 @@ import json
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -133,6 +134,30 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 Base.metadata.create_all(engine)
 
 
+def _ensure_column(table: str, column: str, ddl_type: str) -> None:
+    """Poor-man's migration for the SQLite dev DB. create_all adds
+    missing TABLES but never missing COLUMNS, so a pre-existing dev
+    database would break the first query that selects a new column.
+    The Java track's answer is Flyway (§3-10); the smallest honest
+    equivalent for a single-file dev SQLite is a guarded ADD COLUMN —
+    idempotent, additive-only, and loud if it ever fails."""
+    try:
+        with engine.connect() as conn:
+            from sqlalchemy import text
+
+            existing = {
+                row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))
+            }
+            if column not in existing:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}"))
+                conn.commit()
+    except Exception:  # noqa: BLE001 - a fresh create_all DB already has it
+        pass
+
+
+_ensure_column("llm_calls", "prompt_version", "VARCHAR")
+
+
 def get_db():
     db = SessionLocal()
     try:
@@ -185,6 +210,20 @@ def list_records_with_embeddings(db: Session) -> list[EnrichmentRecord]:
     # to compare against. No LIMIT here on purpose at this project's scale
     # — see rag.py's own note about where that stops being true.
     return db.query(EnrichmentRecord).filter(EnrichmentRecord.embedding.isnot(None)).all()
+
+
+def get_category_counts_between(
+    db: Session, start: datetime, end: datetime
+) -> list[tuple[str, int]]:
+    """Walk 41 — the drift monitor's windowed version of the GROUP BY
+    below: category counts for rows created in [start, end)."""
+    return (
+        db.query(EnrichmentRecord.category, func.count(EnrichmentRecord.id))
+        .filter(EnrichmentRecord.created_at >= start)
+        .filter(EnrichmentRecord.created_at < end)
+        .group_by(EnrichmentRecord.category)
+        .all()
+    )
 
 
 def get_category_counts(db: Session) -> list[tuple[str, int]]:
@@ -937,6 +976,10 @@ class LlmCall(Base):
     prompt_tokens = Column(Integer, nullable=True)
     completion_tokens = Column(Integer, nullable=True)
     est_cost_usd = Column(Float, nullable=True)
+    # Walk 40 — which prompt TEMPLATE produced this call (content-derived
+    # version from prompt_registry). None = the surface isn't versioned
+    # yet (unknown, never a fake value) — the P7-D3 tokens precedent.
+    prompt_version = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
 
 
@@ -961,6 +1004,51 @@ def sum_llm_cost_today(db: Session) -> float:
         .scalar()
     )
     return float(total or 0.0)
+
+
+class ShadowRun(Base):
+    """Walk 39 — one row per shadow-model comparison on /enrich. The
+    primary's answer was already served when this row is written (the
+    shadow runs post-response); the row IS the experiment's output.
+    Shadow columns are nullable because a FAILED candidate call is a
+    result too — "the candidate errors on real traffic" is exactly what
+    a rollout decision needs to see. agreed is None (unknown), never a
+    fake False, when the candidate produced nothing to compare."""
+
+    __tablename__ = "shadow_runs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    narration = Column(String, nullable=False)  # post-redaction text — the PII rule holds in experiments too
+    primary_model = Column(String, nullable=False)
+    shadow_model = Column(String, nullable=False)
+    primary_category = Column(String, nullable=False)
+    primary_transaction_type = Column(String, nullable=False)
+    primary_confidence = Column(Float, nullable=False)
+    shadow_category = Column(String, nullable=True)
+    shadow_transaction_type = Column(String, nullable=True)
+    shadow_confidence = Column(Float, nullable=True)
+    agreed = Column(Boolean, nullable=True)  # category AND transaction_type both match
+    outcome = Column(String, nullable=False)  # ok | error
+    error = Column(String, nullable=True)  # exception class name only, never the raw message
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
+
+
+def count_shadow_runs_today(db: Session) -> int:
+    return (
+        db.query(func.count(ShadowRun.id))
+        .filter(ShadowRun.created_at >= _today_start())
+        .scalar()
+        or 0
+    )
+
+
+def list_shadow_runs_today(db: Session) -> list[ShadowRun]:
+    return (
+        db.query(ShadowRun)
+        .filter(ShadowRun.created_at >= _today_start())
+        .order_by(ShadowRun.id.asc())
+        .all()
+    )
 
 
 class ToolInvocation(Base):

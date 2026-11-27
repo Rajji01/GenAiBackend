@@ -82,10 +82,14 @@ class _Recorder:
 
 
 @contextmanager
-def record(surface: str, model: str):
+def record(surface: str, model: str, prompt_version: str | None = None):
     """Wrap exactly one provider call attempt. Each tenacity retry
     attempt is its own wrapped call and its own row — a wire call is a
-    wire call, and the rows are how you SEE the retries."""
+    wire call, and the rows are how you SEE the retries.
+
+    Walk 40: `prompt_version` stamps WHICH prompt template produced
+    this call (prompt_registry). None = the surface isn't versioned
+    yet — unknown, never a fake value."""
     rec = _Recorder()
     started = time.monotonic()
     outcome = OUTCOME_OK
@@ -100,10 +104,17 @@ def record(surface: str, model: str):
         raise
     finally:
         latency_ms = int((time.monotonic() - started) * 1000)
-        _write_row(surface, model, latency_ms, outcome, rec)
+        _write_row(surface, model, latency_ms, outcome, rec, prompt_version)
 
 
-def _write_row(surface: str, model: str, latency_ms: int, outcome: str, rec: _Recorder) -> None:
+def _write_row(
+    surface: str,
+    model: str,
+    latency_ms: int,
+    outcome: str,
+    rec: _Recorder,
+    prompt_version: str | None = None,
+) -> None:
     try:
         # Deferred imports + own short session: telemetry must not
         # participate in (or poison) the caller's transaction.
@@ -125,6 +136,7 @@ def _write_row(surface: str, model: str, latency_ms: int, outcome: str, rec: _Re
                 prompt_tokens=rec.prompt_tokens,
                 completion_tokens=rec.completion_tokens,
                 est_cost_usd=cost,
+                prompt_version=prompt_version,
             ))
             db.commit()
 
