@@ -173,6 +173,7 @@ _ensure_column("enrichment_records", "prompt_version", "VARCHAR")
 _ensure_column("policy_chunks", "context_header", "VARCHAR")
 _ensure_column("chat_sessions", "summary", "VARCHAR")
 _ensure_column("chat_sessions", "summary_turn_id", "INTEGER")
+_ensure_column("chat_turns", "retrieval_confidence", "VARCHAR")
 
 
 def get_db():
@@ -586,6 +587,10 @@ class ChatTurn(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     retrieved_enrichment_ids = Column(String, nullable=True)
     retrieved_policy_chunk_ids = Column(String, nullable=True)
+    # Walk 138 — the walk-134 sufficiency verdict, persisted on assistant
+    # turns ("grounded"/"weak"/"empty"/"unknown"; NULL = user turn or
+    # pre-138 row). This column is what makes /ops/gaps possible.
+    retrieval_confidence = Column(String, nullable=True)
 
     session = relationship("ChatSession", back_populates="turns")
 
@@ -626,10 +631,16 @@ def append_chat_turn(
     content: str,
     retrieved_enrichment_ids: str | None = None,
     retrieved_policy_chunk_ids: str | None = None,
+    retrieval_confidence: str | None = None,
 ) -> ChatTurn:
     """Append a turn + update the session's last_active_at in one
     commit — a concurrent /chat/{id}/message reader either sees
     both the new turn AND the fresh last_active_at, or neither.
+
+    Walk 138: assistant turns carry the walk-134 sufficiency verdict —
+    a weak/empty verdict persisted next to the answer is what turns
+    "the assistant said I-don't-know" into a MINEABLE knowledge-gap
+    feed (/ops/gaps) instead of a vanished moment.
     """
     turn = ChatTurn(
         session_id=session_id,
@@ -637,6 +648,7 @@ def append_chat_turn(
         content=content,
         retrieved_enrichment_ids=retrieved_enrichment_ids,
         retrieved_policy_chunk_ids=retrieved_policy_chunk_ids,
+        retrieval_confidence=retrieval_confidence,
     )
     db.add(turn)
     # Bump last_active_at atomically with the turn insert.
@@ -1567,3 +1579,55 @@ def reserve_llm_call(db: Session, *, dispute_id: str, max_calls: int) -> bool:
     )
     db.commit()
     return updated == 1
+
+
+# ---------------------------------------------------------------------------
+# Walk 138 — the knowledge-gap feed (walk-134's verdicts, mined)
+# ---------------------------------------------------------------------------
+
+
+def count_retrieval_verdicts(db: Session) -> dict[str, int]:
+    """How often each sufficiency verdict occurred, over all assistant
+    turns that carry one (pre-138 rows are NULL and honestly absent —
+    they were never judged, so they are not counted as anything)."""
+    rows = (
+        db.query(ChatTurn.retrieval_confidence, func.count(ChatTurn.id))
+        .filter(ChatTurn.retrieval_confidence.isnot(None))
+        .group_by(ChatTurn.retrieval_confidence)
+        .all()
+    )
+    return {verdict: count for verdict, count in rows}
+
+
+def list_knowledge_gaps(db: Session, limit: int) -> list[tuple[ChatTurn, str | None]]:
+    """Recent assistant turns answered from weak/empty retrieval, newest
+    first, each paired with the user QUESTION that preceded it (the
+    nearest earlier user turn in the same session — that question IS
+    the corpus-backlog item). Returns (assistant_turn, question_text).
+
+    'unknown' is deliberately NOT a gap: an embed outage says nothing
+    about corpus coverage — mixing operational noise into the backlog
+    feed would bury the real gaps (the signal/noise rule every alert
+    walk has carried since the day-one guard).
+    """
+    gap_turns = (
+        db.query(ChatTurn)
+        .filter(ChatTurn.retrieval_confidence.in_(("weak", "empty")))
+        .order_by(ChatTurn.id.desc())
+        .limit(limit)
+        .all()
+    )
+    out: list[tuple[ChatTurn, str | None]] = []
+    for turn in gap_turns:
+        question = (
+            db.query(ChatTurn)
+            .filter(
+                ChatTurn.session_id == turn.session_id,
+                ChatTurn.id < turn.id,
+                ChatTurn.role == "user",
+            )
+            .order_by(ChatTurn.id.desc())
+            .first()
+        )
+        out.append((turn, question.content if question else None))
+    return out

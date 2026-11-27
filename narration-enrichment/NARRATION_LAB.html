@@ -405,6 +405,7 @@
       <a class="nav-link" href="#walk-w135"><span class="nav-tag">W135</span>Rolling memory summary — eviction ladder rung 2</a>
       <a class="nav-link" href="#walk-w136"><span class="nav-tag">W136</span>merchant_evidence — schema-induced fabrication ka tod</a>
       <a class="nav-link" href="#walk-w137"><span class="nav-tag">W137</span>MMR diversity — duplicate evidence ka eval-gated tod</a>
+      <a class="nav-link" href="#walk-w138"><span class="nav-tag">W138</span>/ops/gaps — "I don't know" ab backlog hai</a>
     </div>
 
     <div class="nav-group">
@@ -4877,6 +4878,44 @@ Job B deposit:             LLD.md Card 24 — the unreliable-extractor
 Full suite:                551 passed (was 547)
 Job B deposit:             GENAI.md — diversity-vs-relevance card
                            (the reranking-stage ladder + the λ math)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w138">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W138</span>
+        <span class="day-title">Knowledge-gap feed — har "I don't know" ab ek BACKLOG ITEM hai, vanished moment nahi</span>
+      </div>
+      <span class="day-files">chat_turns.retrieval_confidence (_ensure_column #6) · db.list_knowledge_gaps + count_retrieval_verdicts · GET /ops/gaps · RUNBOOK row 15 · Postman +1 FREE · HLD H27 · +5 tests</span>
+
+      <p style="font-size:14.5px;"><strong>W134 ne verdict banaya, par wo request ke saath MAR jaata tha</strong> —
+      "assistant ne I-don't-know bola" ek vanished moment tha. Ab verdict assistant turn pe PERSIST hota hai
+      (<code>chat_turns.retrieval_confidence</code>), aur <code>GET /ops/gaps</code> weak/empty answers ko unke
+      QUESTIONS ke saath mine karta hai (same session ka nearest earlier user turn) — <strong>ye list telemetry
+      nahi, WORK QUEUE hai:</strong> har row ek candidate policy doc. Loop mechanically band hota hai — doc add
+      karo, re-ingest karo, wahi question agli baar <code>grounded</code> ho jaata hai. <code>verdict_counts</code>
+      (grounded/unknown samet) denominator deta hai — <strong>bina denominator ke gap COUNT unit ke bina number
+      hai</strong>; rate hi alert-able cheez hai.</p>
+
+      <div class="why-box">
+        <div class="why-label">Noise discipline + the loop shape</div>
+        <p><strong>`unknown` counted but NEVER a gap:</strong> embed outage operational noise hai, coverage hole
+        nahi — backlog feed me milaya to asli gaps dab jaate (day-one-guard wala hi instinct: alert design =
+        false-positive design). RUNBOOK row 15: weak-rate ka JUMP policy-ingest ke turant baad = coverage/chunking
+        regression. Industry beat (2026): launch pe frozen golden set launch distribution ko measure karta rehta
+        hai — gap feed hi wo jagah hai jahan se naye eval cases aate hain (eval-rot ka operational jawab).
+        Zero LLM spend, pure read, auth-gated, limit clamped (Card 13).</p>
+      </div>
+
+      <div class="terminal">tests — test_chat_api 18→22, test_chat_llm 17→18
+  · 401 posture
+  · weak+empty listed newest-first, each with its QUESTION
+  · grounded in counts, never in the feed
+  · unknown counted, never a gap (noise ≠ coverage hole)
+  · hostile limit clamps, never errors
+  · verdict stamped on the persisted assistant row
+Full suite:                556 passed (was 551)
+Job B deposit:             HLD.md H27 — the RAG feedback loop (signal
+                           ladder → gap mining → eval-set refresh)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

@@ -2534,6 +2534,46 @@
     khud print karta hai: clean pool pe mmr ka haarna hi point hai.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w138">
+    <h3>§3-14 · W138 — Knowledge-gap feed (/ops/gaps — the corpus backlog)</h3>
+    <span class="iq-anchor">files: <code>db.list_knowledge_gaps</code>, <code>chat_turns.retrieval_confidence</code>, <code>GET /ops/gaps</code>, <code>interview-prep/HLD.md</code> H27</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the mining query</span>
+    <p class="iq-question"><strong>Q1.</strong> Ek session me turns hain: user Q1 → assistant A1 (grounded) → user Q2
+    → assistant A2 (empty). <code>list_knowledge_gaps</code> A2 ke liye uska question kaise dhundta hai, aur
+    <code>verdict_counts</code> me kya aata hai? Pre-138 rows (verdict NULL) counts me kyu NAHI aate — 0 maan ke
+    kyu nahi?</p>
+    <p class="iq-hint">Hint: question = same session me A2.id se CHHOTI id wala sabse recent user turn (ORDER BY id
+    DESC LIMIT 1) — turn ordering autoincrement id pe tiki hai (P3 ka design). Counts = {grounded:1, empty:1}.
+    NULL rows judge hi nahi hue the — unhe kisi bucket me daalna fake data hai (W123 ka None-never-fake-0.0,
+    aggregation me).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The denominator beat</span>
+    <p class="iq-question"><strong>Q2.</strong> Response me <code>gaps</code> sirf weak/empty deta hai par
+    <code>verdict_counts</code> me grounded aur unknown BHI hain. Dono design choices defend karo: denominator kyu
+    zaroori, aur unknown list se bahar kyu?</p>
+    <p class="iq-hint">Hint: 12 gaps/week bura hai ya accha — ye 100 answers me se hai ya 10,000 me se, bina
+    denominator ke pata hi nahi (count = number without a unit; rate = alert-able). Unknown = embed outage =
+    OPERATIONAL noise — coverage backlog me milao to asli gaps dab jaate hain; wo already RUNBOOK row 14 ka
+    problem hai (backfill lever), row 15 ka nahi. H14 ka refusals-vs-failures split, coverage me.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the loop + the inverse trap</span>
+    <p class="iq-question"><strong>Q3.</strong> H27 ka signal ladder batao (structural verdict / thumbs / sampled
+    judge — cost aur bias ke saath) aur loop kaise band hota hai (gap → doc → re-ingest → grounded). Fir inverse
+    trap: "abstain rate gir raha hai, hum better ho rahe hain!" — ye claim kab JHOOTHI hoti hai?</p>
+    <p class="iq-hint">Hint: ladder = free+unbiased structural (W134 verdicts, zero users needed) → sparse+biased
+    user thumbs (useful-ness ka ekmatra signal — calibrate karta hai, replace nahi) → priced sampled judge (W10,
+    calibrate-first). Trap: rate = gaps/answers — denominator shift (easy questions ki flood) rate gira deta hai
+    bina ek gap band kiye; ya gate laxer ho gaya (floor change). Rate ke move pe pehle denominator aur gate
+    config interrogate karo — wahi discipline jo H14 refusals-vs-failures me thi.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

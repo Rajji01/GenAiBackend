@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**551 tests** (measured 2026-11-28), no network calls, no API key required — the
+**556 tests** (measured 2026-11-28), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -564,6 +564,14 @@ category is a large-but-finite signal instead of a crash, and either window
 under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
+
+**Knowledge-gap feed (walk 138, FREE):** walk-134's verdict now PERSISTS on the assistant turn
+(`chat_turns.retrieval_confidence`, `_ensure_column`), and `GET /ops/gaps` mines weak/empty
+answers together with the QUESTIONS that exposed them — the list is a work queue, not telemetry:
+each row is a candidate policy doc, and re-ingesting the answer flips the same question to
+`grounded` on its own. `verdict_counts` (grounded/unknown included) is the denominator that
+turns the feed into a rate; `unknown` (embed outages) is counted but never listed — operational
+noise is not a coverage hole. RUNBOOK row 15 + a FREE Postman request shipped same-walk.
 
 **MMR diversity selection (walk 137, ships OFF, FREE when on):** cosine top-k scores each
 candidate independently, so a recurring payee's dozens of near-identical narrations crowd all

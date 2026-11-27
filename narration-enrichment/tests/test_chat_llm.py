@@ -632,3 +632,28 @@ def test_no_evictions_means_no_summary_call(db_session, monkeypatch):
         )
 
     mock_summ.assert_not_called()
+
+
+def test_walk138_verdict_is_stamped_on_the_persisted_assistant_turn(db_session):
+    """The walk-134 verdict must survive the request — persisted on the
+    assistant row, it becomes /ops/gaps' raw material."""
+    session_id = _seed_session(db_session)  # nothing seeded ⇒ verdict "empty"
+
+    with patch(
+        "narration_enrichment.chat_service.rag.embed_text",
+        return_value=FAKE_EMBEDDING,
+    ), patch(
+        "narration_enrichment.chat_service._client.create",
+        return_value=_ChatLLMReply(answer="I don't have that information."),
+    ):
+        chat_service.answer_message(
+            db_session, session_id=session_id, user_message="what about food?"
+        )
+
+    assistant = (
+        db_session.query(ChatTurn)
+        .filter(ChatTurn.role == "assistant")
+        .order_by(ChatTurn.id.desc())
+        .first()
+    )
+    assert assistant.retrieval_confidence == "empty"

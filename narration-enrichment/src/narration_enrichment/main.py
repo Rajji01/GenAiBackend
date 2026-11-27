@@ -45,6 +45,8 @@ from narration_enrichment.db import (
     count_ingest_backlog,
     count_ingest_jobs_by_status,
     count_records_missing_embedding,
+    count_retrieval_verdicts,
+    list_knowledge_gaps,
     list_records_missing_embedding,
     list_ingest_jobs_by_status,
     requeue_ingest_job,
@@ -105,8 +107,10 @@ from narration_enrichment.schemas import (
     NewMerchantSignal,
     NewMerchantsResponse,
     IngestJobStatusResponse,
+    KnowledgeGap,
     OpsBackfillResponse,
     OpsCacheResponse,
+    OpsGapsResponse,
     OpsVersionResponse,
     OpsIngestResponse,
     OpsLlmBudget,
@@ -1252,6 +1256,35 @@ def ops_backfill_embeddings(
         filled=filled,
         remaining=count_records_missing_embedding(db),
         stopped_on_error=stopped_on_error,
+    )
+
+
+@app.get("/ops/gaps", response_model=OpsGapsResponse)
+def ops_gaps(
+    limit: int = 20,
+    key_hash: str = Depends(auth.require_api_key),
+    db: Session = Depends(get_db),
+) -> OpsGapsResponse:
+    """Walk 138 — the knowledge-gap feed. Questions the corpus could not
+    ground (walk-134 verdicts weak/empty, persisted on the assistant
+    turn) ARE the corpus backlog: each row is a candidate policy doc /
+    data fix, and `verdict_counts` gives the denominator that turns the
+    list into a RATE worth alerting on. 'unknown' rows are deliberately
+    not gaps — embed outages are operational noise, not coverage holes.
+    Zero LLM spend; limit clamped (caps are API, Card 13)."""
+    limit = max(1, min(limit, 50))
+    gaps = [
+        KnowledgeGap(
+            question=question,
+            answer=turn.content,
+            verdict=turn.retrieval_confidence,
+            session_id=turn.session_id,
+            created_at=turn.created_at,
+        )
+        for turn, question in list_knowledge_gaps(db, limit)
+    ]
+    return OpsGapsResponse(
+        verdict_counts=count_retrieval_verdicts(db), gaps=gaps
     )
 
 

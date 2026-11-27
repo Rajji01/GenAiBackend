@@ -1018,3 +1018,50 @@ reprocess is the nuclear backfill: correct, simple, and it torches quota/cost/ti
 live system fights it for capacity. The discipline is knowing which changes invalidate WHAT
 (walk 125: a prompt edit invalidates cache reuse, NOT stored classifications; an embed-model
 swap invalidates embeddings, NOT narrations) — and backfilling only the invalidated derivative.
+
+## H27 — "How do you know your RAG assistant is failing users — and how does it get better?" (drafted — §3-14 walk 138)
+
+The question behind the question: an assistant's quality is not a launch property, it's a LOOP.
+The corpus rots (policies change), traffic drifts (new question shapes), and the model's
+failures are silent by design — a fluent wrong answer looks exactly like a right one on every
+infrastructure dashboard. "How do you know?" is really "show me the loop."
+
+**The signal ladder (ranked by cost and bias — say it this way):**
+1. **Structural signals, free and unbiased:** the retrieval sufficiency verdict (walk 134) —
+   grounded/weak/empty per answer, computed from signals already in hand. The abstain/weak RATE
+   is the earliest corpus-coverage alarm, and it needs zero users to cooperate. (Shipped:
+   persisted per assistant turn, walk 138.)
+2. **User signals, sparse and noisy but irreplaceable:** thumbs up/down captures the one thing
+   nothing else can — whether the answer was USEFUL to the asker. Named, not built: the honest
+   note is that ratings are biased (angry users click more) and sparse (<1% rate typical), so
+   they calibrate the structural signals rather than replace them.
+3. **Model-graded sampling, priced:** the faithfulness judge (walk 10) run over a SAMPLE of
+   production answers — hallucination scoring with the calibrate-the-judge-first rule. Spend
+   buys depth; it never replaces the always-on free layer (the H25 pyramid's shape, applied
+   to answer quality).
+
+**The mining step — gaps become backlog (shipped, `GET /ops/gaps`):** every weak/empty answer
+is persisted WITH the question that exposed it. That list is not telemetry, it's a WORK QUEUE:
+each row is a candidate policy doc. The loop closes mechanically — add the doc, re-ingest,
+and the same question's verdict flips to grounded; the verdict_counts denominator turns the
+feed into a rate worth alerting on (a gap COUNT without a denominator is a number without a
+unit). Noise discipline: `unknown` verdicts (embed outages) are counted but never listed —
+operational noise in a coverage backlog buries the real gaps (the day-one-guard instinct).
+
+**The eval-set side of the loop (named, the 2026 practitioner finding):** a golden set frozen
+at launch measures the launch distribution forever — "95% accuracy" on questions nobody asks
+anymore. The upgrade: periodically cluster production queries and check the eval set REPRESENTS
+them (a production cluster with <2% eval coverage = a blind spot); the gap feed is exactly
+where those new eval cases come from. Walk-13's eval-rot answer, operationalized.
+
+**Scale evolution:** at 10× the gap review is a human reading 20 rows a week; at 1000× it's
+clustering gaps by embedding (dedupe "credit score" asked 400 ways into one backlog item —
+the walk-9 canonical-key move in embedding space) + auto-drafting the candidate doc for human
+review. The LOOP's shape never changes; only the mining gets machinery.
+
+**Trap-Q:** *"why not just log every question and review them all?"* — review doesn't scale and
+unsorted logs never get read; the design IS the triage (structural verdicts sort the haystack
+before any human looks). And the inverse trap: *"abstain rate is dropping, are we better?"* —
+not necessarily; check the sufficiency gate didn't get laxer and the denominator didn't shift
+(a flood of easy questions lowers the rate without closing one gap). Rates need their
+denominators interrogated — same discipline as the refusals-vs-failures split (H14).

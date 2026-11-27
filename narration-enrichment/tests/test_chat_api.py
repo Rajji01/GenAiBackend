@@ -448,3 +448,83 @@ def test_chat_stream_failure_is_a_terminal_error_event_on_the_open_stream():
     events = _parse_sse(r.text)
     assert events[-1][0] == "error"
     assert "temporarily unavailable" in events[-1][1]["detail"]
+
+
+# ---------------------------------------------------------------------------
+# Walk 138 — /ops/gaps: the knowledge-gap feed
+# ---------------------------------------------------------------------------
+
+
+def _seed_judged_turns(raw_key: str) -> str:
+    """One session with three judged exchanges: grounded, weak, empty."""
+    session_id = client.post("/chat/session", headers=_headers(raw_key)).json()["session_id"]
+    db = _TestSessionLocal()
+    try:
+        for q, a, verdict in [
+            ("how much on swiggy?", "You spent on Swiggy 4 times.", "grounded"),
+            ("what is my credit score?", "I don't have that information.", "weak"),
+            ("crypto tax rules?", "I don't have that information.", "empty"),
+        ]:
+            append_chat_turn(db, session_id=session_id, role="user", content=q)
+            append_chat_turn(
+                db, session_id=session_id, role="assistant", content=a,
+                retrieval_confidence=verdict,
+            )
+    finally:
+        db.close()
+    return session_id
+
+
+def test_ops_gaps_requires_auth():
+    assert client.get("/ops/gaps").status_code == 401
+
+
+def test_ops_gaps_lists_weak_and_empty_with_their_questions():
+    raw = _mint_key()
+    session_id = _seed_judged_turns(raw)
+
+    r = client.get("/ops/gaps", headers=_headers(raw))
+    assert r.status_code == 200
+    body = r.json()
+
+    # The denominator covers EVERY judged verdict (grounded included —
+    # a gap count without a rate is a number without a unit)…
+    assert body["verdict_counts"] == {"grounded": 1, "weak": 1, "empty": 1}
+
+    # …while the feed lists only the gaps, newest first, each paired
+    # with the QUESTION that exposed the hole (the backlog item).
+    verdicts = [g["verdict"] for g in body["gaps"]]
+    assert verdicts == ["empty", "weak"]
+    assert body["gaps"][0]["question"] == "crypto tax rules?"
+    assert body["gaps"][1]["question"] == "what is my credit score?"
+    assert all(g["session_id"] == session_id for g in body["gaps"])
+
+
+def test_ops_gaps_unknown_verdict_is_counted_but_never_a_gap():
+    """Embed outages are operational noise, not coverage holes — they
+    appear in the denominator, never in the backlog feed."""
+    raw = _mint_key()
+    session_id = client.post("/chat/session", headers=_headers(raw)).json()["session_id"]
+    db = _TestSessionLocal()
+    try:
+        append_chat_turn(db, session_id=session_id, role="user", content="food spend?")
+        append_chat_turn(
+            db, session_id=session_id, role="assistant", content="…",
+            retrieval_confidence="unknown",
+        )
+    finally:
+        db.close()
+
+    body = client.get("/ops/gaps", headers=_headers(raw)).json()
+    assert body["verdict_counts"] == {"unknown": 1}
+    assert body["gaps"] == []
+
+
+def test_ops_gaps_limit_is_clamped():
+    raw = _mint_key()
+    _seed_judged_turns(raw)
+    # Hostile params clamp, never error (Card 13: caps are API).
+    assert client.get("/ops/gaps?limit=0", headers=_headers(raw)).status_code == 200
+    assert client.get("/ops/gaps?limit=99999", headers=_headers(raw)).status_code == 200
+    body = client.get("/ops/gaps?limit=1", headers=_headers(raw)).json()
+    assert len(body["gaps"]) == 1 and body["gaps"][0]["verdict"] == "empty"

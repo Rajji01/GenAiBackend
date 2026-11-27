@@ -354,6 +354,20 @@
      }
     },
     {
+     "name": "GET /ops/gaps (knowledge-gap feed - the corpus backlog)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/ops/gaps?limit=20",
+      "description": "Walk 138: questions the corpus could NOT ground (walk-134 verdicts weak/empty, persisted on the assistant turn). Each row = a candidate policy doc; verdict_counts is the denominator that turns the list into a rate. 'unknown' (embed outages) counted but never listed - operational noise is not a coverage hole. FREE - pure read."
+     }
+    },
+    {
      "name": "POST /ops/backfill-embeddings (SPENDS embed quota - outage repair)",
      "request": {
       "method": "POST",

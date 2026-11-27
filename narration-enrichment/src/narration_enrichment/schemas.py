@@ -460,6 +460,25 @@ class ChatReply(BaseModel):
     retrieval_confidence: str | None = None
 
 
+class KnowledgeGap(BaseModel):
+    """Walk 138 — one mined gap: a question the corpus could not ground.
+    `question` is the nearest preceding user turn (None only if the
+    session history was somehow truncated); `verdict` is weak|empty."""
+    question: str | None
+    answer: str
+    verdict: str
+    session_id: str
+    created_at: datetime
+
+
+class OpsGapsResponse(BaseModel):
+    """Walk 138 — GET /ops/gaps. verdict_counts covers ALL judged
+    assistant turns (grounded/unknown included — the denominator that
+    turns a gap count into a gap RATE); gaps lists only weak/empty."""
+    verdict_counts: dict[str, int]
+    gaps: list[KnowledgeGap]
+
+
 class ChatTurnResponse(BaseModel):
     id: int
     role: str

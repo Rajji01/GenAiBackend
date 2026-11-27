@@ -667,5 +667,8 @@ def answer_message(
         content=reply.answer,
         retrieved_enrichment_ids=json.dumps(reply.cited_enrichment_ids),
         retrieved_policy_chunk_ids=json.dumps(reply.cited_policy_chunk_ids),
+        # Walk 138 — the verdict persists with the answer it judged:
+        # weak/empty rows become the /ops/gaps corpus-backlog feed.
+        retrieval_confidence=verdict,
     )
     return reply
