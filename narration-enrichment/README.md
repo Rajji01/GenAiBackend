@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**541 tests** (measured 2026-11-28), no network calls, no API key required — the
+**547 tests** (measured 2026-11-28), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -564,6 +564,18 @@ category is a large-but-finite signal instead of a crash, and either window
 under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
+
+**merchant_evidence — the anti-fabrication contract (walk 136, FREE):** a required `merchant`
+field is an ORDER to produce one — on a merchant-less narration the model INVENTS a name
+(the PhantomFill finding: ~100% fabrication under required-field schemas; prose instructions
+alone fix nothing). `TransactionEnrichment.merchant_evidence` (nullable) now asks for the
+VERBATIM narration substring naming the merchant — null is the sanctioned "nothing here" —
+and `service._check_merchant_evidence` verifies the quote is actually in the narration:
+contradicted = the model fabricated its own evidence → fake quote dropped + confidence capped
+at 0.5 IN CODE (the walk-10 phantom-quote rule at the extraction surface). Missing evidence is
+logged, never punished (punishing absence teaches always-quote-something — the opposite
+incentive). The prompt edit bumped `prompt_version`, busting the semantic cache exactly as
+walk-125 designed.
 
 **Rolling conversation summary (walk 135, ships OFF):** the walk-78 eviction ladder's rung 2 —
 turns the chat memory cap (6) evicts are folded into a per-session **rolling summary**

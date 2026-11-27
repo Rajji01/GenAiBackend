@@ -2451,6 +2451,48 @@
     (#21/#24 ka rule).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w136">
+    <h3>§3-14 · W136 — merchant_evidence (schema-induced fabrication + the lie-detector)</h3>
+    <span class="iq-anchor">files: <code>models.TransactionEnrichment</code>, <code>service._check_merchant_evidence</code>, <code>interview-prep/LLD.md</code> Card 24</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the three outcomes</span>
+    <p class="iq-question"><strong>Q1.</strong> Mocked LLM teen jawab deta hai: (a) evidence="SWIGGY" narration
+    "UPI/swiggy order" pe, (b) evidence=None, (c) evidence="NETFLIX.COM" narration "UPI/transfer/REF9931" pe
+    (confidence 0.95). <code>_check_merchant_evidence</code> har case me kya karta hai — confidence, evidence field,
+    aur log line teeno batao.</p>
+    <p class="iq-hint">Hint: (a) case-insensitive verbatim substring → verified, untouched; (b) uncheckable →
+    info-log merchant_evidence_missing, confidence 0.95 hi rehta; (c) phantom quote → warning-log, evidence None
+    (fake quote client ko kabhi real ban ke nahi jaata) + confidence = min(0.95, 0.5) = 0.5. Check
+    enrich_narration me, confidence ke HAR reader se pehle.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Null vs sentinel vs required</span>
+    <p class="iq-question"><strong>Q2.</strong> Escape hatch ke liye teen options the: merchant required hi rakho,
+    "unknown" sentinel string, ya nullable evidence field. Pehle do kyu haare? Aur naya field DEFAULT None hona
+    kyu load-bearing tha (hint: teen jagah purane objects reconstruct hote hain)?</p>
+    <p class="iq-hint">Hint: required = invention ka order (PhantomFill ~100%); "unknown" sentinel downstream GROUP BY
+    me fake payee mint karta (walk-5 insights use subscription tak de deta!). Default None → (1) idempotent replay ke
+    stored bytes, (2) semantic-cache ka row-se-rebuild, (3) har purana constructor/test — sab unchanged valid
+    (Card 22 ka additive-nullable-first). Aur prompt edit ne version bump kiya → cache bust walk-125 ke design se
+    khud hua.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · incentive design</span>
+    <p class="iq-question"><strong>Q3.</strong> Design me punishment ASYMMETRIC hai: fabricated evidence demote hota
+    hai, MISSING evidence sirf log. Defend karo — "missing ko bhi demote karo, warna model evidence dena hi chhod
+    dega" argument ka jawab kya hai? Aur ye walk-10 (faithfulness) ke kis rule ka extraction-surface twin hai?</p>
+    <p class="iq-hint">Hint: missing ko punish karo to optimal policy = HAMESHA kuch quote karo (fabricate hi sahi) —
+    exact ulta incentive; absence VISIBLE hai (log counter) to prompt tuning se fix hota hai, demotion se nahi.
+    Honest abstention ko guessing se zyada cost dena = abstention khatam. Walk-10 twin: "every checkable judge
+    output checked" + quote-not-verbatim = judge apna evidence hallucinate kar raha → drop + log; arithmetic
+    (min/cap) kabhi model ko delegate nahi. Selective-prediction ka W134 wala hi beat: escape hatch + verification,
+    dono chahiye — akela koi kaafi nahi.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

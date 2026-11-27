@@ -49,6 +49,10 @@ def get_raw_client():
 # fallback shape when neither retrieval finds anything.
 PROMPT_TEMPLATE = """Look at this bank transaction narration and tell me the
 merchant, the category, the transaction type, and how confident you are.
+Copy the exact narration text that names the merchant into
+merchant_evidence, verbatim. If nothing in the narration names a
+merchant, set merchant_evidence to null and lower your confidence —
+do not invent a merchant name.
 {past_block}{policy_block}
 Narration: {narration}
 """
@@ -67,6 +71,42 @@ _ENRICH_PROMPT = prompt_registry.register("enrich", PROMPT_TEMPLATE)
 # model name) retrying would just waste three attempts failing the same
 # way three times.
 _TRANSIENT_CODES = {429, 503, 504}
+
+# Walk 136 — when the model's merchant_evidence quote is CONTRADICTED
+# (provided, but not actually in the narration — the model fabricated
+# its own evidence), confidence is capped here. 0.5 = "coin flip":
+# an extraction whose stated grounds are false has forfeited any claim
+# to high confidence, but the classification itself may still be right
+# (category often is), so it isn't zeroed. Code arithmetic over model
+# self-reporting — the walk-10 rule.
+UNVERIFIED_MERCHANT_CONFIDENCE_CAP = 0.5
+
+
+def _check_merchant_evidence(result: TransactionEnrichment, narration: str) -> None:
+    """The phantom-quote lie-detector at the extraction surface.
+
+    Three outcomes (walk-10's exact posture):
+    - evidence verbatim-in-narration (case-insensitive) → verified, untouched.
+    - evidence None → UNCHECKABLE, logged only — the prompt asks for it,
+      so persistent absence is visible in logs, but punishing None would
+      push the model to always quote SOMETHING (the opposite incentive).
+    - evidence provided but NOT in the narration → the model fabricated
+      its own evidence: the fake quote is dropped (never shipped to a
+      client as if real) and confidence is capped. Mutates in place —
+      callers persist and return the corrected object.
+    """
+    if result.merchant_evidence is None:
+        logger.info("merchant_evidence_missing merchant=%s", result.merchant)
+        return
+    if result.merchant_evidence.strip().lower() in narration.lower():
+        return
+    logger.warning(
+        "merchant_evidence_contradicted merchant=%s confidence_capped=%.2f",
+        result.merchant,
+        min(result.confidence, UNVERIFIED_MERCHANT_CONFIDENCE_CAP),
+    )
+    result.merchant_evidence = None
+    result.confidence = min(result.confidence, UNVERIFIED_MERCHANT_CONFIDENCE_CAP)
 
 
 def counts_as_provider_down(exc: BaseException) -> bool:
@@ -216,6 +256,10 @@ def enrich_narration(
         llm_breaker.record_success()
         break
     latency_ms = (time.monotonic() - started_at) * 1000
+
+    # Walk 136 — verify the model's own evidence BEFORE anything reads
+    # result.confidence (persistence, the response, the shadow compare).
+    _check_merchant_evidence(result, narration)
 
     logger.info(
         "enrich_completed category=%s transaction_type=%s confidence=%.2f latency_ms=%.0f",

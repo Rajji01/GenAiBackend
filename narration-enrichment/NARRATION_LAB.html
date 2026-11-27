@@ -403,6 +403,7 @@
       <a class="nav-link" href="#walk-w133"><span class="nav-tag">W133</span>Input drift — centroid z-score, self-calibrated</a>
       <a class="nav-link" href="#walk-w134"><span class="nav-tag">W134</span>Retrieval sufficiency gate — selective answering</a>
       <a class="nav-link" href="#walk-w135"><span class="nav-tag">W135</span>Rolling memory summary — eviction ladder rung 2</a>
+      <a class="nav-link" href="#walk-w136"><span class="nav-tag">W136</span>merchant_evidence — schema-induced fabrication ka tod</a>
     </div>
 
     <div class="nav-group">
@@ -4798,6 +4799,47 @@ Job B deposit:             FDE.md S16 — the abstention story ("I don't
 Full suite:                541 passed (was 537)
 Job B deposit:             DSA #25 — LC435 Non-overlapping Intervals
                            (activity selection + exchange argument)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w136">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W136</span>
+        <span class="day-title">merchant_evidence — required field = invention ka ORDER; escape hatch + lie-detector shipped</span>
+      </div>
+      <span class="day-files">models.TransactionEnrichment.merchant_evidence · service._check_merchant_evidence + UNVERIFIED_MERCHANT_CONFIDENCE_CAP · prompt bump (cache bust by design) · LLD Card 24 · test_models 5→11</span>
+
+      <p style="font-size:14.5px;"><strong>PhantomFill finding (2025):</strong> required-field schema ke neeche har
+      tested model unanswerable input pe ~100% FABRICATE karta hai — "don't guess" instruction akela kuch nahi
+      badalta, kyunki <strong>schema prose ko outrank karta hai: required field value produce karne ka ORDER
+      hai</strong>. Humara /enrich bhi guilty tha: garbage-but-legal narration ("UPI/482910/transfer/REF9931") pe
+      <code>merchant</code> required hai → model merchant INVENT karta. Fix do-dhaari: (1) <strong>grounding
+      field</strong> — <code>merchant_evidence</code> = narration ka VERBATIM substring jo merchant ko naam deta
+      hai, <code>null</code> = sanctioned escape hatch ("prefer null over guessing" ab schema me legal hai);
+      (2) <strong>walk-10 ka phantom-quote lie-detector extraction pe</strong> — quote diya par narration me
+      NahI hai = model ne apna evidence fabricate kiya → fake quote DROP + confidence CODE me capped (min, 0.5).</p>
+
+      <div class="why-box">
+        <div class="why-label">Incentive design, sirf validation nahi</div>
+        <p><strong>Asymmetric punishment:</strong> evidence None = uncheckable, logged-only — absence ko punish karo
+        to model hamesha KUCH to quote karega (ulta incentive); sirf provided-and-false demote hota hai. <strong>Null
+        beats sentinel:</strong> "unknown" string hota to walk-5 ka insights "unknown" naam ka fake payee mint kar
+        deta (GROUP BY pollution); null free me filter hota hai. <strong>Prompt edit ka side-effect = system kaam
+        kar raha hai:</strong> template me evidence instruction judne se prompt_version bumped → semantic cache
+        old-template answers khud-ba-khud bust (walk-125 ka design, pehli baar organically fire hua). Check
+        enrich_narration me confidence ke HAR reader se pehle chalta hai (persist/response/shadow sab corrected
+        object dekhte hain).</p>
+      </div>
+
+      <div class="terminal">tests/test_models.py — 5 → 11 green
+  · default None (har purana caller/replay/cache-row valid unchanged)
+  · verified (case-insensitive verbatim) → untouched
+  · missing → logged, NOT punished (incentive design)
+  · contradicted → fake quote dropped + capped at 0.5
+  · cap kabhi RAISE nahi karta (min, not assignment)
+  · end-to-end through enrich_narration (mocked _call_llm)
+Full suite:                547 passed (was 541)
+Job B deposit:             LLD.md Card 24 — the unreliable-extractor
+                           contract (schema as incentive design)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

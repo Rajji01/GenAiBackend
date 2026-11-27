@@ -960,6 +960,50 @@ cost shape, it's a for-loop with a marketing name.
 
 ---
 
+### Card 24 — "Design the output contract for an unreliable extractor" (§3-14 walk 136 — schema as incentive design)
+
+**The setup:** a producer that is *probabilistic* (an LLM, an OCR engine, a fuzzy parser) fills
+your typed contract. The naive instinct — "make every field required so consumers always get
+complete data" — is the bug: **a required field is an ORDER to produce a value**, and a
+generative producer under orders INVENTS one (the PhantomFill result: under required-field
+schemas, models hit ~100% fabrication on unanswerable inputs; the instruction "don't guess"
+alone fixes nothing, because the schema outranks the prose). Shipped anchor:
+`TransactionEnrichment` in `narration-enrichment/models.py` + the walk-136 check in `service.py`.
+
+**The five decisions:**
+1. **Nullable-with-semantics beats required.** `merchant_evidence: str | None` where null is
+   DOCUMENTED as "nothing in the input names a merchant" — the sanctioned escape hatch. A
+   contract that gives the producer no legal way to say "I don't know" has *chosen* fabrication.
+2. **Null beats a sentinel string.** An `"unknown"` sentinel leaks into every downstream GROUP
+   BY as a fake entity (walk-5's insights would mint an "unknown" payee with a subscription
+   cadence); SQL/code filter null for free. Sentinels are contract debt wearing a convenience.
+3. **Self-reported confidence is untrusted input.** The producer grades its own homework, so
+   the contract includes a CHECKABLE claim — an evidence field holding the verbatim source
+   substring — and the consumer-side code verifies it (`evidence.lower() in input.lower()`).
+   Contradicted evidence ⇒ drop the fake quote + cap confidence in CODE
+   (`UNVERIFIED_MERCHANT_CONFIDENCE_CAP`, the walk-10 arithmetic-never-delegated rule).
+4. **Asymmetric punishment.** Missing evidence is logged, never punished — punishing absence
+   teaches the producer to always quote *something*, the exact opposite incentive. Only
+   PROVIDED-and-false evidence is demoted. (Incentive design, not just validation.)
+5. **Evolve additive-nullable-first** (Card 22's rule) — the new field defaulted to None, so
+   every stored replay, cache-rebuilt row and old constructor stayed valid unchanged, and the
+   prompt edit that asks for the field bumped `prompt_version` → busted the semantic cache
+   exactly as walk-125 designed.
+
+**The probes:** "why not validate merchant against a known-merchants list?" (that's entity
+resolution — a curated map is the named upgrade (walk 9), a fuzzy check would mint false
+confidence); "where does the check run?" (ONCE, in the service, before anything reads
+confidence — persistence, response, and the shadow compare all see the corrected object);
+"does this cost anything?" (one substring scan — the grounding effect comes free with it).
+
+**Trap-Q:** *"shouldn't the schema just reject a null merchant so clients can rely on it?"* —
+completeness-by-force is fabrication-by-schema: the client "relies" on a value that was never
+in the input. A nullable field with honest semantics is a stronger contract than a required
+field with invented content — **the contract's job is to make the truth expressible, not to
+make the data look complete.**
+
+---
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).

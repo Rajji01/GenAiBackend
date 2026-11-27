@@ -47,6 +47,25 @@ class TransactionEnrichment(BaseModel):
     confidence: float = Field(
         ..., ge=0.0, le=1.0, description="Model's confidence in this extraction, 0 to 1."
     )
+    # Walk 136 — the anti-fabrication grounding field (the PhantomFill
+    # finding: a required `merchant` field forces the model to INVENT a
+    # merchant when the narration names none — schema-induced
+    # hallucination). Asking for the verbatim source text does two
+    # things: (1) grounding nudge — a model that must quote its source
+    # fabricates less; (2) a CHECKABLE claim — service.py verifies the
+    # quote is actually a substring of the narration and demotes
+    # confidence when the model fabricated its own evidence (the
+    # walk-10 phantom-quote lie-detector, applied to extraction).
+    # Nullable BY DESIGN: null is the sanctioned escape hatch — "prefer
+    # null over guessing" beats an invented value every time.
+    merchant_evidence: str | None = Field(
+        default=None,
+        description=(
+            "The EXACT substring of the narration that names the merchant, "
+            "copied verbatim (not paraphrased). null when nothing in the "
+            "narration names a merchant — never invent evidence."
+        ),
+    )
     # P2: policy chunks that actually made it into the prompt for this
     # call. default_factory=list (not `= []`) because Pydantic shares
     # mutable defaults across instances the same way plain Python does
