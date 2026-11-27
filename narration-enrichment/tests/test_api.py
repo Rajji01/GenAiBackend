@@ -517,3 +517,72 @@ def test_ops_version_reports_sha_start_and_monotone_uptime():
     assert first["started_at"] == second["started_at"]
     # ...while uptime only grows (the new-build vs old-process distinction).
     assert second["uptime_seconds"] >= first["uptime_seconds"] >= 0.0
+
+
+# --- POST /ops/backfill-embeddings (§3-14 walk 128: embed-outage repair) --------
+
+
+def _seed_missing_embedding_rows(n: int) -> None:
+    db = _TestSessionLocal()
+    db.query(EnrichmentRecord).delete(synchronize_session=False)
+    for i in range(n):
+        db.add(EnrichmentRecord(
+            narration=f"UPI/OUTAGE-{i}/Payment", merchant="M", category="other",
+            transaction_type="UPI", confidence=0.5, embedding=None,
+        ))
+    db.commit()
+    db.close()
+
+
+def test_ops_backfill_requires_api_key():
+    assert client.post("/ops/backfill-embeddings").status_code == 401
+
+
+def test_ops_backfill_fills_missing_rows_and_reports_counts(monkeypatch):
+    from narration_enrichment import auth as _auth, rag as _rag
+
+    _seed_missing_embedding_rows(2)
+    monkeypatch.setattr(_rag, "embed_text", lambda *a, **k: [0.1, 0.2, 0.3])
+    app.dependency_overrides[_auth.require_api_key] = lambda: "test-hash"
+    try:
+        body = client.post("/ops/backfill-embeddings?limit=99999").json()
+    finally:
+        app.dependency_overrides.pop(_auth.require_api_key, None)
+
+    # limit clamps to 50 (caps are API) — irrelevant here, 2 rows exist.
+    assert body == {
+        "missing_before": 2, "attempted": 2, "filled": 2,
+        "remaining": 0, "stopped_on_error": None,
+    }
+    db = _TestSessionLocal()
+    rows = db.query(EnrichmentRecord).all()
+    assert all(r.embedding is not None for r in rows)  # actually persisted
+    db.close()
+
+
+def test_ops_backfill_stops_on_first_embed_failure(monkeypatch):
+    from narration_enrichment import auth as _auth, rag as _rag
+
+    _seed_missing_embedding_rows(3)
+    calls = {"n": 0}
+
+    def _flaky_embed(*a, **k):
+        calls["n"] += 1
+        if calls["n"] >= 2:
+            raise TimeoutError("still down")
+        return [0.1, 0.2, 0.3]
+
+    monkeypatch.setattr(_rag, "embed_text", _flaky_embed)
+    app.dependency_overrides[_auth.require_api_key] = lambda: "test-hash"
+    try:
+        body = client.post("/ops/backfill-embeddings").json()
+    finally:
+        app.dependency_overrides.pop(_auth.require_api_key, None)
+
+    # One fill landed, the failure STOPPED the bite (provider still sick —
+    # burning the rest buys nothing), class name only, remaining honest.
+    assert body == {
+        "missing_before": 3, "attempted": 2, "filled": 1,
+        "remaining": 2, "stopped_on_error": "TimeoutError",
+    }
+    assert calls["n"] == 2  # third row never attempted

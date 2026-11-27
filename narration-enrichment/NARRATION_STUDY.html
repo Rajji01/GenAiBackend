@@ -2214,6 +2214,47 @@
     real backlog item.</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w128">
+    <h3>§3-14 · W128 — Embedding backfill lever (the embed-outage scar repair)</h3>
+    <span class="iq-anchor">files: <code>POST /ops/backfill-embeddings</code> (main.py), <code>db.list_records_missing_embedding</code>, <code>interview-prep/HLD.md</code> H26</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the gap</span>
+    <p class="iq-question"><strong>Q1.</strong> Embed outage ke dauran /enrich 200 deta hai aur row save hoti hai —
+    design hi aisa hai. To phir backfill ki zaroorat kyu padi: outage ke BAAD us row ke saath kaun-kaun si teen
+    jagah galat behave karti hain, aur kaunsi ek jagah use phir bhi dhundh leti hai?</p>
+    <p class="iq-hint">Hint: embedding=None row (1) dense retrieval me kabhi candidate nahi banti, (2) semantic
+    cache ka source kabhi nahi banti (list_records_with_embeddings filter), (3) drift/insights pe asar nahi par
+    har future answer ka retrieval context thoda weak. BM25 (lexical) use tokens se resurrect karta hai — wahi P7
+    ka availability upgrade tha; backfill dense half ko wapas laata hai.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Defend the lever shape</span>
+    <p class="iq-question"><strong>Q2.</strong> Teen choices defend karo: (a) operator-triggered endpoint, sweep pe
+    piggyback kyu NAHI (W127 ne to sweep hi use kiya tha!); (b) limit clamp 1..50; (c) pehli failure pe poora bite
+    STOP kyu, skip-and-continue kyu nahi?</p>
+    <p class="iq-hint">Hint: (a) W127 ka purge FREE tha (ek DELETE); backfill har row pe QUOTA kharchta hai —
+    spend wala kaam automatic nahi, operator-sized decision hota hai (Card 8); (b) caps are API (Card 13) —
+    hostile/galat param bounded bite bane, quota massacre nahi; (c) embed failures yahan independent nahi hote —
+    provider down hai to AGLI call bhi failegi; skip-and-continue = N-1 aur failures kharidna. stopped_on_error
+    hi operator ko batata hai "abhi mat kheencho".</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · H26 ka core</span>
+    <p class="iq-question"><strong>Q3.</strong> "Work queue = QUERY, not a table" — explain karo ye kab chalta hai
+    aur kab NAHI (kaunsa property chahiye). Fir trap-Q: "har change ke baad poora corpus re-process kyu nahi kar
+    dete?" — W125 ke example se batao ki invalidation GRANULAR kyu honi chahiye.</p>
+    <p class="iq-hint">Hint: chalta hai jab repair IDEMPOTENT ho aur missing-ness khud observable ho (IS NULL) —
+    committed progress predicate se row hata deta hai, cursor/ledger free. Non-idempotent repair (+= correction)
+    ko done-ledger chahiye — wo fork naam se bolo. Trap: full reprocess = nuclear — quota/time jalta hai aur live
+    traffic se capacity cheenta hai; discipline = kaunsa change KYA invalidate karta hai: prompt edit cache-reuse
+    invalidate karta hai (stored classifications NAHI), embed-model swap embeddings invalidate karta hai
+    (narrations NAHI) — sirf wahi derivative backfill karo.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

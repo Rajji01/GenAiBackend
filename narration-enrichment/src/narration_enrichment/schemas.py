@@ -158,6 +158,19 @@ class OpsVersionResponse(BaseModel):
     uptime_seconds: float
 
 
+class OpsBackfillResponse(BaseModel):
+    """POST /ops/backfill-embeddings (walk 128) — the embed-outage repair
+    lever. Counts are the honesty: `missing_before` vs `remaining` shows the
+    dent this run made; `stopped_on_error` (exception class name, never the
+    message) says the provider is still sick — stop pulling the lever."""
+
+    missing_before: int
+    attempted: int
+    filled: int
+    remaining: int
+    stopped_on_error: str | None = None
+
+
 class OpsCacheResponse(BaseModel):
     """GET /ops/cache — the semantic-cache hit-rate dashboard. In-process
     counters (reset on restart, single process), same scope as the rate

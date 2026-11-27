@@ -44,6 +44,8 @@ from narration_enrichment.db import (
     append_chat_turn,
     count_ingest_backlog,
     count_ingest_jobs_by_status,
+    count_records_missing_embedding,
+    list_records_missing_embedding,
     list_ingest_jobs_by_status,
     requeue_ingest_job,
     create_chat_session,
@@ -103,6 +105,7 @@ from narration_enrichment.schemas import (
     NewMerchantSignal,
     NewMerchantsResponse,
     IngestJobStatusResponse,
+    OpsBackfillResponse,
     OpsCacheResponse,
     OpsVersionResponse,
     OpsIngestResponse,
@@ -1194,6 +1197,60 @@ def ops_llm(
             exceeded=spent > settings.llm_daily_budget_usd,
         ),
         active_prompts=prompt_registry.active_versions(),
+    )
+
+
+@app.post("/ops/backfill-embeddings", response_model=OpsBackfillResponse)
+def ops_backfill_embeddings(
+    limit: int = 10,
+    db: Session = Depends(get_db),
+    key_hash: str = Depends(auth.require_api_key),
+) -> OpsBackfillResponse:
+    """Walk 128 — repair the embed-outage scar. Rows saved while the embedding
+    endpoint was down carry embedding=None FOREVER: BM25 resurrects them in
+    retrieval (the P7 design), but the dense channel and the semantic cache
+    never see them again. This lever re-embeds them in small, operator-sized
+    bites.
+
+    Design rules:
+    - EXPLICIT lever, never a background job: each fill is a real quota'd
+      embedding call, so the operator decides when and how much (Card 8 —
+      a lever's spend must be a decision, and its state observable: the
+      counts in the response ARE the state).
+    - `limit` clamped 1..50 (caps are API, Card 13) — a hostile/fat-fingered
+      ?limit=100000 becomes a bounded bite, not a quota massacre.
+    - STOP on the first embed failure: one failure means the provider is
+      (still) sick — burning the rest of the bite buys nothing. The class
+      name is reported, never the message.
+    - PII-safe by construction: the stored narration was redacted at the
+      door (walk 4), so re-embedding it sends nothing the original didn't.
+    """
+    limit = max(1, min(limit, 50))
+    missing_before = count_records_missing_embedding(db)
+    raw_client = get_raw_client()
+    attempted = 0
+    filled = 0
+    stopped_on_error: str | None = None
+    for record in list_records_missing_embedding(db, limit):
+        attempted += 1
+        try:
+            emb = rag.embed_text(raw_client, record.narration, task_type="RETRIEVAL_DOCUMENT")
+        except Exception as exc:  # noqa: BLE001 - classify-and-stop, never 500
+            stopped_on_error = type(exc).__name__
+            logger.warning("backfill_embed_failed error=%s", exc)
+            break
+        if emb is None:
+            stopped_on_error = "EmbedReturnedNone"
+            break
+        record.embedding = json.dumps(emb)
+        db.commit()
+        filled += 1
+    return OpsBackfillResponse(
+        missing_before=missing_before,
+        attempted=attempted,
+        filled=filled,
+        remaining=count_records_missing_embedding(db),
+        stopped_on_error=stopped_on_error,
     )
 
 

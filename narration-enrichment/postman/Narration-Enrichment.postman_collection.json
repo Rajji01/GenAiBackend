@@ -267,7 +267,7 @@
    ]
   },
   {
-   "name": "5 - Ops & async (FREE)",
+   "name": "5 - Ops & async (FREE - except the marked backfill lever)",
    "item": [
     {
      "name": "GET /ops/version (which build is running?)",
@@ -337,6 +337,20 @@
       ],
       "url": "{{baseUrl}}/ops/drift",
       "description": "Walk 123: last-24h category mix vs the preceding 7-day baseline, PSI with standard thresholds (0.1 moderate / 0.25 major). verdict null = thin windows (insufficient evidence, NOT stable). psi_contribution is blame-sorted - the top row names the mover."
+     }
+    },
+    {
+     "name": "POST /ops/backfill-embeddings (SPENDS embed quota - outage repair)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/ops/backfill-embeddings?limit=10",
+      "description": "Walk 128: re-embeds rows saved during an embed outage (embedding=NULL) so the dense channel + semantic cache see them again. Each fill = one quota'd embedding call; limit clamps to 50. stopped_on_error non-null = provider still sick, stop pulling. Run AFTER the provider heals (RUNBOOK row 14)."
      }
     },
     {

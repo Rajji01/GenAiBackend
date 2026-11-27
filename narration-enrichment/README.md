@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**520 tests** (measured 2026-11-27), no network calls, no API key required — the
+**525 tests** (measured 2026-11-27), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -564,6 +564,13 @@ category is a large-but-finite signal instead of a crash, and either window
 under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never a
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
+
+**Embedding backfill (walk 128):** rows saved during an embed outage carry `embedding=NULL`
+forever — BM25 finds them, the dense channel and the semantic cache never do. `POST
+/ops/backfill-embeddings?limit=N` (auth; spends embed quota; clamp ≤50; stops on the first
+failure with the class name) re-embeds them oldest-first. The work queue is the `IS NULL`
+predicate itself — committed progress is the checkpoint. RUNBOOK row 14; design discussion:
+`interview-prep/HLD.md` H26.
 
 **Retention (walk 127):** `shadow_runs` grows one row per sampled run and nothing deleted it —
 `SHADOW_RETENTION_DAYS` (default 0 = keep forever) now purges old rows on the worker sweep

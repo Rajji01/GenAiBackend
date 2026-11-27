@@ -397,6 +397,7 @@
       <a class="nav-link" href="#walk-w124"><span class="nav-tag">W124</span>Leave-behind refresh — shadow/drift in RUNBOOK · DEMO · Postman</a>
       <a class="nav-link" href="#walk-w125"><span class="nav-tag">W125</span>Prompt-version cache bust — W122 ne jo hole khola</a>
       <a class="nav-link" href="#walk-w127"><span class="nav-tag">W127</span>Shadow-runs retention — unbounded table, sweep pe purge</a>
+      <a class="nav-link" href="#walk-w128"><span class="nav-tag">W128</span>Embedding backfill — embed-outage ka scar repair lever</a>
     </div>
 
     <div class="nav-group">
@@ -4569,6 +4570,44 @@ Job B deposit:             FDE.md S15 — retention inventory
                            (PII-at-the-door = clean retention debates;
                            levers opt-OFF with semantics named;
                            right-to-be-forgotten gap said unprompted)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w128">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W128</span>
+        <span class="day-title">Embedding backfill — "outage khatam, scar reh gaya" wala gap band</span>
+      </div>
+      <span class="day-files">POST /ops/backfill-embeddings · db.py (missing-embedding query pair) · OpsBackfillResponse · RUNBOOK row 14 · Postman +1 · test_api (+3)</span>
+
+      <p style="font-size:14.5px;"><strong>Embed outage ke dauran save hui rows (<code>embedding=None</code>) ka
+      kya hota hai? BM25 unhe dhundh leta hai (P7 ka design), par dense channel aur semantic cache unhe KABHI
+      nahi dekhte — outage khatam hone ke baad bhi.</strong> Har aisi row har future answer ko chupchap thoda
+      weak karti hai. Fix ek operator lever hai, background job nahi: <code>POST /ops/backfill-embeddings?limit=N</code>
+      — missing rows ko oldest-first re-embed karta hai, <strong>limit clamp 1..50</strong> (caps are API, Card 13 —
+      fat-finger ?limit=100000 quota massacre nahi ban sakta), aur <strong>pehli failure pe STOP</strong>
+      (provider abhi bhi bimaar = baaki bite jalaana bekaar; class name report, message kabhi nahi).</p>
+
+      <div class="why-box">
+        <div class="why-label">Teen design beats jo bolne layak hain</div>
+        <p>(1) <strong>Work queue = QUERY, table nahi:</strong> <code>WHERE embedding IS NULL</code> — missing-ness
+        khud kaam mark karti hai, koi backfill_jobs table drift karne ko nahi (derive-don't-maintain). Chalta
+        isliye hai ki repair IDEMPOTENT hai. (2) <strong>Checkpoint = committed progress:</strong> per-row commit,
+        oldest-first — crash mid-bite kuch nahi khota, agli run predicate se remainder utha leti hai; cursor state
+        store karne ki zaroorat hi nahi. (3) <strong>PII-safe by construction:</strong> stored narration door pe
+        hi redact hui thi (walk 4) — re-embed karna wahi bhejta hai jo original ne bheja tha. Lever ka spend
+        decision operator ka (Card 8), state response me observable (remaining = progress bar).</p>
+      </div>
+
+      <div class="terminal">tests/test_api.py — 25 → 28 green
+  · 401 posture · 2 missing rows fill + persist, counts exact,
+    ?limit=99999 clamps harmlessly
+  · flaky embed: filled=1, attempted=2, stopped_on_error=
+    "TimeoutError", 3rd row NEVER attempted (stop-early proof)
+Full suite:                525 passed (520 + W127's 2 + 3)
+Job B deposit:             HLD.md H26 — "design a backfill/
+                           reprocessing system" (lazy-vs-batch,
+                           query-as-queue, bites, don't-starve-live,
+                           invalidate-only-the-derivative trap-Q)</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

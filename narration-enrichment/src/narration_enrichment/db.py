@@ -214,6 +214,24 @@ def list_all_enrichment_records(db: Session) -> list[EnrichmentRecord]:
     return db.query(EnrichmentRecord).all()
 
 
+def list_records_missing_embedding(db: Session, limit: int) -> list[EnrichmentRecord]:
+    """Walk 128 — rows saved during an embed outage (embedding=None). BM25
+    resurrects them in retrieval; the dense channel and the semantic cache
+    never see them again WITHOUT this: the backfill lever's work queue.
+    Oldest-first so repeated runs make monotone progress."""
+    return (
+        db.query(EnrichmentRecord)
+        .filter(EnrichmentRecord.embedding.is_(None))
+        .order_by(EnrichmentRecord.id.asc())
+        .limit(limit)
+        .all()
+    )
+
+
+def count_records_missing_embedding(db: Session) -> int:
+    return db.query(EnrichmentRecord).filter(EnrichmentRecord.embedding.is_(None)).count()
+
+
 def list_records_with_embeddings(db: Session) -> list[EnrichmentRecord]:
     # The RAG knowledge base: every past enrichment that has an embedding
     # to compare against. No LIMIT here on purpose at this project's scale

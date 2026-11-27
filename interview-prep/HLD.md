@@ -961,3 +961,49 @@ layer 1 (provider incident?) → run layer 5 on the window to learn direction �
 pick the fix. At scale, swap Python-aggregation `/ops/*` for Prometheus/OTel + Grafana —
 same signals, different plumbing. (Local note: H14's dashboard answer is the *what-to-show*
 half; this is the *how-do-you-know-quality-moved* half — the two chain in an interview.)
+
+## H26 — "Design a backfill / reprocessing system" (drafted — §3-14 walk 128)
+
+**Where it comes from:** every derived-data system eventually has a hole — rows written while a
+dependency was down (our embed outage → `embedding=None`), a bug that wrote garbage for a week, a
+new column that must be computed for history (walk 125's `prompt_version` NULLs), a model/chunker
+upgrade that makes every old derivative stale. "Backfill" is the interview name for repairing
+derived data *without breaking the live system doing it*. The repo ships the smallest honest rung:
+`POST /ops/backfill-embeddings` (walk 128).
+
+**The five design decisions (each with the shipped anchor):**
+
+1. **Lazy repair vs batch backfill — pick by read pattern.** Lazy ("fix it when touched") costs
+   nothing up front but never heals rows nobody reads, and puts repair latency on a user request.
+   Batch heals everything but spends quota/CPU on rows that may never matter. The repo's call:
+   retrieval QUALITY depends on the whole corpus being searchable (an unhealed row silently
+   weakens every future answer), so batch — but operator-triggered, not automatic.
+2. **The work queue is a QUERY, not a table.** `WHERE embedding IS NULL ORDER BY id LIMIT n` —
+   the missing-ness itself marks the work, so there's no second "backfill_jobs" table to drift
+   out of sync (walk-55's derive-don't-maintain). This works because the repair is IDEMPOTENT:
+   re-embedding a row twice converges. A non-idempotent repair (e.g. "+= correction") would need
+   a ledger of what's been repaired — say that fork out loud.
+3. **Bounded bites + checkpoint-by-progress.** Clamp the batch (1..50 — caps are API), commit
+   per row, oldest-first so repeated runs make monotone progress. A crash mid-bite loses
+   nothing: the query finds the remainder next run. This IS the checkpoint — no cursor state to
+   store because committed progress removes rows from the predicate.
+4. **The backfill must not starve live traffic.** It shares the provider quota with real
+   requests, so it runs in operator-sized bites at operator-chosen times (the lever model),
+   never as a greedy loop. At real scale: a separate worker pool with its own rate limit and a
+   "pause during business hours" dial; same principle, bigger plumbing.
+5. **Stop on failure, report honestly.** The first embed failure means the dependency is still
+   sick — finishing the bite burns quota for nothing. Return `missing_before / filled /
+   remaining / stopped_on_error` — the response is the progress dashboard (Card 8: a lever's
+   state must be observable).
+
+**Scale-up story (name it, don't build it §3-7):** millions of rows → the query needs a partial
+index on the predicate; bites become a worker with checkpointed ranges; dual-write-then-backfill
+becomes the expand/contract pattern for REWRITING data (new column written by live code from
+now on, backfill fills history, cutover when `remaining=0` — exactly how big migrations ship).
+The repo's `_ensure_column` + this lever are that pattern at SQLite scale.
+
+**Trap-Q:** *"why not just re-run the pipeline over everything after every change?"* — a full
+reprocess is the nuclear backfill: correct, simple, and it torches quota/cost/time while the
+live system fights it for capacity. The discipline is knowing which changes invalidate WHAT
+(walk 125: a prompt edit invalidates cache reuse, NOT stored classifications; an embed-model
+swap invalidates embeddings, NOT narrations) — and backfilling only the invalidated derivative.
