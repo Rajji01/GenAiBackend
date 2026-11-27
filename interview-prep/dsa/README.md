@@ -34,7 +34,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
-| 6 | Trees / BST / traversal | recovery decision tree (shape only); "local checks pass, global invariant broken" = the walk-12 guard-order bug class | 2 | started (#17 Validate BST, #19 LCA ×2) |
+| 6 | Trees / BST / traversal | recovery decision tree (shape only); "local checks pass, global invariant broken" = the walk-12 guard-order bug class | 3 | started (#17 Validate BST, #19 LCA ×2, #23 Trie) |
 | 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock | 3 | started (#12 Islands, #13 topo, #14 multi-source BFS) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | choose/recurse/unchoose = the saga's do/compensate discipline; enumerate-vs-count = the /insights digest-vs-rows split | 1 | started (#20 Combination Sum) |
@@ -378,3 +378,21 @@ have a run-verified entry**)
 - **Scale:** 1M alternating 1/100, closed-form assert, O(n)/O(1).
 - **Repo echoes:** case-split-to-reuse-the-linear-solver = the outbox move (remove the cycle —
   dual write — rather than solving it); exclusive-neighbor shapes = seat adjacency holds.
+
+**#23 · [2026-11-27] Implement Trie / Prefix Tree (LC208 + LC1804 prefix counts)** — [`design/Trie.java`](design/Trie.java)
+(compiled + self-asserting `main` run green first try — design family #6)
+- **Trigger:** "starts with" / "prefix" / autocomplete — a HashMap answers exact membership in
+  O(1) but must scan EVERY key for a prefix question; a trie makes the prefix the ADDRESS:
+  every operation O(k) in the word's length, independent of corpus size.
+- **THE trap asserted:** node-exists ≠ word-ends — insert "apple" and the "app" node exists on
+  the path, but `search("app")` must be FALSE while `startsWith("app")` is TRUE (`endCount`
+  carries the distinction; forget it and every prefix becomes a phantom member).
+- **Counts, not flags:** `passCount`/`endCount` per node upgrade membership → analytics:
+  `countWordsStartingWith` = one O(k) walk, no DFS; delete = check-THEN-decrement along the path
+  (absent-delete asserted a no-op — mutating first would corrupt every node on the path);
+  `passCount > 0` guard keeps deleted paths honestly dead while shorter words survive.
+- **Children trade said out loud:** array[26] (O(1) hop, cache-friendly, 26 slots allocated,
+  lowercase contract) vs HashMap (sparse-friendly, unicode, boxing per hop) — LC inputs → array.
+- **Repo bridge (HLD H24):** the trie is the BUILD-time tool, not the query-time one — at real
+  QPS you flatten it to precomputed top-K per prefix in a KV store; `wordsWithPrefix(limit)` is
+  rung-1 autocomplete, kept to show exactly what H24 precomputes away. 20k-word scale assert.

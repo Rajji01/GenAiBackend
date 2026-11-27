@@ -106,6 +106,10 @@ conversation comes from this endpoint, from YOUR pilot traffic."* Close.
   and if a doc poisons, `POST /jobs/{id}/retry` un-parks it live (walk 35).
 - **For their SRE in the room (walk 47):** `curl /metrics -H "X-API-Key: $KEY"` — Prometheus
   exposition, zero DB per scrape; *"your existing Grafana eats this as-is."*
+- **"How would you upgrade the model under us?" (walks 121–123, FREE):** `GET /ops/shadow` — the
+  candidate runs on real traffic post-response, never served; this screen's agreement rate IS the
+  go/no-go. Then `GET /ops/drift` — PSI over the live category mix, zero labels, zero quota;
+  *"we see your traffic move before anyone files a ticket."* Both are reads — no LLM spend.
 
 ## If it breaks in the room
 - 429 with Retry-After = the free-tier window doing its job — SAY that, wait it out on the

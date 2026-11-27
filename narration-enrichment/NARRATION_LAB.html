@@ -394,6 +394,7 @@
       <a class="nav-link" href="#walk-w121"><span class="nav-tag">W121</span>Shadow-mode model evaluation</a>
       <a class="nav-link" href="#walk-w122"><span class="nav-tag">W122</span>Prompt versioning — deployable artifacts</a>
       <a class="nav-link" href="#walk-w123"><span class="nav-tag">W123</span>Prediction drift — PSI /ops/drift</a>
+      <a class="nav-link" href="#walk-w124"><span class="nav-tag">W124</span>Leave-behind refresh — shadow/drift in RUNBOOK · DEMO · Postman</a>
     </div>
 
     <div class="nav-group">
@@ -4462,6 +4463,40 @@ Full suite:                517 passed (was 510)
 Job B deposit:             HLD.md H25 — "design monitoring for an
                            ML/LLM system": the 5-layer pyramid, all
                            shipped (telemetry→versions→drift→shadow→judges)</div>
+    </article>
+
+    <article class="card day-card" id="walk-w124">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W124</span>
+        <span class="day-title">Leave-behind refresh — naye ops surfaces operator ke haath tak (walk-96 ka discipline)</span>
+      </div>
+      <span class="day-files">RUNBOOK.md rows 12–13 · DEMO.md model-upgrade beat · postman folder 5 (+2 FREE) · dsa/design/Trie.java (#23)</span>
+
+      <p style="font-size:14.5px;"><strong>Walk 96 ka rule: jo ops surface ship hota hai, usi walk (ya turant) runbook
+      me utarta hai — warna leave-behind platform se peeche reh jaata hai aur poora page authority kho deta hai.</strong>
+      Port (W121–123) ne teen naye surfaces diye — <code>/ops/shadow</code>, <code>/ops/drift</code>, aur
+      <code>/ops/llm</code> ke prompt_versions — par RUNBOOK/DEMO/Postman abhi bhi unse anjaan the. Ye walk wahi
+      debt clear karta hai: operator ab "candidate model flip karein?" (row 12: agreement_rate IS the decision,
+      null = evidence nahi; errors = candidate bimaar, user untouched) aur "category mix ajeeb lag raha"
+      (row 13: verdict null ≠ stable; moderate → changepoint correlate; major → blame-sorted top mover + golden
+      eval for DIRECTION) dono ko bina FDE ko jagaye handle karta hai.</p>
+
+      <div class="why-box">
+        <div class="why-label">Demo + Postman — the FREE model-upgrade beat</div>
+        <p>DEMO.md ko naya ask-for-more beat mila: <em>"how would you upgrade the model under us?"</em> —
+        /ops/shadow ka agreement number + /ops/drift ka PSI, dono pure reads, zero LLM spend (demo ka ≤4-call
+        budget untouched). Postman folder 5 me dono requests clickable (quota-honesty folder-naming kayam).
+        "What this platform will NOT do" me bhi naya line: shadow kabhi candidate ka answer serve nahi karta,
+        kabhi request fail nahi karta — "shadow incident" = dashboard observation, outage nahi.</p>
+      </div>
+
+      <div class="terminal">Job B (DSA #23, rotation due): design/Trie.java — LC208+LC1804
+  · node-exists != word-ends (isEnd/endCount) — THE trap asserted
+  · passCount/endCount = prefix analytics O(k), no DFS
+  · delete = check-THEN-decrement (absent-delete no-op asserted)
+  · H24 bridge: trie = BUILD-time tool; serving = flattened top-K
+  java -ea ALL GREEN first run · hub -&gt; 23 solved
+Suite untouched (doc walk) — 517/517 at port close stands</div>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

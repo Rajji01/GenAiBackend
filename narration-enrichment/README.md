@@ -557,6 +557,12 @@ under `DRIFT_MIN_ROWS` (20) → verdict `null` — insufficient evidence, never 
 fake "stable". Needs zero labels and zero quota, so it is always-on; the full
 five-layer monitoring story it slots into is `interview-prep/HLD.md` H25.
 
+**Operator hand-off (walk 124):** both surfaces are wired into the leave-behinds —
+`RUNBOOK.md` rows 12–13 (model-flip decision + drift triage, incl. `verdict: null ≠ stable`),
+`DEMO.md`'s free "how would you upgrade the model under us?" beat, and two FREE Postman
+requests in folder 5. Walk-96's refresh discipline: an ops surface isn't shipped until the
+on-call page knows it exists.
+
 ## Multi-model platform (P7) — measure, retrieve on two channels, route by config
 
 Unit chosen under `JARVIS_CHAIN.md` §2's market-signal weighting

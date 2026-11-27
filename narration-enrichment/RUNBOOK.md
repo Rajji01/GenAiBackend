@@ -46,6 +46,8 @@ step rules out a whole class before you pay for the next.)*
 | 9 | "Did customer PII reach the model/store?" | log `pii_redacted kinds=[...]` (KINDS only, never values); `tests/test_pii.py` | No — redaction runs before the LLM, embeddings, cache key, DB row, and logs. If a new PII shape leaked through: add the pattern to `pii.py` (ordered specific-before-greedy), add the test, and treat it as an incident (best-effort regex is NOT a DLP — escalate per the data-processing agreement). |
 | 10 | Replayed/doubled client requests | response header `X-Idempotent-Replay: true` | Working as designed: a client retry with the same `Idempotency-Key` + body replays the stored 200 (one LLM spend). A 422 "key reused with different body" is a CLIENT bug — tell them. |
 | 11 | "We deployed the fix but behavior didn't change" | `GET /ops/version` → `git_sha` + `uptime_seconds` | If the sha is old or uptime predates the rollout, the deploy never landed (or hit a stale replica) — fix the ROLLOUT, don't debug code that isn't running. `git_sha:"unknown"` = relaunch with the stamp: `GIT_SHA=$(git rev-parse --short HEAD) docker compose up` (P8_DEPLOY Phase 1). |
+| 12 | "Can we switch to the candidate model yet?" / shadow errors rising | `/ops/shadow` (auth) → `agreement_rate`, `avg_confidence_delta` (signed: shadow − primary), `errors`, last-5 disagreements | Don't flip on a vibe — the agreement number IS the decision input (walk 121). `agreement_rate: null` = not enough sampled runs yet (raise `SHADOW_SAMPLE_PERCENT` / wait for the daily cap to accumulate, `SHADOW_DAILY_CAP`=10). `errors` rising = the CANDIDATE is sick, users unaffected by design (shadow never serves, never raises). Read the disagreement sample before any flip; the flip itself is one env edit (`ENRICH_MODEL`) + the rollback is the same edit backwards. |
+| 13 | Category mix looks weird / "model feels different lately" | `/ops/drift` (auth) → `psi`, `verdict`, `psi_contribution` (blame-sorted) | `verdict: null` = thin windows (<20 rows) — insufficient evidence, NOT "stable"; do nothing. `moderate` (PSI ≥ 0.1): correlate with changepoints — `/ops/llm` `prompt_versions`/model per surface (did WE change something?), provider status (did THEY?). `major` (≥ 0.25): top `psi_contribution` category names the mover; run the golden eval (`eval/run_eval.py`) for direction — drift says "moved", never "worse" (walk 123). |
 
 ---
 
@@ -54,6 +56,9 @@ step rules out a whole class before you pay for the next.)*
 - It never blocks on the cost budget (shouts only), never auto-approves a dispute (the human gate is
   structural — the agent has no code path to `mark_approved`), and never lets an LLM invent a
   citation (ground-truth overwrite in code).
+- Shadow mode never serves the candidate's answer to a user, never touches the breaker, and never
+  fails a request (post-response, swallowed errors, own daily cap) — a "shadow incident" is a
+  dashboard observation, not an outage. Drift never pages on thin data (`verdict: null` ≠ stable).
 - In-process state (rate windows, breaker, shed counter, cache stats, MCP buckets) resets on
   restart and is per-process — a multi-replica deploy moves these to Redis first (known limit).
 - SQLite is the store at this scale; the Postgres/pgvector migration is the named P7-AWS leg.

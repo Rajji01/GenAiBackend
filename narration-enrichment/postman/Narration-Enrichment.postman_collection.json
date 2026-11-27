@@ -312,6 +312,34 @@
      }
     },
     {
+     "name": "GET /ops/shadow (candidate-model scoreboard)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/ops/shadow",
+      "description": "Walk 121: SHADOW_MODEL runs on sampled real traffic POST-response, never served. agreement_rate IS the go/no-go for a model flip; null = not enough runs yet (never fake 0.0). avg_confidence_delta is signed (shadow - primary)."
+     }
+    },
+    {
+     "name": "GET /ops/drift (PSI, zero labels zero quota)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/ops/drift",
+      "description": "Walk 123: last-24h category mix vs the preceding 7-day baseline, PSI with standard thresholds (0.1 moderate / 0.25 major). verdict null = thin windows (insufficient evidence, NOT stable). psi_contribution is blame-sorted - the top row names the mover."
+     }
+    },
+    {
      "name": "POST /jobs/{id}/retry (un-park a DEAD job)",
      "request": {
       "method": "POST",

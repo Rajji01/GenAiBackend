@@ -2100,6 +2100,43 @@
     <p class="iq-hint">Hint: superpower — labels/quota ZERO kharch, always-on, vendor ka silent model update ya traffic-mix shift pakadta hai jahan eval chalana roz afford nahi hota. Limits — (1) same-proportions wrong answers (distribution intact, quality giri), (2) direction nahi batata ("moved", "worse" nahi). Flow: drift fire → layer 2 (prompt_version/model changepoint?) → layer 1 (provider incident?) → layer 5 judges us window pe (direction) → layer 4 shadow (fix choose karo).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w124">
+    <h3>§3-14 · W124 — Leave-behind refresh (shadow/drift → RUNBOOK · DEMO · Postman) + Trie</h3>
+    <span class="iq-anchor">files: <code>RUNBOOK.md</code> rows 12–13, <code>DEMO.md</code>, <code>postman/</code>, <code>dsa/design/Trie.java</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Operate the new surfaces</span>
+    <p class="iq-question"><strong>Q1.</strong> On-call ko <code>/ops/shadow</code> pe <code>agreement_rate: null</code> aur
+    <code>errors: 4</code> dikhta hai. RUNBOOK row 12 ke hisaab se kya action hai — aur users is waqt kitne affected hain?
+    Bonus: null yahan 0.0 se behtar kyu hai?</p>
+    <p class="iq-hint">Hint: null = abhi itne sampled runs hi nahi hue ki number ban sake (cap/sample% check karo) —
+    fake 0.0 bolta "candidate 0% agree karta hai", jo jhooth hai. errors = CANDIDATE bimaar; users ZERO affected by
+    construction (shadow post-response hai, kabhi serve/raise nahi karta). Action: wait/raise sampling, flip mat karo.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Trace the Trie trap</span>
+    <p class="iq-question"><strong>Q2.</strong> <code>insert("apple")</code> ke baad <code>search("app")</code> false par
+    <code>startsWith("app")</code> true kyu — node to exist karta hai? Aur delete me "check-THEN-decrement" order kyu
+    zaroori hai (absent word pe pehle decrement kar dete to kya tootta)?</p>
+    <p class="iq-hint">Hint: path pe node hona ≠ wahan word khatam hona — endCount hi distinction carry karta hai.
+    Absent-delete pe pehle decrement = us path ke HAR node ka passCount corrupt (jo words wahan se guzarte hain unke
+    counts jhooth bolne lagte) — isliye search() pehle, mutation baad me. Walk-12 ke guard-order bug ki yaad.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the refresh discipline</span>
+    <p class="iq-question"><strong>Q3.</strong> (FDE beat.) "Leave-behind that lags the platform is worse than none" —
+    defend karo. Port ne /ops/shadow + /ops/drift diye par RUNBOOK unse anjaan tha: concretely kya risk tha, aur demo
+    me ye dono beats FREE kyu hain (cost model se jodo)?</p>
+    <p class="iq-hint">Hint: stale runbook ka EK check reality se disagree kare to operator poore page pe bharosa
+    chhod deta hai — phir 3am pe wo improvise karta hai (ghost-hunting wapas). Risk yahan: drift verdict null ko
+    "stable" padh lena, ya shadow errors ko user-facing incident samajh ke rollback karna. FREE kyu: dono pure DB
+    reads hain — PSI = do GROUP BY, shadow rollup = stored rows; LLM spend sirf shadow RUN karte waqt hota hai
+    (SHADOW_DAILY_CAP-bounded), dashboards padhna hamesha muft.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>
