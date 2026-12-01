@@ -92,5 +92,5 @@ per-document custody ladder, review UI. This is the OpenAI-FDE sector-deployment
 | P-I Narration platform | code-done, polishing | 1,2,3,4,5,6,7,8 code-side; live legs open | Rajat's P8_DEPLOY boxes; UI + load numbers |
 | P-II Multi-agent worker | not started | — | design paper (P-II_DESIGN.md) |
 | P-III MCP hub | seed exists (narration MCP, hand-rolled) | — | design paper; real SDK transport |
-| P-IV EvalOps platform | seed exists (eval modules in P-I) | — | design paper; extraction plan |
+| P-IV EvalOps platform | **BLUEPRINT DONE (2026-12-02)** — `evalops/BLUEPRINT.md` + visual `EVALOPS_BLUEPRINT.html`; **current focus per Rajat** | — | Rajat's go/scope call → Phase 0 design freeze |
 | P-V Doc intelligence | seed exists (P4 async + custody ladder) | — | design paper |

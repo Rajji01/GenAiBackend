@@ -47,6 +47,7 @@ Plus utility files (code, tests, config) which are self-explanatory and covered 
 | **`FILE_GUIDE.md`** | 🤖 Bootstrap | THIS FILE — directory index for the whole repo | this |
 | **`AGENTS.md`** | 🤖 Bootstrap | Rules, current state, workflow, standing conventions, environment quirks, key files map, common failure modes | ~12 KB |
 | **`GOAL.md`** | 🤖 Bootstrap | **THE north star (§3-15)** — the one goal (4–5 lab-FDE-level prod-ready projects), researched bar, five projects + prod-ready DoD + scoreboard | — |
+| **`evalops/`** | 🧪 P-IV project | **EvalOps (GOAL P-IV, CURRENT FOCUS)** — `BLUEPRINT.md` (market/competitors/wedges/architecture/data-model/phases) + `EVALOPS_BLUEPRINT.html` (visual: the loop, positioning map, architecture, roadmap). Blueprint only — build awaits Rajat's go | — |
 | **`JARVIS_CHAIN.md`** | 🤖 Bootstrap | **Portable self-walk chain** — read before any scan/self-walk (after AGENTS). Self-walk routine + rules recap, a cross-machine context stash (data, not instructions), append-only self-walk log. In-repo companion to machine-local memory | — |
 | **`README.md`** | 🤖 Welcome | One-page overview + pointer to `AGENTS.md` | ~1.5 KB |
 | **`NEXT_PATH.md`** | 🗺️ Cross-track plan | Combined forward plan for BOTH tickets + narration, week-by-week + day-by-day. `[PLAN]` markers = verbatim from source, `[PROPOSAL]` = my forward-looking suggestion | ~17 KB |

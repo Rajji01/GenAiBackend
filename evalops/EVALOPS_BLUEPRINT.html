@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EvalOps — Blueprint</title>
+<style>
+  :root{
+    --bg:#0f1420; --card:#161d2e; --card2:#1c2438; --ink:#e8ecf5; --ink-soft:#9aa7c0;
+    --accent:#7c8cff; --accent2:#4fd1c5; --warn:#f6ad55; --danger:#fc8181; --ok:#68d391;
+    --line:#2a3550; --mono:'Consolas','IBM Plex Mono',monospace;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f4f6fb; --card:#ffffff; --card2:#eef1f8; --ink:#1a2235; --ink-soft:#5a6780; --line:#d6dcea; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Segoe UI',system-ui,sans-serif;line-height:1.55}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 24px 80px}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent2)}
+  h1{font-size:40px;margin:6px 0 4px}
+  h2{font-size:24px;margin:48px 0 10px;border-bottom:1px solid var(--line);padding-bottom:8px}
+  .sub{color:var(--ink-soft);font-size:16px;max-width:760px}
+  .pill{display:inline-block;font-family:var(--mono);font-size:11.5px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--ink-soft);margin-right:6px}
+  .pill.hot{color:var(--accent);border-color:var(--accent)}
+  .grid{display:grid;gap:14px}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card h3{margin:0 0 6px;font-size:16px}
+  .card p{margin:0;font-size:13.5px;color:var(--ink-soft)}
+  .card .tag{font-family:var(--mono);font-size:11px;color:var(--accent2)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+  td b{color:var(--accent)}
+  .diagram{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+  .diagram figcaption{font-size:12.5px;color:var(--ink-soft);margin-top:8px;font-family:var(--mono)}
+  svg text{font-family:var(--mono)}
+  .one{font-size:18px;background:var(--card2);border-left:3px solid var(--accent);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+  .no{color:var(--danger)} .yes{color:var(--ok)}
+  figure{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="eyebrow">GOAL.md · P-IV · blueprint only — nothing built yet</p>
+  <h1>EvalOps</h1>
+  <p class="sub">The eval platform that <b>closes the loop</b> — production failures become eval cases,
+  judges are calibrated before they grade anyone, and releases are <b>blocked by evidence</b>, not vibes.</p>
+  <p style="margin-top:12px">
+    <span class="pill hot">open source</span><span class="pill hot">self-host first</span>
+    <span class="pill">pip install → SQLite → Postgres</span><span class="pill">OTel-compatible ingest</span>
+    <span class="pill">dogfooded by the narration platform</span>
+  </p>
+
+  <div class="one">Langfuse <i>watches</i>. Braintrust <i>experiments</i>. <b>EvalOps GATES</b> — and it's the only
+  one where last week's production failure is this week's regression test automatically.</div>
+
+  <h2>1 · The signature loop (the wedge nobody has)</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 960 360" role="img" aria-label="The EvalOps closed loop: app traces flow to ingest, failures are mined into a candidate queue, humans promote them into versioned datasets, runners score with code metrics and calibrated judges, gates block bad releases, and dashboards feed back to the app.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#7c8cff"/>
+        </marker>
+      </defs>
+      <g font-size="12" fill="var(--ink)">
+        <rect x="20" y="140" width="140" height="56" rx="10" fill="none" stroke="#4fd1c5" stroke-width="1.6"/>
+        <text x="90" y="164" text-anchor="middle">YOUR LLM APP</text>
+        <text x="90" y="181" text-anchor="middle" font-size="10" fill="var(--ink-soft)">SDK / OTel traces</text>
+
+        <rect x="230" y="140" width="110" height="56" rx="10" fill="none" stroke="var(--line)" stroke-width="1.4"/>
+        <text x="285" y="172" text-anchor="middle">INGEST</text>
+
+        <rect x="400" y="40" width="190" height="60" rx="10" fill="#7c8cff" fill-opacity=".12" stroke="#7c8cff" stroke-width="1.6"/>
+        <text x="495" y="64" text-anchor="middle">CANDIDATE QUEUE</text>
+        <text x="495" y="82" text-anchor="middle" font-size="10" fill="var(--ink-soft)">auto-mined: failures · abstains · 👎 · drift</text>
+
+        <rect x="400" y="140" width="190" height="56" rx="10" fill="none" stroke="var(--line)" stroke-width="1.4"/>
+        <text x="495" y="164" text-anchor="middle">DATASET REGISTRY</text>
+        <text x="495" y="181" text-anchor="middle" font-size="10" fill="var(--ink-soft)">versioned · provenance tracked</text>
+
+        <rect x="400" y="250" width="190" height="66" rx="10" fill="none" stroke="var(--line)" stroke-width="1.4"/>
+        <text x="495" y="275" text-anchor="middle">RUNNERS</text>
+        <text x="495" y="291" text-anchor="middle" font-size="10" fill="var(--ink-soft)">code-graded scorers</text>
+        <text x="495" y="305" text-anchor="middle" font-size="10" fill="var(--ink-soft)">+ CALIBRATED judges only</text>
+
+        <rect x="680" y="250" width="130" height="66" rx="10" fill="#fc8181" fill-opacity=".12" stroke="#fc8181" stroke-width="1.6"/>
+        <text x="745" y="280" text-anchor="middle">GATE</text>
+        <text x="745" y="297" text-anchor="middle" font-size="10" fill="var(--ink-soft)">CI · fail-closed</text>
+
+        <rect x="680" y="140" width="130" height="56" rx="10" fill="none" stroke="var(--line)" stroke-width="1.4"/>
+        <text x="745" y="164" text-anchor="middle">DIFF + STATS</text>
+        <text x="745" y="181" text-anchor="middle" font-size="10" fill="var(--ink-soft)">pairwise · CIs · sig.</text>
+      </g>
+      <g stroke="#7c8cff" fill="none" stroke-width="1.5">
+        <line x1="160" y1="168" x2="228" y2="168" marker-end="url(#ar)"/>
+        <path d="M340 155 Q 370 110 398 80" marker-end="url(#ar)"/>
+        <line x1="495" y1="100" x2="495" y2="138" marker-end="url(#ar)"/>
+        <line x1="495" y1="196" x2="495" y2="248" marker-end="url(#ar)"/>
+        <line x1="590" y1="283" x2="678" y2="283" marker-end="url(#ar)"/>
+        <line x1="745" y1="248" x2="745" y2="198" marker-end="url(#ar)"/>
+        <path d="M810 168 Q 900 168 900 60 Q 900 14 500 14 Q 92 14 90 136" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+      </g>
+      <g font-size="10.5" fill="var(--ink-soft)">
+        <text x="352" y="100">mined</text>
+        <text x="505" y="124">human promotes (one click)</text>
+        <text x="505" y="228">run (dataset × app version)</text>
+        <text x="608" y="272">verdict</text>
+        <text x="620" y="40">the loop closes: evidence back to the app team</text>
+      </g>
+    </svg>
+    <figcaption>fig 1 — the closed loop. LangSmith/Braintrust/Langfuse all require MANUAL eval creation from production; this queue is the wedge.</figcaption>
+  </figure>
+
+  <h2>2 · Competitors — and exactly where we hit them</h2>
+  <table>
+    <tr><th>Player</th><th>Model</th><th>Strong</th><th>We attack</th></tr>
+    <tr><td><b>Langfuse</b></td><td>OSS (MIT core) + hosted · ClickHouse-acquired</td><td>default OSS tracer, OTel-native</td><td class="no">eval rigor: slow runs, weak diff UI, no pairwise, no significance — teams bolt Braintrust on top</td></tr>
+    <tr><td><b>LangSmith</b></td><td>proprietary · per-seat + per-trace</td><td>LangChain/LangGraph depth</td><td class="no">cost at team scale · lock-in · manual eval creation</td></tr>
+    <tr><td><b>Braintrust</b></td><td>proprietary · per-GB, no spend cap</td><td>eval-first UX, experiments</td><td class="no">no self-host for new customers · evals don't auto-scale · billing fear</td></tr>
+    <tr><td><b>Phoenix / Arize AX</b></td><td>ELv2 + paid · Dynatrace-acquired</td><td>OTel tracing + evals</td><td class="no">enterprise-APM gravity; eval rigor not the core</td></tr>
+    <tr><td><b>Promptfoo / DeepEval / Weave</b></td><td>mixed</td><td>CLI checks / metrics lib / experiments</td><td class="no">pre-prod only; none closes the production→eval loop</td></tr>
+  </table>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 960 420" role="img" aria-label="Positioning map: x axis from observability-first to gate-and-eval-rigor-first, y axis from managed-cloud-only to self-host-and-open-source. EvalOps sits top right alone.">
+      <g stroke="var(--line)" stroke-width="1.3">
+        <line x1="80" y1="370" x2="920" y2="370"/>
+        <line x1="80" y1="30" x2="80" y2="370"/>
+        <line x1="500" y1="30" x2="500" y2="370" stroke-dasharray="4 5"/>
+        <line x1="80" y1="200" x2="920" y2="200" stroke-dasharray="4 5"/>
+      </g>
+      <g font-size="11.5" fill="var(--ink-soft)">
+        <text x="85" y="392">observability-first (watch)</text>
+        <text x="918" y="392" text-anchor="end">gate + eval-rigor-first (block)</text>
+        <text x="72" y="46" text-anchor="end" transform="rotate(-90 72 46)"></text>
+        <text x="60" y="366" transform="rotate(-90 60 366)">managed-cloud only</text>
+        <text x="60" y="130" transform="rotate(-90 60 130)">self-host / OSS</text>
+      </g>
+      <g font-size="12.5">
+        <circle cx="230" cy="120" r="9" fill="#4fd1c5"/><text x="248" y="124" fill="var(--ink)">Langfuse (OSS, watches)</text>
+        <circle cx="300" cy="300" r="9" fill="#9aa7c0"/><text x="318" y="304" fill="var(--ink)">LangSmith</text>
+        <circle cx="640" cy="310" r="9" fill="#f6ad55"/><text x="658" y="314" fill="var(--ink)">Braintrust (evals, cloud-locked)</text>
+        <circle cx="280" cy="180" r="9" fill="#9aa7c0"/><text x="298" y="184" fill="var(--ink)">Phoenix</text>
+        <circle cx="620" cy="155" r="9" fill="#9aa7c0"/><text x="638" y="159" fill="var(--ink)">Promptfoo (pre-prod CLI)</text>
+        <circle cx="810" cy="80" r="13" fill="#7c8cff"/>
+        <text x="810" y="58" text-anchor="middle" fill="#7c8cff" font-weight="bold">EVALOPS</text>
+        <text x="810" y="110" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">rigor + loop + self-host</text>
+      </g>
+    </svg>
+    <figcaption>fig 2 — positioning. Top-right quadrant (self-host AND gate-rigor-first) is structurally empty: the OSS leader is weak on evals, the eval leader won't self-host.</figcaption>
+  </figure>
+
+  <h2>3 · The five wedges (each already proven in P-I)</h2>
+  <div class="grid g3">
+    <div class="card"><span class="tag">wedge 1 · the loop</span><h3>Production → eval, automatic</h3><p>Failures, abstains, thumbs-down and drift hits auto-queue as candidate cases; one click promotes to a versioned dataset. Solves eval-set decay. Seed: walk-138 gap feed.</p></div>
+    <div class="card"><span class="tag">wedge 2 · trust</span><h3>Calibrated judges, enforced</h3><p>A judge CANNOT gate until its human-agreement number exists and clears a floor. Divergence tracked forever; rubrics content-hash versioned. Seed: walks 10/122.</p></div>
+    <div class="card"><span class="tag">wedge 3 · the blocker</span><h3>Gate-first product</h3><p><code>evalops gate</code> CLI + GitHub Action as a PRIMARY surface: fail-closed, per-case floors, max-regressions, CI exit codes. "Useful only if it blocks bad changes."</p></div>
+    <div class="card"><span class="tag">wedge 4 · rigor</span><h3>Statistical honesty</h3><p>Pairwise comparisons, bootstrap confidence intervals, significance on run-vs-run deltas — exactly what the OSS leader lacks. "+0.03 improved" without an interval is a vibe.</p></div>
+    <div class="card"><span class="tag">wedge 5 · no fear</span><h3>Run-anywhere, no meter</h3><p>pip install → SQLite single file → Postgres at scale. Zero mandatory cloud, no per-GB billing fear, OTel ingest so Langfuse users can just point at us.</p></div>
+    <div class="card"><span class="tag">proof</span><h3>Dogfood story</h3><p>The narration platform (556 tests) becomes EvalOps' first customer: its golden sets, judges and CI release gate all run THROUGH EvalOps. The case study ships with the repo.</p></div>
+  </div>
+
+  <h2>4 · Architecture</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Architecture: SDK and OTel feed a FastAPI server with SQLite or Postgres storage; engine modules for scorers, judges, calibration, stats, gates and mining; surfaces are CLI, GitHub Action, React UI and REST API.">
+      <g font-size="12" fill="var(--ink)">
+        <rect x="20" y="40" width="150" height="48" rx="9" fill="none" stroke="#4fd1c5"/><text x="95" y="68" text-anchor="middle">Python SDK</text>
+        <rect x="20" y="110" width="150" height="48" rx="9" fill="none" stroke="#4fd1c5"/><text x="95" y="132" text-anchor="middle">OTel exporter</text><text x="95" y="148" text-anchor="middle" font-size="10" fill="var(--ink-soft)">GenAI semconv</text>
+        <rect x="20" y="180" width="150" height="48" rx="9" fill="none" stroke="#4fd1c5"/><text x="95" y="208" text-anchor="middle">CLI</text>
+
+        <rect x="250" y="40" width="240" height="188" rx="12" fill="#7c8cff" fill-opacity=".08" stroke="#7c8cff"/>
+        <text x="370" y="66" text-anchor="middle">SERVER (FastAPI)</text>
+        <text x="370" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">auth per key · multi-project</text>
+        <rect x="270" y="110" width="200" height="40" rx="7" fill="none" stroke="var(--line)"/><text x="370" y="135" text-anchor="middle" font-size="11">ingest · datasets · runs · gates</text>
+        <rect x="270" y="162" width="200" height="40" rx="7" fill="none" stroke="var(--line)"/><text x="370" y="187" text-anchor="middle" font-size="11">review queue · monitors</text>
+
+        <rect x="560" y="40" width="190" height="188" rx="12" fill="none" stroke="var(--line)"/>
+        <text x="655" y="66" text-anchor="middle">ENGINE (pure Python)</text>
+        <text x="655" y="94" text-anchor="middle" font-size="11" fill="var(--ink-soft)">scorer registry</text>
+        <text x="655" y="116" text-anchor="middle" font-size="11" fill="var(--ink-soft)">judge runner + calibration</text>
+        <text x="655" y="138" text-anchor="middle" font-size="11" fill="var(--ink-soft)">pairwise · bootstrap CIs</text>
+        <text x="655" y="160" text-anchor="middle" font-size="11" fill="var(--ink-soft)">gate verdicts (fail-closed)</text>
+        <text x="655" y="182" text-anchor="middle" font-size="11" fill="var(--ink-soft)">candidate mining · drift</text>
+        <text x="655" y="208" text-anchor="middle" font-size="10" fill="#f6ad55">the metrics ARE the product — no framework dep</text>
+
+        <rect x="800" y="40" width="140" height="82" rx="9" fill="none" stroke="var(--line)"/><text x="870" y="70" text-anchor="middle">SQLite → Postgres</text><text x="870" y="90" text-anchor="middle" font-size="10" fill="var(--ink-soft)">repository seam;</text><text x="870" y="104" text-anchor="middle" font-size="10" fill="var(--ink-soft)">ClickHouse = named trigger</text>
+        <rect x="800" y="146" width="140" height="82" rx="9" fill="none" stroke="var(--line)"/><text x="870" y="176" text-anchor="middle">React UI</text><text x="870" y="196" text-anchor="middle" font-size="10" fill="var(--ink-soft)">run-diff · calibration</text><text x="870" y="210" text-anchor="middle" font-size="10" fill="var(--ink-soft)">review queue · monitors</text>
+      </g>
+      <g stroke="#7c8cff" fill="none" stroke-width="1.4">
+        <line x1="170" y1="64" x2="248" y2="80" marker-end="url(#ar)"/>
+        <line x1="170" y1="134" x2="248" y2="120" marker-end="url(#ar)"/>
+        <line x1="170" y1="204" x2="248" y2="190" marker-end="url(#ar)"/>
+        <line x1="490" y1="134" x2="558" y2="134" marker-end="url(#ar)"/>
+        <line x1="750" y1="81" x2="798" y2="81" marker-end="url(#ar)"/>
+        <line x1="750" y1="187" x2="798" y2="187" marker-end="url(#ar)"/>
+      </g>
+      <text x="480" y="276" text-anchor="middle" font-size="11" fill="var(--ink-soft)">every discipline inherited from P-I: degrade-not-fail · budgets · telemetry · runbooks · zero-secret CI</text>
+    </svg>
+    <figcaption>fig 3 — system shape. Smallest stack that competes (§3-7): FastAPI + SQLAlchemy + pure-Python engine; UI last.</figcaption>
+  </figure>
+
+  <h2>5 · Roadmap (walk-sized, every phase ends shippable)</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 960 170" role="img" aria-label="Seven phases from design freeze through core engine, gate, judges, ingest loop, statistics, UI, to public launch.">
+      <line x1="30" y1="85" x2="930" y2="85" stroke="var(--line)" stroke-width="2"/>
+      <g font-size="11" fill="var(--ink)">
+        <circle cx="70" cy="85" r="7" fill="#4fd1c5"/><text x="70" y="60" text-anchor="middle">P0 design</text><text x="70" y="115" text-anchor="middle" fill="var(--ink-soft)" font-size="10">1 walk</text>
+        <circle cx="190" cy="85" r="7" fill="#7c8cff"/><text x="190" y="60" text-anchor="middle">P1 engine+SDK</text><text x="190" y="115" text-anchor="middle" fill="var(--ink-soft)" font-size="10">3–4 · "promptfoo+DB"</text>
+        <circle cx="330" cy="85" r="7" fill="#fc8181"/><text x="330" y="60" text-anchor="middle">P2 THE GATE</text><text x="330" y="115" text-anchor="middle" fill="var(--ink-soft)" font-size="10">2 · dogfood on P-I CI</text>
+        <circle cx="470" cy="85" r="7" fill="#f6ad55"/><text x="470" y="60" text-anchor="middle">P3 judges+calib</text><text x="470" y="115" text-anchor="middle" fill="var(--ink-soft)" font-size="10">3 · the trust wedge</text>
+        <circle cx="620" cy="85" r="7" fill="#7c8cff"/><text x="620" y="60" text-anchor="middle">P4 ingest+LOOP</text><text x="620" y="115" text-anchor="middle" fill="var(--ink-soft)" font-size="10">3–4 · the signature</text>
+        <circle cx="740" cy="85" r="7" fill="#9aa7c0"/><text x="740" y="60" text-anchor="middle">P5 stats</text><text x="740" y="115" text-anchor="middle" fill="var(--ink-soft)" font-size="10">2</text>
+        <circle cx="840" cy="85" r="7" fill="#68d391"/><text x="840" y="60" text-anchor="middle">P6 UI+DoD</text><text x="840" y="115" text-anchor="middle" fill="var(--ink-soft)" font-size="10">3–4</text>
+        <circle cx="915" cy="85" r="7" fill="#68d391"/><text x="915" y="60" text-anchor="middle">P7 public</text><text x="915" y="115" text-anchor="middle" fill="var(--ink-soft)" font-size="10">Rajat's call</text>
+      </g>
+      <text x="480" y="152" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">~17–20 walks ≈ 4–5 self-walk sessions · PyPI + comparison README + dogfood case study at the end</text>
+    </svg>
+    <figcaption>fig 4 — phasing. Engine before UI; the gate ships early because the gate IS the pitch.</figcaption>
+  </figure>
+
+  <h2>6 · Honesty ledger (said now, not discovered later)</h2>
+  <div class="grid g3">
+    <div class="card"><h3 class="no">NOT an APM</h3><p>No infra metrics/log aggregation. GenAI spans only; Grafana keeps its job.</p></div>
+    <div class="card"><h3 class="no">No prompt playground (v1)</h3><p>Table stakes elsewhere, zero wedge. Maybe post-P7.</p></div>
+    <div class="card"><h3 class="no">No training loops</h3><p>We measure. We don't fine-tune.</p></div>
+    <div class="card"><h3 class="yes">SQLite→Postgres honest</h3><p>ClickHouse-scale ingest is a NAMED trigger (~10⁶ traces/day), with the repository seam built day 1.</p></div>
+    <div class="card"><h3 class="yes">Migration-friendly compete</h3><p>Import from Langfuse/promptfoo formats; feature-honest comparison table, not marketing parity.</p></div>
+    <div class="card"><h3 class="yes">Judge needs labels</h3><p>~30-case calibration flow makes labeling cheap; the review queue generates labels as a side effect.</p></div>
+  </div>
+
+  <p style="margin-top:40px;font-family:var(--mono);font-size:12px;color:var(--ink-soft)">
+    source of truth: evalops/BLUEPRINT.md · status: awaiting Rajat's go/scope call · 2026-12-02
+  </p>
+</div>
+</body>
+</html>
