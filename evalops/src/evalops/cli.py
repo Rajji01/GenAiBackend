@@ -19,6 +19,7 @@ from evalops.db import Dataset, JudgeCalibration, Run, get_engine, session_scope
 from evalops.gate import evaluate
 from evalops.judge import calibration_verdict, latest_calibration, load_labels, run_calibration
 from evalops.mining import add_candidates, export_dataset, load_candidates_file, promote, reject
+from evalops.report import build_report
 from evalops.stats import MIN_PAIRS_DEFAULT, RESAMPLES_DEFAULT, pairwise
 from evalops.runner import run_dataset
 
@@ -340,6 +341,15 @@ def cmd_compare(args) -> int:
     return 0
 
 
+def cmd_report(args) -> int:
+    engine = get_engine(args.db)
+    with session_scope(engine) as session:
+        html = build_report(session, limit=args.limit)
+    Path(args.out).write_text(html, encoding="utf-8")
+    print(f"report written: {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalops", description="EvalOps - evals that gate releases")
     parser.add_argument("--db", default=None, help="database URL (default: sqlite:///evalops.db or EVALOPS_DATABASE_URL)")
@@ -403,6 +413,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("id", type=int)
     p.add_argument("--reason", default="")
     p.set_defaults(fn=cmd_candidates_reject)
+
+    p = sub.add_parser("report", help="self-contained static HTML report from the DB (CI-artifact friendly)")
+    p.add_argument("--out", default="evalops_report.html")
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(fn=cmd_report)
 
     p = sub.add_parser("compare", help="paired comparison of two runs on the SAME dataset version (bootstrap CI)")
     p.add_argument("run_a", type=int)

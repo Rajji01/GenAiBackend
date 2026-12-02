@@ -126,7 +126,14 @@ cross-version refused) + bootstrap 95% CI (seeded = reproducible); verdicts: win
 "noise until proven otherwise" / **<10 pairs → INSUFFICIENT, never faked**; errored cases
 excluded+reported; movers named. Suite **56/56**; live drill: 25%-drop on 12 cases honestly
 borderline (CI touched 0), 6/12 regressed → "A IS BETTER", CI bit-identical across reruns.
-Next: P6 thin UI, P7 PyPI publish (unlocks action.yml PyPI mode).
+**Walk 149 = P6 thin UI SHIPPED: `evalops report`** — self-contained static HTML (~3KB,
+stdlib, no JS) from the DB: datasets / runs / **judge calibrations with CAN-GATE verdicts
+(refusal audit trail rendered)** / pending candidates; named empty states ("no calibrations
+yet - judges cannot gate"); **every DB string html.escape()d** (mined candidates = prod
+inputs; hostile `<script>` dataset name test-pinned escaped — stored-XSS defused). Suite
+**60/60**; live-verified on the day's drill DBs. **P-IV status: P0–P6 ALL SHIPPED (walks
+140–149), 4 of 5 wedges in code.** Remaining: P7 PyPI publish = Rajat's account call
+(unlocks action.yml PyPI mode); ongoing = more dogfood goldens, docs polish.
 
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 

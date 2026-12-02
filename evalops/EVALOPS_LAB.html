@@ -107,6 +107,7 @@
   <a href="#w146">Walk 146 · Judge gate me — calibration ke piche</a>
   <a href="#w147">Walk 147 · P4: candidate mining — loop closed</a>
   <a href="#w148">Walk 148 · P5: pairwise + bootstrap CI</a>
+  <a href="#w149">Walk 149 · P6: static report (thin UI)</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -508,6 +509,29 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Paired comparison pooled t-test se better kyun?</p><p>Dono runs ne SAME cases grade kiye — to case difficulty dono me common hai. Pooled compare me hard cases ka variance signal ko kha jaata; paired diff me har case apna control ban jaata hai (variance sirf treatment ka). Isi liye pairing tabhi legal hai jab dataset version same ho — jo checksum identity structurally prove karti hai.</p></div>
   <div class="qa"><p class="q">Q2. Bootstrap hi kyun, t-test kyun nahi?</p><p>Pass/fail 0/1 values normal distribution nahi hain, n chhota hai, aur scorer values arbitrary distributions ho sakte hain. Bootstrap distribution-free hai: data khud se resample karo, statistic ka empirical spread dekho. Stdlib `random` se 30 lines — scipy dependency ke bina (frozen decision #1). Trade-off: percentile CI chhote n pe unreliable — isliye min-pairs floor.</p></div>
   <div class="qa"><p class="q">Q3. 25% drop "not significant" bolna dangerous nahi — regression chhoot jayega?</p><p>Verdict "noise until proven otherwise" hai, "sab theek hai" nahi — aur gate alag cheez hai: per-case floor WOHI 3 cases pe release pehle hi rok deta (deterministic contract). Compare ka kaam A/B decision hai (model swap, prompt change) jahan galat "B better" bhi utna hi mehnga hai. Statistical honesty ka matlab: evidence kam hai to AUR LABELS maango, confident jhooth mat bolo.</p></div>
+</div>
+
+<!-- ============ WALK 149 ============ -->
+<div class="card" id="w149">
+  <h2>Walk 149 — Phase 6: <code>evalops report</code> — UI jo operate nahi karna padta <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · <code>src/evalops/report.py</code> (stdlib html builder) · suite 56 → <strong>60/60 green</strong></p>
+
+  <p><strong>Easy way:</strong> "UI" sunte hi log server+auth+deploy sochte hain — wo ek ALAG product hai jiska ops burden hai. Library-first ka honest rung: <code>evalops report --out report.html</code> → DB se ek <strong>self-contained static HTML</strong> (~3KB, zero JS, zero dependency, dark/light aware). CI job isse artifact ki tarah upload karti hai; human FILE kholta hai. Char sections: datasets (latest versions) · recent runs (pass_rate green/red, means) · <strong>judge calibrations (latest decides — CAN GATE / cannot gate, refusals dikhti hain)</strong> · pending candidate queue (review ka to-do). Empty DB bhi HONESTLY render hota hai ("no runs yet", "no calibrations yet - judges cannot gate") — crash ya khaali page nahi.</p>
+
+  <table>
+    <tr><th>Decision</th><th>Kyun</th></tr>
+    <tr><td>Static file, server nahi</td><td>jo cheez CI artifact ban sakti hai usse operate nahi karna padta — 3am pe report ka koi pager nahi hota</td></tr>
+    <tr><td><strong>Har DB string <code>html.escape()</code>d</strong></td><td>dataset name/task spec/judge reason DATA hai, aur ye file browser me khulti hai — hostile case key markup nahi ban sakti; test me <code>&lt;script&gt;</code> wala dataset name pin hai (escaped dikhna chahiye, execute nahi)</td></tr>
+    <tr><td><code>build_report(session) → str</code> pure builder</td><td>filesystem ke bina testable; CLI sirf likhta hai</td></tr>
+    <tr><td>Empty states named</td><td>"no calibrations yet - judges cannot gate" — khaali table bhi product rule bolti hai</td></tr>
+  </table>
+
+  <p><strong>Live verified:</strong> aaj ke drill DBs se real reports — w146 DB → calibration audit trail rendered (1 CAN GATE, 2 cannot gate), w148 DB → 5 runs dono datasets ke. Narration ka walk-47 /metrics wala hi beat: <strong>observability surface khud incident na ban jaaye</strong> — yahan UI khud ops burden na ban jaaye.</p>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Dashboard server kyun nahi banaya — ye to "UI phase" tha?</p><p>Scope honesty: live dashboard = auth + deploy + uptime + CORS + ek aur incident surface. Report ka JOB (kya chala, kya gate hua, kaun judge gate kar sakta hai, review me kya pada hai) ek static file 100% kar deti hai jo CI artifact ban ke har PR ke saath aati hai. Jab multi-user live view ka REAL trigger aayega (named: team concurrently reviewing candidates), tab server banega — §3-7.</p></div>
+  <div class="qa"><p class="q">Q2. HTML escaping yahan security issue kaise hai — ye to internal tool hai?</p><p>Report shared hoti hai (CI artifact, PR comment, email) aur uska data UNTRUSTED pipelines se aata hai — mined candidates PROD INPUTS hain. Ek user ka transaction narration <code>&lt;script&gt;</code> carry kar sakta hai; bina escape wo reviewer ke browser me chalta. Stored-XSS ka classic shape, eval tool ke kapdo me. Isliye test me hostile dataset name pin hai.</p></div>
+  <div class="qa"><p class="q">Q3. Empty-state text itna specific kyun ("judges cannot gate")?</p><p>Empty table ambiguous hoti hai — "data nahi hai" ya "feature use nahi hua"? Named empty state product rule TEACH karta hai: calibrations table khaali = tere judges me se KOI release gate nahi kar sakta, ye neutral fact nahi warning hai. UI ka har pixel ya to information de ya posture — decoration nahi.</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>

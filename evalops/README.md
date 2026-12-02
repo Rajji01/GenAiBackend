@@ -18,7 +18,7 @@ fail-closed, exit 1 in CI.
 ```bash
 cd evalops
 uv sync
-uv run pytest -q                          # 56 passed
+uv run pytest -q                          # 60 passed
 uv run evalops run examples/smoke_dataset.json --task examples/demo_task.py:classify
 uv run evalops gate --config examples/gate.json   # exit 0 = release allowed
 uv run evalops history
@@ -136,11 +136,25 @@ uv run evalops history
   "A IS BETTER"; same command twice → bit-identical CI. The tool teaches the lesson the
   two-numbers dashboards skip.
 
+- **Walk 149 (2026-12-02)** — **Phase 6, the honest thin UI: `evalops report`.**
+  `report.py` — a **self-contained static HTML report** (~3KB, stdlib-only, zero JS,
+  dark/light aware) built from the DB: datasets / recent runs (pass_rate colored) /
+  **judge calibrations with CAN-GATE verdicts (refusals visible — the audit trail
+  rendered)** / pending candidate queue. A CI job uploads it as an artifact; nobody
+  operates a dashboard server (that's a different product with a pager). Empty DB renders
+  **named empty states** ("no calibrations yet - judges cannot gate" — an empty table that
+  teaches the product rule). **Every DB string is html.escape()d** — mined candidates are
+  PROD INPUTS, and an unescaped hostile narration in a browser-opened report is stored-XSS
+  in eval-tool clothes (test pins a `<script>` dataset name as escaped-never-markup).
+  Suite 56 → **60/60**. Live-verified against the day's drill DBs (calibration trail +
+  5-run history rendered).
+
 ## What it deliberately does not do yet
 
 No UI, no built-in LLM judge prompts (the judge seam, calibration gate AND gate wiring all
 exist — walks 144–146; bring your own judge callable, EvalOps never imports a provider SDK),
 no OTel/auto ingest (candidate mining is file/CLI-fed — walk 147; wiring a live failure feed
-into `candidates add` is the deployment's job, a named next rung), no UI (Phase 6), no
-server/auth (library-first), not on PyPI yet (Phase 7 — unlocks the Action's PyPI mode).
-Each has a named phase, not a vague "later".
+into `candidates add` is the deployment's job, a named next rung), no live dashboard
+(the static report ships the 80% — a server UI's trigger is named: concurrent candidate
+review), no server/auth (library-first), not on PyPI yet (Phase 7 — unlocks the Action's
+PyPI mode, needs Rajat's PyPI account). Each has a named phase, not a vague "later".
