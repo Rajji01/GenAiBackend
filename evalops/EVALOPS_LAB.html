@@ -106,6 +106,7 @@
   <a href="#w145">Walk 145 · Judge seam + calibrate CLI</a>
   <a href="#w146">Walk 146 · Judge gate me — calibration ke piche</a>
   <a href="#w147">Walk 147 · P4: candidate mining — loop closed</a>
+  <a href="#w148">Walk 148 · P5: pairwise + bootstrap CI</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -484,6 +485,29 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Mined case ko seedha dataset me kyun nahi daalte — queue kyun?</p><p>Kyunki golden set ki quality hi gate ki authority hai. Prod failure me aksar GALAT expected hota hai (user ka flag bhi galat ho sakta hai), duplicate noise hota hai, PII ho sakti hai. Human promotion = curation gate; expected value HUMAN decide karta hai, prod ka output sirf <code>meta.prod_output</code> me context ke liye jaata hai — kabhi auto-trusted nahi.</p></div>
   <div class="qa"><p class="q">Q2. Promotion naya version kyun banata hai, v1 me case append kyun nahi?</p><p>Dataset identity = content checksum (frozen decision #2). v1 me append karo to v1 ke purane runs jhooth bolne lagte — "pass_rate 1.0 on v1" ab kis v1 ki baat hai? New version = purane runs apne exact cases pe forever pinned, aur naya run honestly v2 bolta hai. Append-only history, Flyway wali discipline datasets pe.</p></div>
   <div class="qa"><p class="q">Q3. Export ki fidelity kaise PROVE hoti hai, claim nahi?</p><p>Checksum se: exported file ko wapas register karo to <code>created=False</code> aur WAHI version milta hai — kyunki identity content ka sha256 hai, byte-level drift turant naya version bana deta. Live drill me gate ne exported file ko khud v2 resolve kiya. "Trust me" nahi — same mechanism jo idempotency deta hai wahi fidelity ka proof hai.</p></div>
+</div>
+
+<!-- ============ WALK 148 ============ -->
+<div class="card" id="w148">
+  <h2>Walk 148 — Phase 5: pairwise + bootstrap CI — "real hai ya noise?" <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · <code>src/evalops/stats.py</code> (stdlib-only) + <code>evalops compare</code> · suite 48 → <strong>56/56 green</strong></p>
+
+  <p><strong>Easy way:</strong> wedge #4. Do runs — A ka pass_rate 1.00, B ka 0.75. Langfuse tujhe do numbers dikhata hai aur tu khud ko bewakoof bana leta hai ("25% gira, rollback karo!"). EvalOps <strong>paired comparison</strong> karta hai: dono runs ne SAME cases grade kiye (checksum-version yahi guarantee deta hai — cross-version compare REFUSE hota hai), to har case ka apna diff nikalta hai (case difficulty cancel) aur us diff pe <strong>bootstrap 95% CI</strong> banata hai (2000 seeded resamples — <strong>same seed = same CI</strong>, warna release coin-flip pe gate hota). CI me 0 aata hai → "noise until proven otherwise". <strong>Aur &lt;10 pairs pe verdict None — 3 cases pe 100% effect bhi "INSUFFICIENT PAIRS" bolta hai</strong> (can_gate ka posture, stats me).</p>
+
+  <table>
+    <tr><th>Live drill (real runs)</th><th>Number</th><th>Verdict</th></tr>
+    <tr><td>smoke 4 cases, same task ×2</td><td>diff +0.000</td><td><strong>INSUFFICIENT PAIRS (4 &lt; 10)</strong> — honest refusal, fake "no difference" nahi</td></tr>
+    <tr><td>12 cases, 3 regressed (25% drop!)</td><td>diff −0.250, CI [−0.50, <strong>0.00</strong>]</td><td><strong>NO SIGNIFICANT DIFFERENCE</strong> — (9/12)¹² ≈ 3.2% chance ki resample me koi regressed case na aaye; 12 cases pe 25% bhi borderline hai. <em>Yahi lesson competitors nahi dete.</em></td></tr>
+    <tr><td>12 cases, 6 regressed</td><td>diff −0.500, CI [−0.75, −0.25]</td><td><strong>A IS BETTER (CI excludes 0)</strong> + regressed cases BY NAME (c3, c7, …)</td></tr>
+    <tr><td>same command dobara</td><td>CI bit-identical</td><td>seeded RNG — CI log me reproducible</td></tr>
+  </table>
+
+  <p><strong>Design beats:</strong> (1) paired-not-pooled — mean-vs-mean case difficulty me doob jaata, per-case diff usse cancel karta hai; (2) errored case kisi bhi run me → pair EXCLUDED + counted (0 maan lena fake data hota); (3) cross-version compare = SystemExit — "apples vs oranges" checksum identity se provable hai; (4) movers list — verdict ke saath "kaun se cases gire" actionable hota hai.</p>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Paired comparison pooled t-test se better kyun?</p><p>Dono runs ne SAME cases grade kiye — to case difficulty dono me common hai. Pooled compare me hard cases ka variance signal ko kha jaata; paired diff me har case apna control ban jaata hai (variance sirf treatment ka). Isi liye pairing tabhi legal hai jab dataset version same ho — jo checksum identity structurally prove karti hai.</p></div>
+  <div class="qa"><p class="q">Q2. Bootstrap hi kyun, t-test kyun nahi?</p><p>Pass/fail 0/1 values normal distribution nahi hain, n chhota hai, aur scorer values arbitrary distributions ho sakte hain. Bootstrap distribution-free hai: data khud se resample karo, statistic ka empirical spread dekho. Stdlib `random` se 30 lines — scipy dependency ke bina (frozen decision #1). Trade-off: percentile CI chhote n pe unreliable — isliye min-pairs floor.</p></div>
+  <div class="qa"><p class="q">Q3. 25% drop "not significant" bolna dangerous nahi — regression chhoot jayega?</p><p>Verdict "noise until proven otherwise" hai, "sab theek hai" nahi — aur gate alag cheez hai: per-case floor WOHI 3 cases pe release pehle hi rok deta (deterministic contract). Compare ka kaam A/B decision hai (model swap, prompt change) jahan galat "B better" bhi utna hi mehnga hai. Statistical honesty ka matlab: evidence kam hai to AUR LABELS maango, confident jhooth mat bolo.</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>

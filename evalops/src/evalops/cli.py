@@ -19,6 +19,7 @@ from evalops.db import Dataset, JudgeCalibration, Run, get_engine, session_scope
 from evalops.gate import evaluate
 from evalops.judge import calibration_verdict, latest_calibration, load_labels, run_calibration
 from evalops.mining import add_candidates, export_dataset, load_candidates_file, promote, reject
+from evalops.stats import MIN_PAIRS_DEFAULT, RESAMPLES_DEFAULT, pairwise
 from evalops.runner import run_dataset
 
 
@@ -262,6 +263,83 @@ def cmd_export(args) -> int:
     return 0
 
 
+def _metric_value(result, metric: str) -> float | None:
+    """None = this case is unjudgeable for this metric (errored / metric absent)."""
+    if result.error is not None:
+        return None
+    if metric == "passed":
+        return 1.0 if result.passed else 0.0
+    scores = json.loads(result.scores_json)
+    entry = scores.get(metric)
+    return None if entry is None else float(entry["value"])
+
+
+def cmd_compare(args) -> int:
+    from evalops.db import Case, Result
+
+    engine = get_engine(args.db)
+    with session_scope(engine) as session:
+        run_a = session.get(Run, args.run_a)
+        run_b = session.get(Run, args.run_b)
+        if run_a is None or run_b is None:
+            raise SystemExit(f"run not found: {args.run_a if run_a is None else args.run_b}")
+        if run_a.dataset_id != run_b.dataset_id:
+            raise SystemExit(
+                "runs graded DIFFERENT dataset versions - a paired comparison would be "
+                "apples vs oranges; re-run both on the same (checksum) version"
+            )
+        res_a = {r.case_id: r for r in session.execute(select(Result).where(Result.run_id == run_a.id)).scalars()}
+        res_b = {r.case_id: r for r in session.execute(select(Result).where(Result.run_id == run_b.id)).scalars()}
+        keys = {c.id: c.case_key for c in session.execute(select(Case).where(Case.dataset_id == run_a.dataset_id)).scalars()}
+
+        a_vals: list[float] = []
+        b_vals: list[float] = []
+        movers: list[tuple[float, str]] = []  # (diff, case_key)
+        excluded = 0
+        for case_id in sorted(set(res_a) & set(res_b)):
+            va = _metric_value(res_a[case_id], args.metric)
+            vb = _metric_value(res_b[case_id], args.metric)
+            if va is None or vb is None:
+                excluded += 1
+                continue
+            a_vals.append(va)
+            b_vals.append(vb)
+            if vb != va:
+                movers.append((vb - va, keys.get(case_id, str(case_id))))
+
+        task_a, task_b = run_a.task_name, run_b.task_name
+
+    try:
+        report = pairwise(a_vals, b_vals, excluded=excluded,
+                          resamples=args.resamples, seed=args.seed, min_pairs=args.min_pairs)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+
+    print(f"compare  run #{args.run_a} ({task_a[:40]})  vs  run #{args.run_b} ({task_b[:40]})")
+    print(f"  metric={args.metric}  pairs={report.n_pairs}  excluded={report.excluded}  "
+          f"resamples={report.resamples}  seed={report.seed}")
+    print(f"  mean A={report.mean_a:.3f}  mean B={report.mean_b:.3f}  diff(B-A)={report.diff:+.3f}  "
+          f"95% CI [{report.ci_low:+.3f}, {report.ci_high:+.3f}]")
+    if movers:
+        movers.sort()
+        worse = [f"{k} ({d:+.2f})" for d, k in movers if d < 0][:5]
+        better = [f"{k} ({d:+.2f})" for d, k in reversed(movers) if d > 0][:5]
+        if worse:
+            print(f"  regressed: {', '.join(worse)}")
+        if better:
+            print(f"  improved:  {', '.join(better)}")
+
+    if report.significant is None:
+        print(f"\nVERDICT: INSUFFICIENT PAIRS ({report.n_pairs} < {args.min_pairs}) - "
+              f"no honest call possible; label more cases")
+    elif not report.significant:
+        print("\nVERDICT: NO SIGNIFICANT DIFFERENCE (CI includes 0) - the gap is noise until proven otherwise")
+    else:
+        winner = "B" if report.diff > 0 else "A"
+        print(f"\nVERDICT: {winner} IS BETTER (CI excludes 0)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalops", description="EvalOps - evals that gate releases")
     parser.add_argument("--db", default=None, help="database URL (default: sqlite:///evalops.db or EVALOPS_DATABASE_URL)")
@@ -325,6 +403,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("id", type=int)
     p.add_argument("--reason", default="")
     p.set_defaults(fn=cmd_candidates_reject)
+
+    p = sub.add_parser("compare", help="paired comparison of two runs on the SAME dataset version (bootstrap CI)")
+    p.add_argument("run_a", type=int)
+    p.add_argument("run_b", type=int)
+    p.add_argument("--metric", default="passed", help="'passed' or a scorer name (e.g. exact, judge:<name>)")
+    p.add_argument("--resamples", type=int, default=RESAMPLES_DEFAULT)
+    p.add_argument("--seed", type=int, default=0, help="seeded = the same command prints the same CI")
+    p.add_argument("--min-pairs", type=int, default=MIN_PAIRS_DEFAULT)
+    p.set_defaults(fn=cmd_compare)
 
     p = sub.add_parser("export", help="export a dataset version to golden-file JSON (commit it; gates run from files)")
     p.add_argument("name")

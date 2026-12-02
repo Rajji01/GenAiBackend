@@ -120,8 +120,13 @@ idempotent) → **human promotes** (`provenance="mined"` case in a NEW dataset v
 decides expected, prod output = meta context only) or rejects (row kept — evidence);
 `export` writes a version back to golden-file JSON, **round-trip checksum-proven** (live
 drill: gate resolved the exported file to v2 itself). Suite **48/48**; full loop
-live-drilled (PAYU misclassification → mined-1 → gate 5/5 PASS). Next: P5 pairwise/
-bootstrap stats, P6 UI, P7 PyPI publish.
+live-drilled (PAYU misclassification → mined-1 → gate 5/5 PASS). **Walk 148 = P5 stats
+SHIPPED: `stats.py` + `evalops compare`** — PAIRED comparison (same dataset version only;
+cross-version refused) + bootstrap 95% CI (seeded = reproducible); verdicts: winner-by-CI /
+"noise until proven otherwise" / **<10 pairs → INSUFFICIENT, never faked**; errored cases
+excluded+reported; movers named. Suite **56/56**; live drill: 25%-drop on 12 cases honestly
+borderline (CI touched 0), 6/12 regressed → "A IS BETTER", CI bit-identical across reruns.
+Next: P6 thin UI, P7 PyPI publish (unlocks action.yml PyPI mode).
 
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 

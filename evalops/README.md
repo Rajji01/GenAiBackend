@@ -18,7 +18,7 @@ fail-closed, exit 1 in CI.
 ```bash
 cd evalops
 uv sync
-uv run pytest -q                          # 48 passed
+uv run pytest -q                          # 56 passed
 uv run evalops run examples/smoke_dataset.json --task examples/demo_task.py:classify
 uv run evalops gate --config examples/gate.json   # exit 0 = release allowed
 uv run evalops history
@@ -123,10 +123,24 @@ uv run evalops history
   runs 5/5 incl. `mined-1` → PASS. Every future release now stands in front of that
   production failure.
 
+- **Walk 148 (2026-12-02)** — **Phase 5: statistical honesty — `evalops compare`.**
+  `stats.py` (stdlib-only): **paired** comparison of two runs on the SAME dataset version
+  (cross-version compare refused — checksum identity makes "same cases" provable) +
+  **bootstrap 95% CI** on the per-case differences (2000 resamples, **seeded = the same
+  command prints the same CI**). Verdicts: CI excludes 0 → a winner, by name, with the
+  regressed/improved cases listed; CI includes 0 → "noise until proven otherwise";
+  **<10 pairs → INSUFFICIENT PAIRS, never a fake call** (the can_gate posture in stats).
+  Errored cases excluded from pairing + reported. Suite 48 → **56/56**. **Live drill:**
+  a 25%-drop (3/12 regressed) came back CI [−0.50, 0.00] = NOT significant — on 12 cases
+  that really is borderline ((9/12)^12 ≈ 3.2%); 6/12 regressed → CI [−0.75, −0.25],
+  "A IS BETTER"; same command twice → bit-identical CI. The tool teaches the lesson the
+  two-numbers dashboards skip.
+
 ## What it deliberately does not do yet
 
 No UI, no built-in LLM judge prompts (the judge seam, calibration gate AND gate wiring all
 exist — walks 144–146; bring your own judge callable, EvalOps never imports a provider SDK),
 no OTel/auto ingest (candidate mining is file/CLI-fed — walk 147; wiring a live failure feed
-into `candidates add` is the deployment's job, a named next rung), no pairwise/bootstrap
-stats (Phase 5), no server/auth (library-first). Each has a named phase, not a vague "later".
+into `candidates add` is the deployment's job, a named next rung), no UI (Phase 6), no
+server/auth (library-first), not on PyPI yet (Phase 7 — unlocks the Action's PyPI mode).
+Each has a named phase, not a vague "later".
