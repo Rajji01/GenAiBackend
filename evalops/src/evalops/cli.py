@@ -15,8 +15,9 @@ from typing import Any, Callable
 from sqlalchemy import select
 
 from evalops import datasets as ds
-from evalops.db import Dataset, Run, get_engine, session_scope
+from evalops.db import Dataset, JudgeCalibration, Run, get_engine, session_scope
 from evalops.gate import evaluate
+from evalops.judge import calibration_verdict, load_labels, run_calibration
 from evalops.runner import run_dataset
 
 
@@ -112,6 +113,57 @@ def cmd_history(args) -> int:
     return 0
 
 
+def cmd_judge_calibrate(args) -> int:
+    labels = load_labels(args.labels)
+    judge_fn = load_task(args.judge)
+    result = run_calibration(judge_fn, labels.labels)
+    allowed, reason = calibration_verdict(result, args.min_labels, args.min_agreement)
+
+    print(f"calibration  judge={args.name}  spec={args.judge}")
+    print(f"  labels={result.total}  judged={result.judged}  errors={result.errors or '-'}")
+    if result.report is not None:
+        r = result.report
+        kappa = "-" if r.kappa is None else f"{r.kappa:.3f}"
+        print(f"  agreement={r.agreement_rate:.3f}  kappa={kappa}  tp={r.tp} tn={r.tn} fp={r.fp} fn={r.fn}")
+
+    engine = get_engine(args.db)
+    with session_scope(engine) as session:
+        r = result.report
+        session.add(JudgeCalibration(
+            judge_name=args.name,
+            judge_spec=args.judge,
+            n_labels=result.total,
+            judged=result.judged,
+            errors_json=json.dumps(result.errors),
+            agreement_rate=None if r is None else r.agreement_rate,
+            kappa=None if r is None else r.kappa,
+            tp=None if r is None else r.tp,
+            tn=None if r is None else r.tn,
+            fp=None if r is None else r.fp,
+            fn=None if r is None else r.fn,
+            can_gate=allowed,
+            reason=reason,
+        ))
+
+    print(f"\nJUDGE: {'CAN GATE' if allowed else 'CANNOT GATE'} - {reason}")
+    return 0 if allowed else 1
+
+
+def cmd_judge_list(args) -> int:
+    engine = get_engine(args.db)
+    with session_scope(engine) as session:
+        rows = session.execute(
+            select(JudgeCalibration).order_by(JudgeCalibration.id.desc()).limit(args.limit)
+        ).scalars().all()
+        print(f"{'id':<4} {'judge':<20} {'labels':<7} {'agree':<7} {'kappa':<7} {'gate?':<7} reason")
+        for row in rows:
+            agree = "-" if row.agreement_rate is None else f"{row.agreement_rate:.3f}"
+            kappa = "-" if row.kappa is None else f"{row.kappa:.3f}"
+            gate = "YES" if row.can_gate else "no"
+            print(f"{row.id:<4} {row.judge_name[:18]:<20} {row.n_labels:<7} {agree:<7} {kappa:<7} {gate:<7} {row.reason[:50]}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalops", description="EvalOps - evals that gate releases")
     parser.add_argument("--db", default=None, help="database URL (default: sqlite:///evalops.db or EVALOPS_DATABASE_URL)")
@@ -134,6 +186,21 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("history", help="recent runs")
     p.add_argument("--limit", type=int, default=10)
     p.set_defaults(fn=cmd_history)
+
+    judge = sub.add_parser("judge", help="LLM-judge calibration (a judge gates only after can_gate says yes)")
+    judge_sub = judge.add_subparsers(dest="judge_command", required=True)
+
+    p = judge_sub.add_parser("calibrate", help="run a judge over human labels; exit 1 = CANNOT GATE")
+    p.add_argument("labels", help="labels JSON: {labels: [{input, output, human}]}")
+    p.add_argument("--judge", required=True, help="module:function or file.py:function -> bool")
+    p.add_argument("--name", required=True, help="judge name for the calibration record")
+    p.add_argument("--min-labels", type=int, default=30)
+    p.add_argument("--min-agreement", type=float, default=0.85)
+    p.set_defaults(fn=cmd_judge_calibrate)
+
+    p = judge_sub.add_parser("list", help="stored calibrations (refusals included - they are evidence)")
+    p.add_argument("--limit", type=int, default=10)
+    p.set_defaults(fn=cmd_judge_list)
 
     args = parser.parse_args(argv)
     if getattr(args, "scorer", None) is not None and not args.scorer:

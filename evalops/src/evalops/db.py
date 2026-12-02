@@ -12,6 +12,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     Text,
@@ -83,6 +84,31 @@ class Result(Base):
     passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class JudgeCalibration(Base):
+    """One calibration run of one judge against human labels (Phase 3, additive
+    table). Refused calibrations are stored too — a history of CANNOT-GATE
+    verdicts is evidence, not noise. Floats are nullable because zero-judged
+    runs have no agreement number (None-never-fake-0.0)."""
+
+    __tablename__ = "judge_calibrations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    judge_name: Mapped[str] = mapped_column(Text, nullable=False)
+    judge_spec: Mapped[str] = mapped_column(Text, nullable=False)
+    n_labels: Mapped[int] = mapped_column(Integer, nullable=False)
+    judged: Mapped[int] = mapped_column(Integer, nullable=False)
+    errors_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    agreement_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
+    kappa: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tn: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fp: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fn: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    can_gate: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
 
 
 def get_engine(url: str | None = None) -> Engine:

@@ -103,6 +103,7 @@
   <a href="#w142">Walk 142 · Dogfood: P-I gated</a>
   <a href="#w143">Walk 143 · Action + retrieval golden</a>
   <a href="#w144">Walk 144 · Calibration math (P3 neev)</a>
+  <a href="#w145">Walk 145 · Judge seam + calibrate CLI</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -355,6 +356,59 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Agreement 100% aur kappa None ek saath kaise?</p><p>Dono sides sab-pass bole: observed agreement 1.0, par expected-by-chance bhi 1.0 → kappa ka denominator 0. Iska matlab "perfect judge" nahi, "is label distribution pe kuch SIKHA hi nahi ja sakta" — isliye None, aur can_gate phir bhi n/agreement floors check karta hai.</p></div>
   <div class="qa"><p class="q">Q2. 30 labels hi kyun minimum?</p><p>Heuristic hai, magic nahi — point ye ki koi floor ho: 5 labels pe 100% agreement = anecdote. Default named constant hai (MIN_LABELS_DEFAULT), customer apne risk pe badha-ghata sakta hai, par ZERO pe nahi — wo hi to competitors ka hole hai.</p></div>
   <div class="qa"><p class="q">Q3. fp ko reason me alag se kyun naam diya?</p><p>Asymmetric cost: fn (judge ne galti se fail bola) = ek re-review; fp (judge ne bad work approve kiya) = bad release production me. Refusal message operator ko seedha dangerous quadrant dikhata hai taaki rubric usi direction me fix ho.</p></div>
+</div>
+
+<!-- ============ WALK 145 ============ -->
+<div class="card" id="w145">
+  <h2>Walk 145 — Judge seam + calibration storage + <code>evalops judge calibrate</code> <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · <code>src/evalops/judge.py</code> + <code>judge_calibrations</code> table + CLI · suite 24 → <strong>34/34 green</strong></p>
+
+  <p><strong>Easy way:</strong> walk 144 ne cage banaya (<code>can_gate</code>), is walk ne wo <em>machine</em> banayi jo cage ko evidence deti hai. Judge = ek plain callable <code>judge(input, output) → bool</code> — wahi <code>module:function</code> seam jo tasks use karte hain, isliye <strong>EvalOps kabhi koi LLM SDK import nahi karta</strong> (andar Gemini ho, Claude ho, ya regex — user ka business). <code>evalops judge calibrate labels.json --judge mod:fn --name X</code> judge ko human-labeled examples pe chalata hai, agreement/kappa naapta hai, result DB me store karta hai (refusals bhi — wo evidence hai), aur <strong>exit 1 bolta hai agar judge gate nahi kar sakta.</strong></p>
+
+  <figure>
+    <svg viewBox="0 0 900 210" role="img" aria-label="Judge calibration pipeline">
+      <defs><marker id="arr145" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#8a90b8"/></marker></defs>
+      <rect class="box" x="10" y="20" width="170" height="56" rx="8"/>
+      <text class="lbl" x="95" y="43" text-anchor="middle">labels.json</text>
+      <text class="small" x="95" y="60" text-anchor="middle">{input, output, human}</text>
+      <rect class="box" x="10" y="120" width="170" height="56" rx="8"/>
+      <text class="lbl" x="95" y="143" text-anchor="middle">--judge mod:fn</text>
+      <text class="small" x="95" y="160" text-anchor="middle">SDK-free seam → bool</text>
+      <rect class="box" x="250" y="70" width="190" height="56" rx="8"/>
+      <text class="lbl" x="345" y="93" text-anchor="middle">run_calibration</text>
+      <text class="small" x="345" y="110" text-anchor="middle">error/non-bool = excluded, recorded</text>
+      <rect class="box" x="510" y="70" width="190" height="56" rx="8"/>
+      <text class="lbl" x="605" y="93" text-anchor="middle">calibration_verdict</text>
+      <text class="small" x="605" y="110" text-anchor="middle">errors&gt;0 → refuse · else can_gate</text>
+      <rect class="box" x="760" y="20" width="130" height="56" rx="8"/>
+      <text class="lbl" x="825" y="43" text-anchor="middle">DB row</text>
+      <text class="small" x="825" y="60" text-anchor="middle">refusal bhi stored</text>
+      <rect class="box" x="760" y="120" width="130" height="56" rx="8"/>
+      <text class="lbl" x="825" y="143" text-anchor="middle">exit 0 / 1</text>
+      <text class="small" x="825" y="160" text-anchor="middle">CANNOT GATE = 1</text>
+      <line x1="180" y1="48" x2="250" y2="88" stroke="#8a90b8" stroke-width="1.5" marker-end="url(#arr145)"/>
+      <line x1="180" y1="148" x2="250" y2="108" stroke="#8a90b8" stroke-width="1.5" marker-end="url(#arr145)"/>
+      <line x1="440" y1="98" x2="510" y2="98" stroke="#8a90b8" stroke-width="1.5" marker-end="url(#arr145)"/>
+      <line x1="700" y1="88" x2="760" y2="48" stroke="#8a90b8" stroke-width="1.5" marker-end="url(#arr145)"/>
+      <line x1="700" y1="108" x2="760" y2="148" stroke="#8a90b8" stroke-width="1.5" marker-end="url(#arr145)"/>
+    </svg>
+    <figcaption>Fig 4 — calibration pipeline: judge callable ko labels pe chalao, verdict fail-closed, record hamesha stored.</figcaption>
+  </figure>
+
+  <table>
+    <tr><th>Decision</th><th>Kya</th><th>Kyun</th></tr>
+    <tr><td>Judge seam = plain callable</td><td><code>judge(input, output) → bool</code>, task seam ki tarah load</td><td>provider-agnostic BY CONSTRUCTION — EvalOps me ek bhi SDK dep nahi (frozen decision #1 judges tak extend)</td></tr>
+    <tr><td>Non-bool return = error</td><td><code>"yes"</code> return kiya to <code>non_bool:str</code> error, truthy nahi maana</td><td>ek LLM judge "yes" string dega to silently truthy = fake calibration data</td></tr>
+    <tr><td>Exploded label = excluded, recorded</td><td>agree ya disagree dono me COUNT nahi hota</td><td>dono fake data hote; par <strong>koi bhi error → verdict refuse</strong> (jo judge phatta hai wo gate nahi kar sakta, bachi labels pe agreement kitna bhi ho)</td></tr>
+    <tr><td>Refusal bhi DB me</td><td><code>judge_calibrations</code> row can_gate=false ke saath</td><td>CANNOT-GATE history evidence hai — "humne judge ko tab tak roka jab tak number nahi aaya" audit me dikhna chahiye</td></tr>
+  </table>
+
+  <p><strong>Live drill (real run):</strong> <code>examples/demo_judge.py</code> + 6 labels → <code>agreement=1.000 kappa=1.000</code> aur phir bhi <strong>JUDGE: CANNOT GATE — only 6 labeled examples; calibration needs &gt;= 30</strong>, exit 1. Perfect score bhi thin evidence pe gate nahi khol sakta — yahi product hai.</p>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Judge interface me LLM SDK kyun nahi?</p><p>Seam callable hai: EvalOps sirf bool maangta hai, kaise aaya usse matlab nahi. Isse (a) core stdlib+sqlalchemy hi rehta hai (supply-chain/install surface chhota), (b) har provider — ya deterministic regex judge — same calibration machinery se guzarta hai, (c) tests me judge ek lambda hai, zero mocking frameworks.</p></div>
+  <div class="qa"><p class="q">Q2. Judge 100 me se 1 label pe error kare to usko skip karke 99 pe calibrate kyun nahi?</p><p>Verdict fail-closed hai: error wali labels agreement se excluded hain (fake agree/disagree nahi), par EK bhi error poora verdict refuse karta hai. Kyunki production me wo judge unhi "phatne wale" inputs pe bhi releases grade karega — jo input class usse todti hai wahi shayad sabse risky hai. Pehle judge fix karo, phir number lo.</p></div>
+  <div class="qa"><p class="q">Q3. Refused calibration store karne ka kya fayda?</p><p>Audit trail: jab koi pooche "judge ko gating power kab mili", <code>evalops judge list</code> poori history dikhata hai — pehle 3 CANNOT-GATE (thin labels, low agreement), phir CAN GATE. Ye process ka proof hai ki judge ko power EARN karni padi — wedge #2 ka receipts-level evidence.</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>

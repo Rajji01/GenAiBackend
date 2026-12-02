@@ -1,0 +1,10 @@
+{
+  "labels": [
+    {"input": "UPI-SWIGGY-BLR", "output": "food", "human": true},
+    {"input": "UBER TRIP 4421", "output": "transport", "human": true},
+    {"input": "NEFT SALARY NOV", "output": "unknown", "human": false},
+    {"input": "ATM WDL 500", "output": "", "human": false},
+    {"input": "POS AMAZON", "output": "shopping", "human": true},
+    {"input": "IMPS RENT DEC", "output": "unknown", "human": false}
+  ]
+}

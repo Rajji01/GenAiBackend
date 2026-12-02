@@ -18,7 +18,7 @@ fail-closed, exit 1 in CI.
 ```bash
 cd evalops
 uv sync
-uv run pytest -q                          # 17 passed
+uv run pytest -q                          # 34 passed
 uv run evalops run examples/smoke_dataset.json --task examples/demo_task.py:classify
 uv run evalops gate --config examples/gate.json   # exit 0 = release allowed
 uv run evalops history
@@ -78,8 +78,23 @@ uv run evalops history
   the dangerous fp quadrant. Known kappa value (κ=0.4) pinned in tests. Suite 17 → **24/24**.
   The LLM judge itself comes next — the cage before the animal.
 
+- **Walk 145 (2026-12-02)** — Phase 3: **judge seam + calibration runs + CLI.**
+  `judge.py` — a judge is a plain callable `judge(input, output) -> bool` loaded through
+  the same `module:function` seam tasks use (**EvalOps never imports a provider SDK**);
+  `run_calibration` executes it over human-labeled examples (`{input, output, human}`,
+  extra=forbid) — exploding labels and non-bool returns (`"yes"` would be silently truthy
+  = fake data) are recorded and excluded, never counted as agree OR disagree; and
+  `calibration_verdict` is fail-closed on top of `can_gate`: ANY judge error refuses
+  outright. New `judge_calibrations` table (additive) stores every run — **refusals
+  included, they are the audit trail**. CLI: `evalops judge calibrate labels.json
+  --judge mod:fn --name X` (exit 1 = CANNOT GATE) + `evalops judge list`. Suite 24 →
+  **34/34**. **Live-drilled:** demo judge on 6 labels → agreement 1.000, κ=1.000, and
+  still `JUDGE: CANNOT GATE - only 6 labeled examples; calibration needs >= 30`, exit 1 —
+  a perfect score on thin evidence opens nothing. That refusal IS the product.
+
 ## What it deliberately does not do yet
 
-No UI, no LLM judges (Phase 3 — calibration first), no OTel ingest/candidate mining (Phase 4),
-no pairwise/bootstrap stats (Phase 5), no server/auth (library-first). Each has a named phase,
-not a vague "later".
+No UI, no built-in LLM judge prompts (the judge SEAM + calibration gate exist — walk 145;
+what's missing is judge-metric wiring into `evalops gate`, which lands only behind a stored
+CAN-GATE calibration), no OTel ingest/candidate mining (Phase 4), no pairwise/bootstrap
+stats (Phase 5), no server/auth (library-first). Each has a named phase, not a vague "later".

@@ -99,8 +99,15 @@ even when misconfigured) + third golden (lexical retrieval — BM25 behavior pin
 live PASS; gibberish tie-break deliberately unpinned) + narration CI's 3rd gate runs VIA the
 Action (its own dogfood). **Walk 144 = P3 STARTED:** `calibration.py` (agreement + Cohen's
 kappa — None on degenerate distributions — + `can_gate`: <30 labels or <0.85 agreement →
-judge cannot gate; κ=0.4 known value test-pinned; suite **24/24**). Next: the LLM judge
-itself (calibration cage shipped before the animal), then P4 ingest/mining, P5 stats, P6 UI.
+judge cannot gate; κ=0.4 known value test-pinned; suite **24/24**). **Walk 145 = judge
+seam + calibration runs:** `judge.py` — judge = plain callable `judge(input, output) ->
+bool` via the task seam (**EvalOps never imports a provider SDK**); `run_calibration`
+(errors/non-bool returns recorded + excluded, never fake agree/disagree) +
+`calibration_verdict` fail-closed (ANY judge error → refuse) + additive
+`judge_calibrations` table (refusals stored too — audit trail) + CLI `evalops judge
+calibrate` (exit 1 = CANNOT GATE) / `judge list`; suite **34/34**; live drill: 6 labels,
+agreement 1.000 → still CANNOT GATE exit 1. Next: judge-metric wiring into `evalops gate`
+(only behind a stored CAN-GATE calibration), then P4 ingest/mining, P5 stats, P6 UI.
 
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 
