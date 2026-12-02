@@ -17,7 +17,7 @@ from sqlalchemy import select
 from evalops import datasets as ds
 from evalops.db import Dataset, JudgeCalibration, Run, get_engine, session_scope
 from evalops.gate import evaluate
-from evalops.judge import calibration_verdict, load_labels, run_calibration
+from evalops.judge import calibration_verdict, latest_calibration, load_labels, run_calibration
 from evalops.runner import run_dataset
 
 
@@ -42,12 +42,14 @@ def load_task(spec: str) -> Callable[[Any], Any]:
         raise SystemExit(f"{target} has no function {fn_name!r}") from None
 
 
-def _register_and_run(engine, dataset_path: str, task_spec: str, scorers: list[str]):
+def _register_and_run(engine, dataset_path: str, task_spec: str, scorers: list[str],
+                      judge=None, judge_name: str | None = None):
     task = load_task(task_spec)
     dataset_in = ds.load_file(dataset_path)
     with session_scope(engine) as session:
         row, created = ds.register(session, dataset_in)
-        summary, outcomes = run_dataset(session, row, task, task_spec, scorers)
+        summary, outcomes = run_dataset(session, row, task, task_spec, scorers,
+                                        judge=judge, judge_name=judge_name)
         session.flush()
         return row, created, summary, outcomes
 
@@ -78,17 +80,49 @@ def cmd_register(args) -> int:
 
 
 def cmd_run(args) -> int:
+    judge_fn = None
+    if args.judge:
+        if not args.judge_name:
+            raise SystemExit("--judge needs --judge-name (the label its scores are recorded under)")
+        judge_fn = load_task(args.judge)
     engine = get_engine(args.db)
-    _, _, summary, outcomes = _register_and_run(engine, args.dataset, args.task, args.scorer)
+    _, _, summary, outcomes = _register_and_run(
+        engine, args.dataset, args.task, args.scorer, judge=judge_fn, judge_name=args.judge_name
+    )
     _print_run(summary, outcomes)
     return 0
 
 
 def cmd_gate(args) -> int:
-    config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    # utf-8-sig: Windows tooling (PowerShell Out-File) writes a BOM; plain utf-8 still decodes fine
+    config = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
     engine = get_engine(args.db)
+
+    # The product rule, enforced BEFORE any task spend (resolve-before-spend):
+    # a judge enters a GATE only through its latest stored CAN-GATE calibration.
+    judge_fn = None
+    judge_name = None
+    judge_cfg = config.get("judge")
+    if judge_cfg:
+        judge_name = judge_cfg.get("name")
+        judge_spec = judge_cfg.get("spec")
+        if not judge_name or not judge_spec:
+            raise SystemExit("gate config 'judge' needs both 'name' and 'spec'")
+        with session_scope(engine) as session:
+            cal = latest_calibration(session, judge_name)
+            if cal is None:
+                print(f"GATE: FAIL (judge {judge_name!r} has no stored calibration - "
+                      f"run 'evalops judge calibrate' first; an uncalibrated judge cannot gate)")
+                return 1
+            if not cal.can_gate:
+                print(f"GATE: FAIL (judge {judge_name!r} latest calibration says CANNOT GATE: {cal.reason})")
+                return 1
+            print(f"judge {judge_name!r} calibrated to gate - {cal.reason}")
+        judge_fn = load_task(judge_spec)
+
     _, _, summary, outcomes = _register_and_run(
-        engine, config["dataset"], config["task"], config.get("scorers", ["exact"])
+        engine, config["dataset"], config["task"], config.get("scorers", ["exact"]),
+        judge=judge_fn, judge_name=judge_name
     )
     _print_run(summary, outcomes)
     verdict = evaluate(summary, outcomes, config.get("thresholds", {}), config.get("per_case_floor"))
@@ -177,6 +211,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("dataset")
     p.add_argument("--task", required=True, help="module:function or file.py:function")
     p.add_argument("--scorer", action="append", default=None, help="repeatable; default: exact")
+    p.add_argument("--judge", default=None, help="optional judge module:function -> bool (scores as judge:<name>)")
+    p.add_argument("--judge-name", default=None, help="label for the judge's scores")
     p.set_defaults(fn=cmd_run)
 
     p = sub.add_parser("gate", help="run + fail-closed threshold check (exit 1 on breach)")

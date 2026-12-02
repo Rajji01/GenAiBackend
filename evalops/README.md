@@ -18,7 +18,7 @@ fail-closed, exit 1 in CI.
 ```bash
 cd evalops
 uv sync
-uv run pytest -q                          # 34 passed
+uv run pytest -q                          # 40 passed
 uv run evalops run examples/smoke_dataset.json --task examples/demo_task.py:classify
 uv run evalops gate --config examples/gate.json   # exit 0 = release allowed
 uv run evalops history
@@ -92,9 +92,24 @@ uv run evalops history
   still `JUDGE: CANNOT GATE - only 6 labeled examples; calibration needs >= 30`, exit 1 —
   a perfect score on thin evidence opens nothing. That refusal IS the product.
 
+- **Walk 146 (2026-12-02)** — **the judge enters the gate — behind calibration only.**
+  Runner: `--judge mod:fn --judge-name X` adds an optional judge scorer (`judge:<name>`
+  score per case, in the means, under the floor; judge explosion / non-bool = errored
+  case). **Scoring is observation — any judge may score any run.** Gating is power:
+  a gate config's `"judge": {name, spec}` makes `evalops gate` look up that judge's
+  **LATEST stored calibration first** — missing or CANNOT-GATE → `GATE: FAIL` exit 1
+  **before the task runs** (resolve-before-spend; test proves the task never executed),
+  and a judge that LOST calibration later loses gating power with it (latest wins,
+  test-pinned). Suite 34 → **40/40**. **Live drill, full loop:** uncalibrated gate FAIL →
+  thin calibrate CANNOT GATE → gate FAIL again → 35-label calibrate CAN GATE → gate runs
+  `mean.judge:demo-judge=1.000` check → **GATE: PASS exit 0**; `judge list` shows the
+  2-refusals-then-pass audit trail. **Live catch shipped as a product fix:** PowerShell's
+  `Out-File utf8` writes a BOM and `json.loads` crashes on it — all three JSON reads
+  (gate config / dataset / labels) now use `utf-8-sig`, BOM'd-file test pinned.
+
 ## What it deliberately does not do yet
 
-No UI, no built-in LLM judge prompts (the judge SEAM + calibration gate exist — walk 145;
-what's missing is judge-metric wiring into `evalops gate`, which lands only behind a stored
-CAN-GATE calibration), no OTel ingest/candidate mining (Phase 4), no pairwise/bootstrap
-stats (Phase 5), no server/auth (library-first). Each has a named phase, not a vague "later".
+No UI, no built-in LLM judge prompts (the judge seam, calibration gate AND gate wiring all
+exist — walks 144–146; bring your own judge callable, EvalOps never imports a provider SDK),
+no OTel ingest/candidate mining (Phase 4), no pairwise/bootstrap stats (Phase 5), no
+server/auth (library-first). Each has a named phase, not a vague "later".

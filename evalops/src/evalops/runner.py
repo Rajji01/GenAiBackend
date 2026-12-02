@@ -54,18 +54,31 @@ def run_dataset(
     task: Callable[[Any], Any],
     task_name: str,
     scorer_names: list[str],
+    judge: Callable[[Any, Any], Any] | None = None,
+    judge_name: str | None = None,
 ) -> tuple[RunSummary, list[CaseOutcome]]:
+    """`judge` is an optional extra scorer `judge(case_input, output) -> bool`,
+    recorded as `judge:<name>`. A judge may SCORE any run; it may GATE only
+    through a stored passing calibration — that check lives in the gate command,
+    not here."""
     scorers = resolve_scorers(scorer_names)
+    if judge is not None and not judge_name:
+        raise ValueError("judge_name is required when a judge is provided")
+    judge_key = f"judge:{judge_name}" if judge is not None else None
+
     cases = session.execute(
         select(Case).where(Case.dataset_id == dataset_row.id).order_by(Case.id)
     ).scalars().all()
 
-    run = Run(dataset_id=dataset_row.id, task_name=task_name, scorers_json=json.dumps(scorer_names))
+    recorded_scorers = scorer_names + ([judge_key] if judge_key else [])
+    run = Run(dataset_id=dataset_row.id, task_name=task_name, scorers_json=json.dumps(recorded_scorers))
     session.add(run)
     session.flush()
 
     outcomes: list[CaseOutcome] = []
     sums: dict[str, float] = {n: 0.0 for n in scorers}
+    if judge_key:
+        sums[judge_key] = 0.0
     passed_count = 0
     errored_count = 0
 
@@ -105,6 +118,30 @@ def run_dataset(
                         reasons.append(f"{name}: {s.reason}")
                 min_score = s.value if min_score is None else min(min_score, s.value)
 
+        if error is None and judge is not None:
+            try:
+                verdict = judge(case_input, output)
+            except Exception as exc:  # judge explosion = errored case, same as a scorer
+                error = f"judge:{judge_name}:{type(exc).__name__}"
+                case_passed = False
+                min_score = None
+                reasons.append(f"{judge_key}: {exc}")
+            else:
+                if not isinstance(verdict, bool):
+                    # "yes" would be silently truthy = fake data (same rule as calibration)
+                    error = f"judge:{judge_name}:non_bool:{type(verdict).__name__}"
+                    case_passed = False
+                    min_score = None
+                    reasons.append(f"{judge_key}: returned {type(verdict).__name__}, not bool")
+                else:
+                    value = 1.0 if verdict else 0.0
+                    scores[judge_key] = {"value": value, "passed": verdict, "reason": ""}
+                    sums[judge_key] += value
+                    if not verdict:
+                        case_passed = False
+                        reasons.append(f"{judge_key}: judge rejected")
+                    min_score = value if min_score is None else min(min_score, value)
+
         if error is not None:
             errored_count += 1
         elif case_passed:
@@ -125,7 +162,7 @@ def run_dataset(
 
     total = len(cases)
     # errored cases stay in every denominator: a crashed eval proves nothing (fail-closed)
-    means = {n: (sums[n] / total if total else 0.0) for n in scorers}
+    means = {n: (sums[n] / total if total else 0.0) for n in sums}
     summary = RunSummary(
         run_id=run.id,
         dataset_name=dataset_row.name,

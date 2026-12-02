@@ -21,7 +21,8 @@ def canonical_checksum(dataset: DatasetIn) -> str:
 
 
 def load_file(path: str | Path) -> DatasetIn:
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    # utf-8-sig: a BOM'd golden set (Windows editors/PowerShell) must register, not crash
+    raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     return DatasetIn.model_validate(raw)
 
 

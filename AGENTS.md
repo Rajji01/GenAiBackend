@@ -106,8 +106,15 @@ bool` via the task seam (**EvalOps never imports a provider SDK**); `run_calibra
 `calibration_verdict` fail-closed (ANY judge error → refuse) + additive
 `judge_calibrations` table (refusals stored too — audit trail) + CLI `evalops judge
 calibrate` (exit 1 = CANNOT GATE) / `judge list`; suite **34/34**; live drill: 6 labels,
-agreement 1.000 → still CANNOT GATE exit 1. Next: judge-metric wiring into `evalops gate`
-(only behind a stored CAN-GATE calibration), then P4 ingest/mining, P5 stats, P6 UI.
+agreement 1.000 → still CANNOT GATE exit 1. **Walk 146 = P3 CLOSED: judge in the gate,
+behind calibration only** — runner `--judge` = optional `judge:<name>` scorer (scoring =
+observation, free for all); gate config `"judge": {name, spec}` → `evalops gate` checks the
+LATEST stored calibration BEFORE the task runs (missing/CANNOT-GATE → exit 1, zero spend —
+test proves task never executed; latest-wins = lost calibration loses power). Suite
+**40/40**; full loop live-drilled (2 refusals → calibrate 35 → `mean.judge:...` check →
+GATE: PASS; `judge list` = audit trail). Live catch shipped: PowerShell BOM'd JSON killed
+`json.loads` → all 3 JSON reads now `utf-8-sig`, BOM test pinned. Next: P4 ingest/candidate
+mining, P5 pairwise/bootstrap stats, P6 UI, P7 PyPI.
 
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 

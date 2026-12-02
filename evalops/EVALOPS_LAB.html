@@ -104,6 +104,7 @@
   <a href="#w143">Walk 143 · Action + retrieval golden</a>
   <a href="#w144">Walk 144 · Calibration math (P3 neev)</a>
   <a href="#w145">Walk 145 · Judge seam + calibrate CLI</a>
+  <a href="#w146">Walk 146 · Judge gate me — calibration ke piche</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -409,6 +410,31 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Judge interface me LLM SDK kyun nahi?</p><p>Seam callable hai: EvalOps sirf bool maangta hai, kaise aaya usse matlab nahi. Isse (a) core stdlib+sqlalchemy hi rehta hai (supply-chain/install surface chhota), (b) har provider — ya deterministic regex judge — same calibration machinery se guzarta hai, (c) tests me judge ek lambda hai, zero mocking frameworks.</p></div>
   <div class="qa"><p class="q">Q2. Judge 100 me se 1 label pe error kare to usko skip karke 99 pe calibrate kyun nahi?</p><p>Verdict fail-closed hai: error wali labels agreement se excluded hain (fake agree/disagree nahi), par EK bhi error poora verdict refuse karta hai. Kyunki production me wo judge unhi "phatne wale" inputs pe bhi releases grade karega — jo input class usse todti hai wahi shayad sabse risky hai. Pehle judge fix karo, phir number lo.</p></div>
   <div class="qa"><p class="q">Q3. Refused calibration store karne ka kya fayda?</p><p>Audit trail: jab koi pooche "judge ko gating power kab mili", <code>evalops judge list</code> poori history dikhata hai — pehle 3 CANNOT-GATE (thin labels, low agreement), phir CAN GATE. Ye process ka proof hai ki judge ko power EARN karni padi — wedge #2 ka receipts-level evidence.</p></div>
+</div>
+
+<!-- ============ WALK 146 ============ -->
+<div class="card" id="w146">
+  <h2>Walk 146 — Judge GATE me ghusa, par sirf calibration ke piche <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · <code>runner.py</code> + <code>gate</code> wiring + BOM fix · suite 34 → <strong>40/40 green</strong></p>
+
+  <p><strong>Easy way:</strong> ab wedge #2 END-TO-END hai. Runner me judge ek optional extra scorer hai (<code>judge:&lt;name&gt;</code> score, mean me aata hai, floor dekhta hai) — <strong>scoring = observation, koi bhi judge kabhi bhi score kar sakta hai.</strong> Par gate config me <code>"judge": {name, spec}</code> daalo to <code>evalops gate</code> pehle DB me us naam ki <strong>LATEST calibration</strong> dekhta hai: nahi mili ya CANNOT-GATE → <strong>task chalne se PEHLE hi FAIL exit 1</strong> (resolve-before-spend — ek bhi LLM call kharch hone se pehle refuse). Latest hi kyun: rubric/model badla, nayi calibration fail hui → purani pass wali power wapas nahi dila sakti.</p>
+
+  <table>
+    <tr><th>Drill step (live run)</th><th>Result</th><th>Matlab</th></tr>
+    <tr><td>1. gate, judge uncalibrated</td><td><code>GATE: FAIL</code> exit 1, task kabhi nahi chala (test me marker-file proof)</td><td>bina number ke judge ko power NAHI — aur paisa bhi nahi jala</td></tr>
+    <tr><td>2. calibrate, 6 labels</td><td>agreement 1.000 phir bhi CANNOT GATE</td><td>perfect score ≠ evidence</td></tr>
+    <tr><td>3. gate dobara</td><td>FAIL — "latest calibration says CANNOT GATE"</td><td>refused calibration bhi DB me boli</td></tr>
+    <tr><td>4. calibrate, 35 labels</td><td>CAN GATE exit 0</td><td>power EARN hui</td></tr>
+    <tr><td>5. gate</td><td><code>mean.judge:demo-judge=1.000</code> check, <strong>GATE: PASS exit 0</strong></td><td>judge ab release rok/khol sakta hai</td></tr>
+    <tr><td>6. <code>judge list</code></td><td>2 refusals + 1 pass, newest first</td><td>audit trail: "power kab aur kaise mili" queryable hai</td></tr>
+  </table>
+
+  <p><strong>Live catch (real bug, shipped fix):</strong> PowerShell 5.1 ka <code>Out-File utf8</code> JSON me <strong>BOM</strong> likhta hai aur <code>json.loads</code> usper crash — drill isi pe gira. Fix product me gaya, drill-hack me nahi: EvalOps ki TEENO JSON reads (gate config / dataset / labels) ab <code>utf-8-sig</code> (plain UTF-8 bhi same decode hota hai) + BOM'd-file test pinned. Windows customer BOM'd golden dega hi — "works on my machine" class ka bug din 1 pe mara.</p>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Calibration check gate me hai, runner me kyun nahi?</p><p>Kyunki rule POWER ke baare me hai, measurement ke nahi. <code>evalops run --judge</code> se score dekhna harmless observation hai — wahi to calibration ke LIYE data banata hai. Block sirf wahan jahan judge release rok/khol sakta hai: gate. Ek hi mechanism do jagah lagao to log observation wala bhi band kar dete hain aur judge kabhi mature hi nahi hota.</p></div>
+  <div class="qa"><p class="q">Q2. Latest calibration hi kyun, koi bhi passing kyun nahi?</p><p>Judge ek moving target hai — prompt edit, model upgrade, rubric change sab uska behavior badalte hain. Agar "kabhi bhi pass hua tha" kaafi hota to 6 mahine purana pass aaj ke bigde judge ko power deta. Latest row = current truth; fir se pass karna = re-earn.</p></div>
+  <div class="qa"><p class="q">Q3. Uncalibrated-judge refusal task se PEHLE kyun aata hai?</p><p>Resolve-before-spend house pattern (unknown-scorer check ka hi bhai): gate CI me chalta hai, task me asli LLM calls ho sakte hain. Config hi illegal hai to pehla paisa kharch hone se pehle mar jao — test me task ek marker file likhta hai aur assert hai ki file bani hi nahi.</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>

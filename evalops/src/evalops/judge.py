@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from evalops.calibration import (
     MIN_AGREEMENT_DEFAULT,
@@ -46,7 +48,7 @@ class LabelsIn(BaseModel):
 
 
 def load_labels(path: str | Path) -> LabelsIn:
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))  # BOM-tolerant (Windows tooling)
     return LabelsIn.model_validate(raw)
 
 
@@ -102,3 +104,16 @@ def calibration_verdict(
         detail = ", ".join(f"{k}x{v}" for k, v in sorted(result.errors.items()))
         return False, f"judge errored on {failed}/{result.total} labels ({detail}) - fix the judge before trusting it"
     return can_gate(result.report, min_labels=min_labels, min_agreement=min_agreement)
+
+
+def latest_calibration(session: Session, judge_name: str):
+    """The LATEST calibration decides, not any historical pass: a judge that
+    lost calibration after a rubric/model change must lose gating power with it."""
+    from evalops.db import JudgeCalibration  # local import: db depends on nothing here
+
+    return session.execute(
+        select(JudgeCalibration)
+        .where(JudgeCalibration.judge_name == judge_name)
+        .order_by(JudgeCalibration.id.desc())
+        .limit(1)
+    ).scalars().first()
