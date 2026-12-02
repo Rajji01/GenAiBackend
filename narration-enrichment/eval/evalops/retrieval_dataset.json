@@ -1,0 +1,9 @@
+{
+  "name": "narration-retrieval-lexical",
+  "cases": [
+    {"key": "refund-query", "input": {"query": "how long does a refund take after approval"}, "expected": "refund-policy"},
+    {"key": "dispute-query", "input": {"query": "raise a card dispute with the transaction reference"}, "expected": "card-dispute"},
+    {"key": "upi-query", "input": {"query": "UPI payment declined daily limit"}, "expected": "upi-limits"},
+    {"key": "kyc-query", "input": {"query": "which documents are needed for KYC PAN"}, "expected": "kyc-docs", "meta": {"note": "lexical half only - dense/hybrid golden is quota-priced and stays in run_eval_retrieval.py (release gate, not commit gate)"}}
+  ]
+}

@@ -101,6 +101,7 @@
   <a href="#w140">Walk 140 · Design freeze</a>
   <a href="#w141">Walk 141 · Core engine + gate</a>
   <a href="#w142">Walk 142 · Dogfood: P-I gated</a>
+  <a href="#w143">Walk 143 · Action + retrieval golden</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -307,6 +308,29 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Dogfood ke liye PII/merchant hi kyun, LLM wale surfaces kyun nahi?</p><p>CI zero-secret hai (P8 ka two-gate rule): deterministic cheezein commits gate karti hain, priced evals releases. PII/merchant pure functions hain — free, deterministic, fir bhi REAL quality surfaces (compliance + identity). LLM-judge gates Phase 3 me calibration ke baad aayenge.</p></div>
   <div class="qa"><p class="q">Q2. Expected values live run se derive karna cheating nahi hai?</p><p>Nahi — golden pin ka matlab hi hai "aaj ka verified behavior lock karo." Cheating tab hoti jab galat/aspirational value likh kar test ko adjust karte. Pin + meta-note = drift visible; drift sahi ho to golden update ek REVIEWED decision banta hai.</p></div>
   <div class="qa"><p class="q">Q3. narration-ci ke paths me evalops/** kyun add kiya?</p><p>Gate steps EvalOps engine PE chalte hain — engine badla to wo gates re-prove hone chahiye jo wo power karta hai. Warna broken engine agle narration push tak chupa rehta (silent dependency = walk-39 ka stale-lock class bug, CI level pe).</p></div>
+</div>
+
+<!-- ============ WALK 143 ============ -->
+<div class="card" id="w143">
+  <h2>Walk 143 — Phase 2 close: GitHub Action + retrieval golden <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · files: <code>evalops/action.yml</code> (composite Action) · <code>eval/evalops/retrieval_dataset.json</code> + gate · narration CI me 3rd gate step (Action ke through)</p>
+
+  <p><strong>Easy way:</strong> do cheezein — (1) <strong>GitHub Action wrapper</strong>: ab koi bhi repo ek step me gate laga sakta hai (<code>uses: ./evalops</code> + config path). Deliberately CLI ke upar thin wrapper — CLI contract hai, Action convenience. (2) <strong>Teesra golden: lexical retrieval</strong> — shipped BM25 (tokenizer, idf floor, ranking) ek fixed mini-corpus pe pinned; tokenizer me koi bhi "harmless" change ab release pe dikhega.</p>
+
+  <table>
+    <tr><th>Piece</th><th>Decision</th><th>Kyun</th></tr>
+    <tr><td>Action, PyPI mode</td><td>evalops-path khali + PyPI publish pending → <strong>exit 1 with clear error</strong></td><td>jo gate chal hi nahi paya wo PASS nahi ho sakta — fail-closed Action level pe bhi</td></tr>
+    <tr><td>CI me mix</td><td>2 gates direct CLI (proven) + 3rd via Action</td><td>Action ka apna dogfood, proven baseline ko risk kiye bina</td></tr>
+    <tr><td>Retrieval golden</td><td>sirf lexical (BM25) half, 4 cases</td><td>dense/hybrid quota kha jaata hai — wo release-gate (run_eval_retrieval) me hi rahega; commit-gate FREE hona chahiye (P8 two-gate rule)</td></tr>
+    <tr><td>Gibberish query case</td><td>deliberately NAHI pinned</td><td>all-zero scores pe max() ka first-index tie-break arbitrary semantics hai — arbitrary cheez golden nahi banti</td></tr>
+  </table>
+
+  <p><strong>Live:</strong> retrieval gate <span class="good">PASS exit 0</span> (4/4). Action YAML-parsed; uska pehla GREEN RUN push ke baad hi dikhega — <span class="warn">authored ≠ executed, honest flag</span> (walk-37 wala rule).</p>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Action me "not published yet" pe exit 1 kyun, skip kyun nahi?</p><p>CI me skip = silent pass. Gate ka poora value "red = stop" hai; jo step configure hi galat hai usko bhi RED hona chahiye, warna team sochegi ki quality check ho gaya.</p></div>
+  <div class="qa"><p class="q">Q2. BM25 golden kya REGRESSION pakdega, example?</p><p>Tokenizer ka alnum rule badla (e.g. hyphen split), idf floor hata (common-term negative signal wapas), ya k1/b defaults tune kiye — teeno me ranking shift ho sakti hai aur "UPI payment declined daily limit" galat doc pe ja sakta hai → gate FAIL, exit 1, merge blocked.</p></div>
+  <div class="qa"><p class="q">Q3. Composite Action vs Docker/JS Action — ye kyun?</p><p>Composite = zero build, zero runtime dep, steps transparent (reviewer ko wahi CLI dikhti hai jo local me chalti hai). Docker Action cold-start + image maintenance laata; JS Action me logic duplicate hota. Thin wrapper = CLI single source of truth.</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>

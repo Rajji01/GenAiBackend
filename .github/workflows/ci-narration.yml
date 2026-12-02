@@ -55,3 +55,12 @@ jobs:
 
       - name: EvalOps gate — merchant canonicalization golden
         run: uv run --project ../evalops evalops --db "sqlite+pysqlite:///:memory:" gate --config eval/evalops/gate_merchant.json
+
+      # Third gate runs VIA the composite Action (walk 143) — the Action's own
+      # dogfood. The two direct-CLI steps above stay as the proven baseline.
+      - name: EvalOps gate — lexical retrieval golden (via Action)
+        uses: ./evalops
+        with:
+          config: eval/evalops/gate_retrieval.json
+          working-directory: narration-enrichment
+          evalops-path: ../evalops

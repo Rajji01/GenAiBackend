@@ -94,8 +94,10 @@ narration platform is EvalOps' first customer** — `narration-enrichment/eval/e
 `ci-narration.yml` now runs 2 fail-closed `evalops gate` steps (`uv run --project ../evalops`,
 zero coupling/secrets/LLM calls) + watches `evalops/**`; new `ci-evalops.yml` (17 tests +
 EvalOps gates itself). Live-drilled: real gates PASS exit 0, regression sim → FAIL exit 1.
-Next: P2 close (GitHub Action wrapper, retrieval golden); then P3 judges+calibration, P4
-ingest/mining, P5 stats, P6 UI.
+**Walk 143 = Phase 2 CLOSED:** composite GitHub Action (`evalops/action.yml`, fail-closed
+even when misconfigured) + third golden (lexical retrieval — BM25 behavior pinned, 4 cases,
+live PASS; gibberish tie-break deliberately unpinned) + narration CI's 3rd gate runs VIA the
+Action (its own dogfood). Next: P3 judges+calibration, P4 ingest/mining, P5 stats, P6 UI.
 
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 

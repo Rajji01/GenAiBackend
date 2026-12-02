@@ -1,0 +1,45 @@
+# EvalOps Gate — composite GitHub Action (P-IV walk 143).
+# The blueprint's primary surface: "block the release on evidence" as ONE step
+# in any workflow. Deliberately a thin wrapper over the CLI — the CLI is the
+# contract, the Action is convenience (and stays 20 lines honest).
+#
+# Monorepo usage (today):
+#   - uses: ./evalops
+#     with:
+#       config: eval/evalops/gate_pii.json
+#       working-directory: narration-enrichment
+#       evalops-path: ../evalops
+#
+# External usage (after the PyPI publish, Phase 7):
+#   - uses: Rajji01/GenAiBackend/evalops@main
+#     with: { config: gate.json }
+name: "EvalOps Gate"
+description: "Run an eval dataset against your task and block the release on breach (fail-closed, exit 1)."
+inputs:
+  config:
+    description: "Path to the gate config JSON (dataset, task, scorers, thresholds, per_case_floor)."
+    required: true
+  working-directory:
+    description: "Directory to run the gate from (paths in the config resolve against it)."
+    required: false
+    default: "."
+  evalops-path:
+    description: "Path to the evalops project (monorepo mode). Empty = install from PyPI (not published yet — fails with a clear message, never silently passes)."
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - name: Install uv
+      uses: astral-sh/setup-uv@v5
+
+    - name: EvalOps gate (fail-closed)
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        if [ -n "${{ inputs.evalops-path }}" ]; then
+          uv run --project "${{ inputs.evalops-path }}" evalops --db "sqlite+pysqlite:///:memory:" gate --config "${{ inputs.config }}"
+        else
+          echo "::error::evalops is not on PyPI yet (Phase 7) - pass evalops-path for monorepo use. A gate that cannot run must FAIL, not pass."
+          exit 1
+        fi

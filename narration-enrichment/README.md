@@ -100,6 +100,10 @@ uv run --project ../evalops evalops --db "sqlite+pysqlite:///:memory:" gate --co
   incident; includes a clean-passthrough case (over-redaction is also a regression).
 - **Merchant canonicalization golden** (5 cases) — identity drift silently
   corrupts every insights feed (walk-9's merge invariant, now release-gated).
+- **Lexical retrieval golden** (4 cases, walk 143) — the shipped BM25's
+  tokenizer/idf-floor/ranking pinned on a fixed mini-corpus; runs in CI via the
+  EvalOps GitHub Action (`uses: ./evalops`). The dense/hybrid half stays
+  quota-priced in `run_eval_retrieval.py` (release gate, not commit gate).
 
 Expected values were derived from shipped behavior and pinned (see the
 trailing-space note in `pii_dataset.json` — honesty beats cosmetics). Zero

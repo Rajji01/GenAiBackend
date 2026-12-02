@@ -24,6 +24,16 @@ uv run evalops gate --config examples/gate.json   # exit 0 = release allowed
 uv run evalops history
 ```
 
+## GitHub Action (one step in any workflow)
+
+```yaml
+- uses: ./evalops            # external repos: Rajji01/GenAiBackend/evalops@main (post-publish)
+  with:
+    config: eval/evalops/gate_pii.json
+    working-directory: narration-enrichment
+    evalops-path: ../evalops # monorepo mode; omit after the PyPI publish
+```
+
 ## Build log
 
 - **Walk 140 (2026-12-02)** — Phase 0 design freeze (`P-IV_DESIGN.md`): 8 frozen decisions
@@ -51,6 +61,15 @@ uv run evalops history
   17 tests + dogfood #0 (EvalOps gates itself on the smoke example). **Live-drilled:** both
   real gates PASS exit 0; a scratch regression sim → "GATE: FAIL (release blocked)" exit 1
   with a readable expected-vs-got reason.
+
+- **Walk 143 (2026-12-02)** — Phase 2 CLOSED: **composite GitHub Action** (`action.yml` —
+  gate as one workflow step; monorepo mode via `evalops-path`, PyPI mode fails loudly until
+  the Phase 7 publish: a gate that cannot run must FAIL, not pass) + **third golden: lexical
+  retrieval** (shipped BM25's tokenizer/idf-floor/ranking pinned on a fixed mini-corpus,
+  4 cases live-derived; gibberish-query tie-break deliberately NOT pinned — arbitrary
+  semantics don't belong in a golden). Narration CI's third gate runs VIA the Action (its own
+  dogfood); the two direct-CLI gates stay as the proven baseline. Action YAML-parsed;
+  authored ≠ executed — first green run lands on the next push.
 
 ## What it deliberately does not do yet
 
