@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EvalOps Lab</title>
+<style>
+  :root {
+    --bg: #0f1222;
+    --panel: #171b31;
+    --panel2: #1d2240;
+    --ink: #e8eaf6;
+    --ink-soft: #a7adce;
+    --accent: #7c8cff;
+    --accent2: #4ade80;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --line: #2b3157;
+    --code-bg: #10142a;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f5fb;
+      --panel: #ffffff;
+      --panel2: #eef0fa;
+      --ink: #1d2140;
+      --ink-soft: #5a6185;
+      --accent: #4f5fd6;
+      --accent2: #15803d;
+      --warn: #b45309;
+      --bad: #b91c1c;
+      --line: #d9dcf0;
+      --code-bg: #eceefb;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", system-ui, sans-serif; line-height: 1.6;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 80px; }
+  header { padding: 28px 0 10px; border-bottom: 2px solid var(--accent); margin-bottom: 20px; }
+  header h1 { margin: 0 0 6px; font-size: 1.9rem; }
+  header h1 span { color: var(--accent); }
+  .tagline { color: var(--ink-soft); margin: 0; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 28px; }
+  nav a {
+    text-decoration: none; color: var(--accent); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-size: .85rem;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 20px 22px; margin-bottom: 26px;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 1.25rem; color: var(--accent); }
+  .card .meta { color: var(--ink-soft); font-size: .82rem; margin-bottom: 14px; }
+  .pill { display: inline-block; font-size: .72rem; border-radius: 999px; padding: 2px 10px; margin-left: 8px; vertical-align: middle; }
+  .pill.ship { background: rgba(74,222,128,.15); color: var(--accent2); border: 1px solid var(--accent2); }
+  .pill.doc { background: rgba(124,140,255,.15); color: var(--accent); border: 1px solid var(--accent); }
+  h3 { font-size: 1rem; margin: 18px 0 8px; }
+  p { margin: 8px 0; }
+  code { background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: .86em; }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; overflow-x: auto; font-size: .82rem; line-height: 1.5;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: .88rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--accent); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  .good { color: var(--accent2); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .note {
+    border-left: 3px solid var(--accent); background: var(--panel2);
+    padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 14px 0; font-size: .9rem;
+  }
+  .qa { border: 1px dashed var(--line); border-radius: 10px; padding: 12px 16px; margin: 10px 0; background: var(--panel2); }
+  .qa .q { font-weight: 600; color: var(--warn); }
+  figure { margin: 18px 0; text-align: center; }
+  figcaption { color: var(--ink-soft); font-size: .8rem; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; }
+  svg text { font-family: "Segoe UI", system-ui, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel2); stroke: var(--accent); stroke-width: 1.5; rx: 8; }
+  svg .boxg { fill: var(--panel2); stroke: var(--accent2); stroke-width: 1.5; }
+  svg .boxr { fill: var(--panel2); stroke: var(--bad); stroke-width: 1.5; }
+  svg .arrow { stroke: var(--ink-soft); stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+  svg .lbl { font-size: 12px; }
+  svg .small { font-size: 10px; fill: var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>EvalOps <span>Lab</span></h1>
+  <p class="tagline">P-IV build notes — har walk ka easy-Hinglish card, diagram ke saath. Blueprint: <code>BLUEPRINT.md</code> · Visual pitch: <code>EVALOPS_BLUEPRINT.html</code> · Design freeze: <code>P-IV_DESIGN.md</code></p>
+</header>
+
+<nav>
+  <a href="#big-picture">Big picture</a>
+  <a href="#w140">Walk 140 · Design freeze</a>
+  <a href="#w141">Walk 141 · Core engine + gate</a>
+</nav>
+
+<!-- ============ BIG PICTURE ============ -->
+<div class="card" id="big-picture">
+  <h2>Big picture — EvalOps kya bana rahe hain?</h2>
+  <p class="meta">Ek baar padh le, fir har walk ka card isi frame me baithega.</p>
+  <p><strong>One-liner:</strong> jo platform releases ko <em>evidence</em> se BLOCK karta hai. Langfuse <em>watch</em> karta hai, Braintrust <em>experiment</em> karta hai — <strong>EvalOps GATE karta hai.</strong></p>
+  <p>Loop simple hai: tera LLM app production me galti karta hai → wo galti ek <strong>eval case</strong> ban jaati hai → agla release us case ke saamne khada hota hai → score girा to <strong>CI me release ruk jaata hai (exit 1)</strong>. Koi dashboard dekhna yaad rakhne ki zaroorat nahi — gate khud rokta hai.</p>
+
+  <figure>
+    <svg viewBox="0 0 900 180" role="img" aria-label="EvalOps closed loop">
+      <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#8a90b8"/></marker></defs>
+      <rect class="box" x="10" y="60" width="150" height="56" rx="8"/>
+      <text class="lbl" x="85" y="83" text-anchor="middle">Prod app</text>
+      <text class="small" x="85" y="100" text-anchor="middle">failures / thumbs-down</text>
+      <rect class="box" x="210" y="60" width="150" height="56" rx="8"/>
+      <text class="lbl" x="285" y="83" text-anchor="middle">Candidate queue</text>
+      <text class="small" x="285" y="100" text-anchor="middle">mined cases (P4)</text>
+      <rect class="box" x="410" y="60" width="150" height="56" rx="8"/>
+      <text class="lbl" x="485" y="83" text-anchor="middle">Dataset registry</text>
+      <text class="small" x="485" y="100" text-anchor="middle">versioned, checksummed ✅</text>
+      <rect class="box" x="610" y="60" width="130" height="56" rx="8"/>
+      <text class="lbl" x="675" y="83" text-anchor="middle">Runner</text>
+      <text class="small" x="675" y="100" text-anchor="middle">task × scorers ✅</text>
+      <rect class="boxg" x="790" y="60" width="100" height="56" rx="8"/>
+      <text class="lbl" x="840" y="83" text-anchor="middle">GATE</text>
+      <text class="small" x="840" y="100" text-anchor="middle">exit 0 / 1 ✅</text>
+      <path class="arrow" d="M160,88 L205,88"/>
+      <path class="arrow" d="M360,88 L405,88"/>
+      <path class="arrow" d="M560,88 L605,88"/>
+      <path class="arrow" d="M740,88 L785,88"/>
+      <path class="arrow" d="M840,120 C840,165 300,170 90,120" stroke-dasharray="5,4"/>
+      <text class="small" x="465" y="158" text-anchor="middle">gate FAIL → fix → naya release usi cases se judge hota hai (the loop)</text>
+    </svg>
+    <figcaption>Fig 1 — the closed loop. ✅ wale boxes Phase 1 me ban gaye; candidate mining Phase 4 me aayega.</figcaption>
+  </figure>
+
+  <h3>Phase plan (short)</h3>
+  <table>
+    <tr><th>Phase</th><th>Kya</th><th>Status</th></tr>
+    <tr><td>P0</td><td>Design freeze (<code>P-IV_DESIGN.md</code>)</td><td class="good">DONE · walk 140</td></tr>
+    <tr><td>P1</td><td>Core engine: registry + runner + scorers + <strong>gate</strong> + CLI</td><td class="good">DONE · walk 141</td></tr>
+    <tr><td>P2</td><td>Dogfood: narration platform ka CI EvalOps se gate hoga + GitHub Action</td><td>next</td></tr>
+    <tr><td>P3</td><td>LLM judges + calibration (judge bina human-agreement number ke gate nahi kar sakta)</td><td>—</td></tr>
+    <tr><td>P4</td><td>Ingest + close-the-loop candidate mining</td><td>—</td></tr>
+    <tr><td>P5</td><td>Statistical honesty: pairwise, bootstrap CIs</td><td>—</td></tr>
+    <tr><td>P6–P7</td><td>UI, server multi-user, public/PyPI</td><td>—</td></tr>
+  </table>
+</div>
+
+<!-- ============ WALK 140 ============ -->
+<div class="card" id="w140">
+  <h2>Walk 140 — Phase 0: design freeze <span class="pill doc">DESIGN</span></h2>
+  <p class="meta">2026-12-02 · file: <code>P-IV_DESIGN.md</code> · commit: design-paper-first house pattern</p>
+  <p><strong>Easy way:</strong> code likhne se pehle 8 decisions FREEZE kiye, taaki Phase 1–7 me koi bhi walk inko dobara na soche. Sabse important chaar:</p>
+  <table>
+    <tr><th>Decision</th><th>Matlab (easy)</th><th>Kyun</th></tr>
+    <tr><td>Pure metrics core</td><td><code>metrics.py</code> me sirf stdlib — koi LangChain, koi provider SDK nahi</td><td>metrics hi product hai; customer ek file vendor kar sake</td></tr>
+    <tr><td>Checksum = dataset identity</td><td>same JSON dubara register → same version; ek case edit → NAYA version</td><td>purane runs hamesha unhi exact cases ko point karte rahen jo unhone grade kiye</td></tr>
+    <tr><td>Error = result, crash nahi</td><td>ek case phata to row me <code>error</code> likha, run chalta raha</td><td>500-case suite me 1 poison case = zero evidence? Nahi — evidence + work item</td></tr>
+    <tr><td>Gate = fail-closed</td><td>typo'd metric, errored case, floor breach — sab FAIL</td><td>jo gate chupke pass ho jaaye uska red bhi koi nahi maanta</td></tr>
+  </table>
+  <div class="note"><strong>Provenance day-1 se:</strong> har case par <code>authored | mined</code> column abhi se hai, jabki Phase 1 sirf <code>authored</code> likhta hai. Kyun? Kyunki schema incentive design hai — close-the-loop wedge (prod se mined cases) retrofit nahi, first-class citizen hoga.</div>
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Mutable dataset kyun nahi — edit karke wahi version kyun nahi rakha?</p><p>Kyunki historical run fir unfalsifiable ho jaata — "v3 pe 0.92 aaya tha" ka matlab hi khatam agar v3 ke cases baad me badle. Checksum version = score hamesha apne exact cases ke saath locked.</p></div>
+  <div class="qa"><p class="q">Q2. Fail-open vs fail-closed gate — kab kya?</p><p>Rate limiter jaisa abuse-guard fail-OPEN ho sakta hai (Redis down ≠ locked door). Release gate ULTA hai: uska poora value hi "red = stop" hai; unknown metric pass ho gaya to log red ignore karna seekh jaate hain.</p></div>
+  <div class="qa"><p class="q">Q3. Design freeze ka actual fayda kya hua?</p><p>Phase 1 ke har module ne ek frozen decision ko implement kiya — runner ne #4, gate ne #5, datasets ne #2. Koi walk-time debate nahi; review me har line ka "kyun" design paper me pointed hai.</p></div>
+</div>
+
+<!-- ============ WALK 141 ============ -->
+<div class="card" id="w141">
+  <h2>Walk 141 — Phase 1: core engine + fail-closed gate <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · <code>src/evalops/</code> = metrics · schemas · db · datasets · runner · gate · cli · <strong>17/17 tests green (first run)</strong> + CLI live-drilled</p>
+
+  <p><strong>Easy way:</strong> aaj EvalOps ek installable Python package ban gaya jo teen kaam karta hai — (1) golden set <em>register</em> karo, (2) apne task function ko us par <em>run</em> karo, (3) thresholds ke against <em>gate</em> karo. Teeno ek hi SQLite file me history rakhte hain; <code>EVALOPS_DATABASE_URL</code> env se wahi code Postgres pe chalta hai.</p>
+
+  <figure>
+    <svg viewBox="0 0 900 330" role="img" aria-label="run pipeline flow">
+      <defs><marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#8a90b8"/></marker></defs>
+      <rect class="box" x="20" y="20" width="190" height="54" rx="8"/>
+      <text class="lbl" x="115" y="43" text-anchor="middle">dataset.json</text>
+      <text class="small" x="115" y="60" text-anchor="middle">cases: key, input, expected</text>
+      <rect class="box" x="280" y="20" width="220" height="54" rx="8"/>
+      <text class="lbl" x="390" y="43" text-anchor="middle">register (checksum)</text>
+      <text class="small" x="390" y="60" text-anchor="middle">same content = same version</text>
+      <rect class="box" x="570" y="20" width="180" height="54" rx="8"/>
+      <text class="lbl" x="660" y="43" text-anchor="middle">runner</text>
+      <text class="small" x="660" y="60" text-anchor="middle">har case pe loop</text>
+      <path class="arrow" d="M210,47 L275,47" marker-end="url(#arr2)"/>
+      <path class="arrow" d="M500,47 L565,47" marker-end="url(#arr2)"/>
+
+      <rect class="box" x="480" y="120" width="160" height="50" rx="8"/>
+      <text class="lbl" x="560" y="141" text-anchor="middle">task(input)</text>
+      <text class="small" x="560" y="158" text-anchor="middle">TERA function/LLM</text>
+      <rect class="boxr" x="700" y="120" width="180" height="50" rx="8"/>
+      <text class="lbl" x="790" y="141" text-anchor="middle">exception?</text>
+      <text class="small" x="790" y="158" text-anchor="middle">error = RESULT, crash nahi</text>
+      <rect class="box" x="480" y="205" width="160" height="50" rx="8"/>
+      <text class="lbl" x="560" y="226" text-anchor="middle">scorers</text>
+      <text class="small" x="560" y="243" text-anchor="middle">exact · contains · regex</text>
+      <path class="arrow" d="M660,74 L580,118" marker-end="url(#arr2)"/>
+      <path class="arrow" d="M640,145 L695,145" marker-end="url(#arr2)" stroke-dasharray="4,4"/>
+      <path class="arrow" d="M560,170 L560,200" marker-end="url(#arr2)"/>
+
+      <rect class="box" x="140" y="205" width="250" height="50" rx="8"/>
+      <text class="lbl" x="265" y="226" text-anchor="middle">results rows + run summary</text>
+      <text class="small" x="265" y="243" text-anchor="middle">scores, passed, latency_ms, error → SQLite</text>
+      <path class="arrow" d="M478,230 L395,230" marker-end="url(#arr2)"/>
+      <path class="arrow" d="M790,170 C790,230 480,275 330,258" marker-end="url(#arr2)" stroke-dasharray="4,4"/>
+
+      <rect class="boxg" x="140" y="285" width="250" height="38" rx="8"/>
+      <text class="lbl" x="265" y="309" text-anchor="middle">gate: thresholds + floor → exit 0 / 1</text>
+      <path class="arrow" d="M265,255 L265,281" marker-end="url(#arr2)"/>
+    </svg>
+    <figcaption>Fig 2 — run pipeline. Dashed path = exploding case bhi result ban kar store hota hai (degrade-not-fail).</figcaption>
+  </figure>
+
+  <h3>CLI — jo tu abhi chala sakta hai (sab FREE, koi LLM call nahi)</h3>
+  <pre>cd evalops
+uv run evalops run examples/smoke_dataset.json --task examples/demo_task.py:classify
+uv run evalops gate --config examples/gate.json     # exit 0 = release ja sakta hai
+uv run evalops history</pre>
+
+  <h3>Live-drill proof (real output, cherry-pick nahi)</h3>
+  <table>
+    <tr><th>Drill</th><th>Result</th></tr>
+    <tr><td><code>evalops run</code> smoke dataset</td><td class="good">4/4 pass, per-case table + means print hue</td></tr>
+    <tr><td><code>evalops gate</code> sahi config</td><td class="good">GATE: PASS, exit 0</td></tr>
+    <tr><td>gate me typo'd metric (<code>mean.faithfulnes</code>)</td><td class="bad">GATE: FAIL (release blocked), exit 1 — fail-closed LIVE proven</td></tr>
+    <tr><td>3× run ke baad <code>history</code></td><td class="good">teeno runs dataset v1 pe — checksum idempotency live dikhi</td></tr>
+  </table>
+
+  <h3>Gate ka decision table (ye hi product hai)</h3>
+  <table>
+    <tr><th>Situation</th><th>Mean-only gate (competitors)</th><th>EvalOps gate</th></tr>
+    <tr><td>Threshold me metric ka naam typo</td><td class="warn">chupke pass</td><td class="bad">FAIL — "metric not present (fail-closed)"</td></tr>
+    <tr><td>1 case crash, baaki ache</td><td class="warn">mean me ginti hi nahi, pass</td><td class="bad">FAIL — crashed eval proves nothing</td></tr>
+    <tr><td>Mean 0.85 clear, par 1 case 0.2</td><td class="warn">pass (mean ne catastrophe laundering kar di)</td><td class="bad">FAIL — per_case_floor breach</td></tr>
+    <tr><td>Sab thresholds + floor clear</td><td>pass</td><td class="good">PASS, exit 0</td></tr>
+  </table>
+
+  <div class="note"><strong>Ek design beat jo interview me bolna:</strong> <code>min_score = None</code> jab case errored ho — <em>fake 0.0 nahi</em>. "Judge nahi kar paaye" aur "zero score mila" alag cheezein hain (narration ke None-never-fake-0.0 rule ka yahan reuse). Error alag counter me hai, score se nahi mila.</div>
+
+  <h3>Scorers v1</h3>
+  <table>
+    <tr><th>Naam</th><th>Kya check</th><th>Note</th></tr>
+    <tr><td><code>exact</code></td><td>output == expected</td><td>dict output canonical JSON ban kar compare hota hai</td></tr>
+    <tr><td><code>contains</code> / <code>icontains</code></td><td>substring (case-sensitive / insensitive)</td><td>citations/ids check karne ke liye</td></tr>
+    <tr><td><code>regex</code></td><td>pattern search</td><td>formats (order #123, dates) ke liye</td></tr>
+  </table>
+  <p class="meta">LLM judges yahan deliberately NAHI hain — wo Phase 3 me calibration machinery ke saath aayenge (bina human-agreement number ke judge gate nahi kar sakta — walk-10 rule, ab product rule).</p>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Runner ek exploding case pe kya karta hai aur kyun?</p><p>Error class result row me record hota hai (<code>error="RuntimeError"</code>), <code>passed=False</code>, run continue. Fail-closed accounting: errored case pass_rate ke denominator me rehta hai aur gate use breach maanta hai — "crash ho gaya isliye count nahi kiya" hi wo loophole hai jisse bad releases nikalte hain.</p></div>
+  <div class="qa"><p class="q">Q2. Unknown scorer naam pe kab error aata hai?</p><p>Task ke PEHLE — <code>resolve_scorers</code> pehli line hai. Ek typo ke liye 500 LLM calls spend karna (aur fir grade na kar paana) spend-before-validate anti-pattern hai; narration ke batch door ka wahi rule yahan hai.</p></div>
+  <div class="qa"><p class="q">Q3. SQLite in-memory tests me StaticPool kyun?</p><p><code>sqlite:///:memory:</code> me har naya connection APNA alag DB banata hai — StaticPool ek hi connection share karata hai taaki saare sessions ek DB dekhein. Narration ne yahi bug P1 me live pakda tha; yahan pehle se laga diya.</p></div>
+</div>
+
+<p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>
+</div>
+</body>
+</html>

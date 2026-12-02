@@ -79,6 +79,18 @@ These have been established across many sessions. Break them and the user will c
 
 ## 4. Current state (as of 2026-10-04)
 
+### EvalOps (GOAL P-IV) — CURRENT FOCUS, BUILD STARTED 2026-12-02
+
+`evalops/` — the standalone eval platform (GOAL.md P-IV, Rajat's explicit focus + go).
+Blueprint (`BLUEPRINT.md` + visual `EVALOPS_BLUEPRINT.html`) → **Walk 140** Phase 0 design
+freeze (`P-IV_DESIGN.md`: pure metrics core, checksum-versioned datasets, error=result,
+fail-closed gate, provenance day-1) → **Walk 141** Phase 1 core engine SHIPPED
+(`src/evalops/`: scorers/registry/runner/gate/CLI — **17/17 tests green, CLI live-drilled
+incl. fail-closed gate exit 1**). Notes discipline (Rajat 2026-12-02): every P-IV walk ships
+its Hinglish card + diagram in **`EVALOPS_LAB.html`** (interview Qs bhi wahin — one file).
+Own uv project: `cd evalops && uv run pytest`. Next: Phase 2 dogfood (narration CI gated by
+`evalops gate`) + GitHub Action; then P3 judges+calibration, P4 ingest/mining, P5 stats, P6 UI.
+
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 
 - **Week 1** — inventory-service ✅ **DONE + committed + pushed** (`0b97be5`).

@@ -1,0 +1,147 @@
+"""CLI: register / run / gate / history. Gate speaks in exit codes (0 pass / 1 breach)
+because CI reads exit codes, not prose."""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any, Callable
+
+from sqlalchemy import select
+
+from evalops import datasets as ds
+from evalops.db import Dataset, Run, get_engine, session_scope
+from evalops.gate import evaluate
+from evalops.runner import run_dataset
+
+
+def load_task(spec: str) -> Callable[[Any], Any]:
+    """'pkg.mod:fn' or 'path/to/file.py:fn'."""
+    if ":" not in spec:
+        raise SystemExit(f"task must be 'module:function' or 'file.py:function', got {spec!r}")
+    target, fn_name = spec.rsplit(":", 1)
+    if target.endswith(".py") or "/" in target or "\\" in target:
+        path = Path(target)
+        module_spec = importlib.util.spec_from_file_location(path.stem, path)
+        if module_spec is None or module_spec.loader is None:
+            raise SystemExit(f"cannot load task file: {target}")
+        module = importlib.util.module_from_spec(module_spec)
+        module_spec.loader.exec_module(module)
+    else:
+        sys.path.insert(0, os.getcwd())
+        module = importlib.import_module(target)
+    try:
+        return getattr(module, fn_name)
+    except AttributeError:
+        raise SystemExit(f"{target} has no function {fn_name!r}") from None
+
+
+def _register_and_run(engine, dataset_path: str, task_spec: str, scorers: list[str]):
+    task = load_task(task_spec)
+    dataset_in = ds.load_file(dataset_path)
+    with session_scope(engine) as session:
+        row, created = ds.register(session, dataset_in)
+        summary, outcomes = run_dataset(session, row, task, task_spec, scorers)
+        session.flush()
+        return row, created, summary, outcomes
+
+
+def _print_run(summary, outcomes) -> None:
+    print(f"\nrun #{summary.run_id}  dataset={summary.dataset_name} v{summary.dataset_version}  task={summary.task_name}")
+    print(f"{'case':<28} {'status':<8} {'min':<6} detail")
+    print("-" * 72)
+    for oc in outcomes:
+        status = "ERROR" if oc.error else ("pass" if oc.passed else "FAIL")
+        min_s = "-" if oc.min_score is None else f"{oc.min_score:.2f}"
+        detail = oc.error or (oc.reasons[0] if oc.reasons else "")
+        print(f"{oc.key:<28} {status:<8} {min_s:<6} {detail[:60]}")
+    print("-" * 72)
+    means = "  ".join(f"mean.{k}={v:.3f}" for k, v in summary.means.items())
+    print(f"total={summary.total}  passed={summary.passed}  errored={summary.errored}  "
+          f"pass_rate={summary.pass_rate:.3f}  {means}")
+
+
+def cmd_register(args) -> int:
+    engine = get_engine(args.db)
+    dataset_in = ds.load_file(args.dataset)
+    with session_scope(engine) as session:
+        row, created = ds.register(session, dataset_in)
+        print(f"{'registered' if created else 'already registered'}: "
+              f"{row.name} v{row.version}  checksum={row.checksum[:12]}  cases={len(dataset_in.cases)}")
+    return 0
+
+
+def cmd_run(args) -> int:
+    engine = get_engine(args.db)
+    _, _, summary, outcomes = _register_and_run(engine, args.dataset, args.task, args.scorer)
+    _print_run(summary, outcomes)
+    return 0
+
+
+def cmd_gate(args) -> int:
+    config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    engine = get_engine(args.db)
+    _, _, summary, outcomes = _register_and_run(
+        engine, config["dataset"], config["task"], config.get("scorers", ["exact"])
+    )
+    _print_run(summary, outcomes)
+    verdict = evaluate(summary, outcomes, config.get("thresholds", {}), config.get("per_case_floor"))
+    print("\nGATE CHECKS")
+    for c in verdict.checks:
+        actual = "missing" if c.actual is None else f"{c.actual:.3f}"
+        mark = "ok  " if c.ok else "FAIL"
+        print(f"  [{mark}] {c.name:<20} threshold={c.threshold:<8} actual={actual}  {c.detail}")
+    print(f"\nGATE: {'PASS' if verdict.passed else 'FAIL (release blocked)'}")
+    return 0 if verdict.passed else 1
+
+
+def cmd_history(args) -> int:
+    engine = get_engine(args.db)
+    with session_scope(engine) as session:
+        rows = session.execute(
+            select(Run, Dataset).join(Dataset, Run.dataset_id == Dataset.id).order_by(Run.id.desc()).limit(args.limit)
+        ).all()
+        print(f"{'run':<6} {'dataset':<24} {'ver':<5} {'task':<30} summary")
+        for run, dataset in rows:
+            print(f"{run.id:<6} {dataset.name:<24} {dataset.version:<5} {run.task_name[:28]:<30} {run.summary_json or '-'}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="evalops", description="EvalOps - evals that gate releases")
+    parser.add_argument("--db", default=None, help="database URL (default: sqlite:///evalops.db or EVALOPS_DATABASE_URL)")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("register", help="register a dataset (checksum-idempotent)")
+    p.add_argument("dataset")
+    p.set_defaults(fn=cmd_register)
+
+    p = sub.add_parser("run", help="run a task over a dataset with scorers")
+    p.add_argument("dataset")
+    p.add_argument("--task", required=True, help="module:function or file.py:function")
+    p.add_argument("--scorer", action="append", default=None, help="repeatable; default: exact")
+    p.set_defaults(fn=cmd_run)
+
+    p = sub.add_parser("gate", help="run + fail-closed threshold check (exit 1 on breach)")
+    p.add_argument("--config", required=True, help="gate config JSON")
+    p.set_defaults(fn=cmd_gate)
+
+    p = sub.add_parser("history", help="recent runs")
+    p.add_argument("--limit", type=int, default=10)
+    p.set_defaults(fn=cmd_history)
+
+    args = parser.parse_args(argv)
+    if getattr(args, "scorer", None) is not None and not args.scorer:
+        args.scorer = None
+    if hasattr(args, "scorer") and args.scorer is None:
+        args.scorer = ["exact"]
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

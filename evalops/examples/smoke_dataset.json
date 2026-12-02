@@ -1,0 +1,9 @@
+{
+  "name": "smoke-classifier",
+  "cases": [
+    {"key": "food-swiggy", "input": {"narration": "UPI-SWIGGY BANGALORE 482910"}, "expected": "food"},
+    {"key": "food-zomato", "input": {"narration": "POS ZOMATO LTD GURGAON"}, "expected": "food"},
+    {"key": "transport-uber", "input": {"narration": "UBER *TRIP HELP.UBER.COM"}, "expected": "transport"},
+    {"key": "other-rent", "input": {"narration": "NEFT RENT DECEMBER FLAT 4B"}, "expected": "other"}
+  ]
+}

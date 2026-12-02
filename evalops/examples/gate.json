@@ -1,0 +1,7 @@
+{
+  "dataset": "examples/smoke_dataset.json",
+  "task": "examples/demo_task.py:classify",
+  "scorers": ["exact"],
+  "thresholds": {"pass_rate": 1.0, "mean.exact": 1.0},
+  "per_case_floor": 0.5
+}
