@@ -13,10 +13,12 @@ name: narration-ci
 on:
   push:
     branches: [main]
-    paths: ["narration-enrichment/**", ".github/workflows/ci-narration.yml"]
+    # evalops/** included since walk 142: the gate steps below run ON the
+    # EvalOps engine — an engine change must re-prove the gates it powers.
+    paths: ["narration-enrichment/**", "evalops/**", ".github/workflows/ci-narration.yml"]
   pull_request:
     branches: [main]
-    paths: ["narration-enrichment/**", ".github/workflows/ci-narration.yml"]
+    paths: ["narration-enrichment/**", "evalops/**", ".github/workflows/ci-narration.yml"]
 
 jobs:
   tests:
@@ -44,3 +46,12 @@ jobs:
 
       - name: Test suite (no network, no key, no Docker)
         run: uv run pytest -q
+
+      # P-IV dogfood (walk 142): EvalOps gates this platform's pure quality
+      # surfaces. Fail-closed — a PII-redaction or merchant-identity drift
+      # blocks the merge with exit 1. Free: both tasks are stdlib-pure.
+      - name: EvalOps gate — PII redaction golden
+        run: uv run --project ../evalops evalops --db "sqlite+pysqlite:///:memory:" gate --config eval/evalops/gate_pii.json
+
+      - name: EvalOps gate — merchant canonicalization golden
+        run: uv run --project ../evalops evalops --db "sqlite+pysqlite:///:memory:" gate --config eval/evalops/gate_merchant.json

@@ -1,0 +1,11 @@
+{
+  "name": "narration-pii-redaction",
+  "cases": [
+    {"key": "card-grouped", "input": {"narration": "POS 4111 1111 1111 1111 AMAZON PAY"}, "expected": "POS [REDACTED_CARD]AMAZON PAY", "meta": {"note": "trailing-space eaten by the card pattern - pinned shipped behavior; a 'fix' must show up here"}},
+    {"key": "upi-vpa", "input": {"narration": "UPI-rajat.test@okhdfcbank SWIGGY ORDER"}, "expected": "[REDACTED_UPI] SWIGGY ORDER"},
+    {"key": "account-number", "input": {"narration": "NEFT A/C 123456789012 RENT DEC"}, "expected": "NEFT A/C [REDACTED_ACCT] RENT DEC"},
+    {"key": "phone", "input": {"narration": "call 9876543210 refund pending"}, "expected": "call [REDACTED_PHONE] refund pending"},
+    {"key": "email", "input": {"narration": "contact billing@merchant-example.com for invoice"}, "expected": "contact [REDACTED_EMAIL] for invoice"},
+    {"key": "clean-passthrough", "input": {"narration": "PLAIN UBER TRIP NO PII HERE"}, "expected": "PLAIN UBER TRIP NO PII HERE", "meta": {"note": "redaction must not mangle clean text - over-redaction is also a regression"}}
+  ]
+}

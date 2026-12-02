@@ -1,0 +1,10 @@
+{
+  "name": "narration-merchant-canon",
+  "cases": [
+    {"key": "plain", "input": {"merchant": "Swiggy"}, "expected": "swiggy"},
+    {"key": "legal-suffix", "input": {"merchant": "SWIGGY Ltd."}, "expected": "swiggy", "meta": {"note": "same canonical key as 'plain' - the walk-9 merge invariant"}},
+    {"key": "multi-suffix-punct", "input": {"merchant": "Amazon Pay (India) Pvt. Ltd."}, "expected": "amazon pay india"},
+    {"key": "only-a-suffix", "input": {"merchant": "Co."}, "expected": "co", "meta": {"note": "suffix-only name must NOT canonicalize to empty - the fallback rule"}},
+    {"key": "domain-style", "input": {"merchant": "NETFLIX.COM"}, "expected": "netflix com"}
+  ]
+}

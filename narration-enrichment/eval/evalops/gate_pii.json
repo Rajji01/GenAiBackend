@@ -1,0 +1,7 @@
+{
+  "dataset": "eval/evalops/pii_dataset.json",
+  "task": "eval/evalops/bridge.py:pii_task",
+  "scorers": ["exact"],
+  "thresholds": {"pass_rate": 1.0, "mean.exact": 1.0},
+  "per_case_floor": 1.0
+}

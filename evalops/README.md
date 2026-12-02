@@ -41,6 +41,17 @@ uv run evalops history
   metric → "GATE: FAIL (release blocked)" exit 1, history shows 3 runs all on dataset v1
   (checksum idempotency observed live).
 
+- **Walk 142 (2026-12-02)** — Phase 2 dogfood STARTED: **the narration platform (P-I) is now
+  gated by EvalOps in its own CI.** `narration-enrichment/eval/evalops/` = bridge (stdlib-pure
+  tasks: `pii_task`, `merchant_task`) + 2 golden datasets (expected values DERIVED from shipped
+  behavior, not guessed — incl. the honest `[REDACTED_CARD]AMAZON PAY` trailing-space pin) +
+  2 gate configs (pass_rate 1.0, per_case_floor 1.0). `ci-narration.yml` gained 2 gate steps
+  (`uv run --project ../evalops` — zero install coupling, zero secrets, zero LLM calls) and
+  watches `evalops/**` (engine change must re-prove the gates it powers). New `ci-evalops.yml`:
+  17 tests + dogfood #0 (EvalOps gates itself on the smoke example). **Live-drilled:** both
+  real gates PASS exit 0; a scratch regression sim → "GATE: FAIL (release blocked)" exit 1
+  with a readable expected-vs-got reason.
+
 ## What it deliberately does not do yet
 
 No UI, no LLM judges (Phase 3 — calibration first), no OTel ingest/candidate mining (Phase 4),

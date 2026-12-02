@@ -1,0 +1,43 @@
+# P-IV (walk 142) — EvalOps' own correctness gate.
+#
+# Same zero-secret posture as the other workflows: no API key, no network,
+# no Docker (in-memory SQLite). Last step is dogfood #0: EvalOps gates
+# ITSELF with its own `evalops gate` on the smoke example — the product's
+# pitch, run on the product, every push.
+name: evalops-ci
+
+on:
+  push:
+    branches: [main]
+    paths: ["evalops/**", ".github/workflows/ci-evalops.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["evalops/**", ".github/workflows/ci-evalops.yml"]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evalops
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: evalops/uv.lock
+
+      - name: Sync (locked)
+        run: uv sync --locked
+
+      - name: Test suite
+        run: uv run pytest -q
+
+      - name: Dogfood gate (EvalOps gates itself, exit 1 on breach)
+        run: uv run evalops --db "sqlite+pysqlite:///:memory:" gate --config examples/gate.json

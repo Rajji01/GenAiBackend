@@ -100,6 +100,7 @@
   <a href="#big-picture">Big picture</a>
   <a href="#w140">Walk 140 · Design freeze</a>
   <a href="#w141">Walk 141 · Core engine + gate</a>
+  <a href="#w142">Walk 142 · Dogfood: P-I gated</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -142,7 +143,7 @@
     <tr><th>Phase</th><th>Kya</th><th>Status</th></tr>
     <tr><td>P0</td><td>Design freeze (<code>P-IV_DESIGN.md</code>)</td><td class="good">DONE · walk 140</td></tr>
     <tr><td>P1</td><td>Core engine: registry + runner + scorers + <strong>gate</strong> + CLI</td><td class="good">DONE · walk 141</td></tr>
-    <tr><td>P2</td><td>Dogfood: narration platform ka CI EvalOps se gate hoga + GitHub Action</td><td>next</td></tr>
+    <tr><td>P2</td><td>Dogfood: narration platform ka CI EvalOps se gate hoga + GitHub Action</td><td class="good">STARTED · walk 142 (2 gates LIVE in narration CI)</td></tr>
     <tr><td>P3</td><td>LLM judges + calibration (judge bina human-agreement number ke gate nahi kar sakta)</td><td>—</td></tr>
     <tr><td>P4</td><td>Ingest + close-the-loop candidate mining</td><td>—</td></tr>
     <tr><td>P5</td><td>Statistical honesty: pairwise, bootstrap CIs</td><td>—</td></tr>
@@ -256,6 +257,56 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Runner ek exploding case pe kya karta hai aur kyun?</p><p>Error class result row me record hota hai (<code>error="RuntimeError"</code>), <code>passed=False</code>, run continue. Fail-closed accounting: errored case pass_rate ke denominator me rehta hai aur gate use breach maanta hai — "crash ho gaya isliye count nahi kiya" hi wo loophole hai jisse bad releases nikalte hain.</p></div>
   <div class="qa"><p class="q">Q2. Unknown scorer naam pe kab error aata hai?</p><p>Task ke PEHLE — <code>resolve_scorers</code> pehli line hai. Ek typo ke liye 500 LLM calls spend karna (aur fir grade na kar paana) spend-before-validate anti-pattern hai; narration ke batch door ka wahi rule yahan hai.</p></div>
   <div class="qa"><p class="q">Q3. SQLite in-memory tests me StaticPool kyun?</p><p><code>sqlite:///:memory:</code> me har naya connection APNA alag DB banata hai — StaticPool ek hi connection share karata hai taaki saare sessions ek DB dekhein. Narration ne yahi bug P1 me live pakda tha; yahan pehle se laga diya.</p></div>
+</div>
+
+<!-- ============ WALK 142 ============ -->
+<div class="card" id="w142">
+  <h2>Walk 142 — Phase 2: dogfood — P-I ab EvalOps se GATED hai <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · files: <code>narration-enrichment/eval/evalops/</code> (bridge + 2 datasets + 2 gate configs) · <code>ci-narration.yml</code> +2 gate steps · naya <code>ci-evalops.yml</code></p>
+
+  <p><strong>Easy way:</strong> blueprint ka promise tha "narration platform EvalOps ka pehla customer banega." Aaj ban gaya. Narration ke do <em>pure</em> quality surfaces — PII redaction (compliance!) aur merchant canonicalization (insights ki identity) — ab EvalOps datasets hain, aur <strong>har push pe narration CI me <code>evalops gate</code> chalta hai</strong>. In surfaces me koi bhi behavior drift = <span class="bad">GATE: FAIL (release blocked), exit 1</span> = merge ruk gaya.</p>
+
+  <figure>
+    <svg viewBox="0 0 900 200" role="img" aria-label="dogfood gate flow">
+      <defs><marker id="arr3" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#8a90b8"/></marker></defs>
+      <rect class="box" x="15" y="20" width="200" height="62" rx="8"/>
+      <text class="lbl" x="115" y="45" text-anchor="middle">git push (narration)</text>
+      <text class="small" x="115" y="63" text-anchor="middle">koi bhi change: pii.py, merchant_norm…</text>
+      <rect class="box" x="275" y="20" width="190" height="62" rx="8"/>
+      <text class="lbl" x="370" y="45" text-anchor="middle">narration CI</text>
+      <text class="small" x="370" y="63" text-anchor="middle">556 tests (contract)</text>
+      <rect class="boxg" x="525" y="20" width="210" height="62" rx="8"/>
+      <text class="lbl" x="630" y="45" text-anchor="middle">evalops gate ×2</text>
+      <text class="small" x="630" y="63" text-anchor="middle">PII golden · merchant golden</text>
+      <path class="arrow" d="M215,51 L270,51" marker-end="url(#arr3)"/>
+      <path class="arrow" d="M465,51 L520,51" marker-end="url(#arr3)"/>
+      <rect class="boxg" x="790" y="8" width="95" height="40" rx="8"/>
+      <text class="lbl" x="837" y="33" text-anchor="middle">exit 0 ✅</text>
+      <rect class="boxr" x="790" y="66" width="95" height="40" rx="8"/>
+      <text class="lbl" x="837" y="91" text-anchor="middle">exit 1 ⛔</text>
+      <path class="arrow" d="M735,38 L785,28" marker-end="url(#arr3)"/>
+      <path class="arrow" d="M735,66 L785,84" marker-end="url(#arr3)"/>
+      <text class="small" x="450" y="130" text-anchor="middle">bridge trick: dono tasks stdlib-pure hain → gate EVALOPS ke env se chalta hai (uv run --project ../evalops),</text>
+      <text class="small" x="450" y="148" text-anchor="middle">narration venv me kuch install nahi — zero coupling, zero secrets, zero LLM calls</text>
+      <text class="small" x="450" y="178" text-anchor="middle">+ ci-evalops.yml: EvalOps khud ko bhi gate karta hai har push pe (dogfood #0)</text>
+    </svg>
+    <figcaption>Fig 3 — dogfood flow: P-I ka release ab evidence se block hota hai.</figcaption>
+  </figure>
+
+  <h3>Live drills (sab real runs, aaj)</h3>
+  <table>
+    <tr><th>Drill</th><th>Result</th></tr>
+    <tr><td>PII gate (6 cases, incl. clean-passthrough)</td><td class="good">GATE: PASS, exit 0</td></tr>
+    <tr><td>Merchant gate (5 cases, incl. suffix-only "Co.")</td><td class="good">GATE: PASS, exit 0</td></tr>
+    <tr><td>Regression sim (scratch dataset, expected me 1 char ka farak)</td><td class="bad">GATE: FAIL, exit 1 — reason table me "expected…, got…" readable</td></tr>
+  </table>
+
+  <div class="note"><strong>Golden-pin ka ek honest catch:</strong> card pattern trailing space kha jaata hai — <code>POS [REDACTED_CARD]AMAZON PAY</code> (space nahi). Expected values GUESS nahi kiye — shipped behavior se DERIVE karke pin kiye (meta note ke saath). Ab koi "cosmetic fix" bhi chupke se nahi ja sakta: gate dikhayega, aur fix deliberate ho to golden ko reviewed diff me update karo. <em>Yahi eval-driven change management hai.</em></div>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Dogfood ke liye PII/merchant hi kyun, LLM wale surfaces kyun nahi?</p><p>CI zero-secret hai (P8 ka two-gate rule): deterministic cheezein commits gate karti hain, priced evals releases. PII/merchant pure functions hain — free, deterministic, fir bhi REAL quality surfaces (compliance + identity). LLM-judge gates Phase 3 me calibration ke baad aayenge.</p></div>
+  <div class="qa"><p class="q">Q2. Expected values live run se derive karna cheating nahi hai?</p><p>Nahi — golden pin ka matlab hi hai "aaj ka verified behavior lock karo." Cheating tab hoti jab galat/aspirational value likh kar test ko adjust karte. Pin + meta-note = drift visible; drift sahi ho to golden update ek REVIEWED decision banta hai.</p></div>
+  <div class="qa"><p class="q">Q3. narration-ci ke paths me evalops/** kyun add kiya?</p><p>Gate steps EvalOps engine PE chalte hain — engine badla to wo gates re-prove hone chahiye jo wo power karta hai. Warna broken engine agle narration push tak chupa rehta (silent dependency = walk-39 ka stale-lock class bug, CI level pe).</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>

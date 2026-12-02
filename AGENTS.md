@@ -88,8 +88,14 @@ fail-closed gate, provenance day-1) → **Walk 141** Phase 1 core engine SHIPPED
 (`src/evalops/`: scorers/registry/runner/gate/CLI — **17/17 tests green, CLI live-drilled
 incl. fail-closed gate exit 1**). Notes discipline (Rajat 2026-12-02): every P-IV walk ships
 its Hinglish card + diagram in **`EVALOPS_LAB.html`** (interview Qs bhi wahin — one file).
-Own uv project: `cd evalops && uv run pytest`. Next: Phase 2 dogfood (narration CI gated by
-`evalops gate`) + GitHub Action; then P3 judges+calibration, P4 ingest/mining, P5 stats, P6 UI.
+Own uv project: `cd evalops && uv run pytest`. **Walk 142 = Phase 2 dogfood STARTED: the
+narration platform is EvalOps' first customer** — `narration-enrichment/eval/evalops/`
+(stdlib-pure bridge + PII/merchant golden datasets, expected values derived-not-guessed) and
+`ci-narration.yml` now runs 2 fail-closed `evalops gate` steps (`uv run --project ../evalops`,
+zero coupling/secrets/LLM calls) + watches `evalops/**`; new `ci-evalops.yml` (17 tests +
+EvalOps gates itself). Live-drilled: real gates PASS exit 0, regression sim → FAIL exit 1.
+Next: P2 close (GitHub Action wrapper, retrieval golden); then P3 judges+calibration, P4
+ingest/mining, P5 stats, P6 UI.
 
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 

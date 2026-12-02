@@ -85,6 +85,26 @@ defaults `SEMANTIC_CACHE_ENABLED=false` — the suite's constant mock embedding
 vectors would false-hit the semantic cache (any two texts look identical);
 `tests/test_semantic_cache.py` re-enables it and owns its vectors.
 
+## Gated by EvalOps (P-IV dogfood, walk 142) — FREE, runs in CI
+
+This platform is EvalOps' first customer: two pure quality surfaces are pinned
+as golden datasets under `eval/evalops/` and **every CI run executes
+`evalops gate` on them** (fail-closed, exit 1 blocks the merge):
+
+```bash
+uv run --project ../evalops evalops --db "sqlite+pysqlite:///:memory:" gate --config eval/evalops/gate_pii.json
+uv run --project ../evalops evalops --db "sqlite+pysqlite:///:memory:" gate --config eval/evalops/gate_merchant.json
+```
+
+- **PII redaction golden** (6 cases) — a redaction drift is a compliance
+  incident; includes a clean-passthrough case (over-redaction is also a regression).
+- **Merchant canonicalization golden** (5 cases) — identity drift silently
+  corrupts every insights feed (walk-9's merge invariant, now release-gated).
+
+Expected values were derived from shipped behavior and pinned (see the
+trailing-space note in `pii_dataset.json` — honesty beats cosmetics). Zero
+LLM calls, zero secrets: both tasks are stdlib-pure via `eval/evalops/bridge.py`.
+
 ## Evaluate (costs real API quota — run manually, not in CI)
 
 ```bash
