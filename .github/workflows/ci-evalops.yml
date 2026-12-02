@@ -40,4 +40,18 @@ jobs:
         run: uv run pytest -q
 
       - name: Dogfood gate (EvalOps gates itself, exit 1 on breach)
-        run: uv run evalops --db "sqlite+pysqlite:///:memory:" gate --config examples/gate.json
+        run: uv run evalops --db "sqlite:///ci.db" gate --config examples/gate.json
+
+      # walk 149/150: the thin UI, dogfooded - the gate run above lands in this report
+      - name: Build report artifact
+        run: uv run evalops --db "sqlite:///ci.db" report --out evalops_report.html
+
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: evalops-report
+          path: evalops/evalops_report.html
+
+      # walk 150: prove packageability every push (the publish itself is PUBLISH.md's runsheet)
+      - name: Build wheel + sdist
+        run: uv build

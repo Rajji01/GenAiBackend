@@ -131,9 +131,13 @@ stdlib, no JS) from the DB: datasets / runs / **judge calibrations with CAN-GATE
 (refusal audit trail rendered)** / pending candidates; named empty states ("no calibrations
 yet - judges cannot gate"); **every DB string html.escape()d** (mined candidates = prod
 inputs; hostile `<script>` dataset name test-pinned escaped — stored-XSS defused). Suite
-**60/60**; live-verified on the day's drill DBs. **P-IV status: P0–P6 ALL SHIPPED (walks
-140–149), 4 of 5 wedges in code.** Remaining: P7 PyPI publish = Rajat's account call
-(unlocks action.yml PyPI mode); ongoing = more dogfood goldens, docs polish.
+**60/60**; live-verified on the day's drill DBs. **Walk 150 = P7 PREPPED (publish =
+Rajat's):** LICENSE (MIT) + pyproject metadata + `evalops --version` + **`PUBLISH.md`
+runsheet** (step 0 = naming: PyPI `evalops` is TAKEN by TGSC v0.0.6, `evalops-gate` is
+free — live-checked via JSON API); `uv build` RUN locally (wheel+sdist clean); CI now
+dogfoods the report (file-DB gate → report artifact per push) + `uv build` step.
+**P-IV status: P0–P6 SHIPPED + P7 prepped, walks 140–150, 60 tests.** Remaining:
+Rajat's PUBLISH.md boxes (account/token/`uv publish`); then action.yml PyPI mode flips.
 
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 

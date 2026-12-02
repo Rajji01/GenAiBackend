@@ -108,6 +108,7 @@
   <a href="#w147">Walk 147 · P4: candidate mining — loop closed</a>
   <a href="#w148">Walk 148 · P5: pairwise + bootstrap CI</a>
   <a href="#w149">Walk 149 · P6: static report (thin UI)</a>
+  <a href="#w150">Walk 150 · P7 prep: publish-ready</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -532,6 +533,27 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Dashboard server kyun nahi banaya — ye to "UI phase" tha?</p><p>Scope honesty: live dashboard = auth + deploy + uptime + CORS + ek aur incident surface. Report ka JOB (kya chala, kya gate hua, kaun judge gate kar sakta hai, review me kya pada hai) ek static file 100% kar deti hai jo CI artifact ban ke har PR ke saath aati hai. Jab multi-user live view ka REAL trigger aayega (named: team concurrently reviewing candidates), tab server banega — §3-7.</p></div>
   <div class="qa"><p class="q">Q2. HTML escaping yahan security issue kaise hai — ye to internal tool hai?</p><p>Report shared hoti hai (CI artifact, PR comment, email) aur uska data UNTRUSTED pipelines se aata hai — mined candidates PROD INPUTS hain. Ek user ka transaction narration <code>&lt;script&gt;</code> carry kar sakta hai; bina escape wo reviewer ke browser me chalta. Stored-XSS ka classic shape, eval tool ke kapdo me. Isliye test me hostile dataset name pin hai.</p></div>
   <div class="qa"><p class="q">Q3. Empty-state text itna specific kyun ("judges cannot gate")?</p><p>Empty table ambiguous hoti hai — "data nahi hai" ya "feature use nahi hua"? Named empty state product rule TEACH karta hai: calibrations table khaali = tere judges me se KOI release gate nahi kar sakta, ye neutral fact nahi warning hai. UI ka har pixel ya to information de ya posture — decoration nahi.</p></div>
+</div>
+
+<!-- ============ WALK 150 ============ -->
+<div class="card" id="w150">
+  <h2>Walk 150 — Phase 7 prep: publish-ready, publish Rajat ka <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · LICENSE + pyproject metadata + <code>--version</code> + <code>PUBLISH.md</code> + CI report-artifact · suite <strong>60/60</strong>, <code>uv build</code> locally proven</p>
+
+  <p><strong>Easy way:</strong> PyPI publish account maangta hai (tera call), par uske pehle ka SAB autonomous tha — ab publish literally do commands hai. Is walk me: (1) <strong>LICENSE (MIT, tere naam)</strong> + pyproject full metadata (authors/keywords/classifiers/urls — PyPI page yahi se banta hai); (2) <code>evalops --version</code> (importlib.metadata se, vendored install pe "unknown" — crash kabhi nahi); (3) <strong><code>PUBLISH.md</code> runsheet</strong> (P8_DEPLOY pattern: ordered checkboxes, har step ka command + kyun); (4) CI me <strong>report artifact dogfood</strong> — dogfood gate ab file-DB pe chalta hai aur uske baad <code>evalops report</code> wahi DB padh ke HTML artifact banata hai jo har push pe upload hota hai (walk-149 ka UI apne hi CI me live) + <code>uv build</code> step (packageability har push pe proven).</p>
+
+  <table>
+    <tr><th>Finding / decision</th><th>Detail</th></tr>
+    <tr><td><strong>Naam TAKEN hai</strong> (live-checked, PyPI JSON API)</td><td><code>evalops</code> = v0.0.6 "TGSC" ka hai; <strong><code>evalops-gate</code> AVAILABLE (404)</strong>. Runsheet ka step 0 = naam decision (lean: dist <code>evalops-gate</code>, import <code>evalops</code> rahe — beautifulsoup4/bs4 pattern; collision caveat honestly likha hai)</td></tr>
+    <tr><td><code>uv build</code> locally run hua</td><td>wheel + sdist clean — "authored ≠ executed" me build-half ab EXECUTED hai, sirf publish-half tera</td></tr>
+    <tr><td>Token discipline runsheet me</td><td>first upload = account-scope token, project banne ke baad project-scoped se replace (least privilege); token kabhi commit nahi</td></tr>
+    <tr><td>Fresh-venv verify step</td><td>publish ke baad throwaway venv me <code>pip install</code> + <code>evalops --version</code> — fresh-clone discipline, package edition</td></tr>
+  </table>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Package ka naam taken nikla — dist-name alag, import-name same rakhna kab theek hai?</p><p>Jab import-name ecosystem me zyada phaila ho ya documentation uska use karti ho (beautifulsoup4 installs bs4). Risk ek hi hai: same import-name wala DOOSRA dist same venv me aa jaye to file collision. Yahan wo doosra package (TGSC ka evalops) obscure hai — risk accept, caveat documented. Jab risk real ho (common import name), import bhi rename karo.</p></div>
+  <div class="qa"><p class="q">Q2. CI me `uv build` har push pe kyun, jab publish manual hai?</p><p>Packageability REGRESS hoti hai — ek naya data file jo wheel me include nahi hua, ek import jo sdist me toot gaya. Build sasta hai (seconds) aur deterministic; usse commit gate me rakhna = publish-day pe koi surprise nahi. Two-gate rule ka hi shape: jo free aur deterministic hai wo har push pe chale.</p></div>
+  <div class="qa"><p class="q">Q3. `--version` me try/except kyun — itna defensive?</p><p><code>importlib.metadata.version("evalops")</code> tabhi kaam karta hai jab package INSTALLED ho. Koi src/ ko vendored copy karke chalaye to metadata nahi milta aur PackageNotFoundError poora CLI maar deta — ek cosmetic string ke liye. "unknown" print karna walk-79 (/ops/version) ka hi rule: missing stamp VISIBLE rahe, guess ya crash na ho.</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>

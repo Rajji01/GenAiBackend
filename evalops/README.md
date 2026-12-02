@@ -12,6 +12,7 @@ fail-closed, exit 1 in CI.
 | `EVALOPS_BLUEPRINT.html` | The visual pitch (4 diagrams) — open in a browser |
 | `P-IV_DESIGN.md` | Phase 0 design freeze: data model, gate semantics, CLI contract |
 | `EVALOPS_LAB.html` | **Build notes per walk** — easy cards, flow diagrams, tables, interview Qs |
+| `PUBLISH.md` | Phase 7 runsheet — the PyPI publish checklist ([Rajat]'s boxes) |
 
 ## Quickstart (zero LLM calls, zero credentials)
 
@@ -148,6 +149,17 @@ uv run evalops history
   in eval-tool clothes (test pins a `<script>` dataset name as escaped-never-markup).
   Suite 56 → **60/60**. Live-verified against the day's drill DBs (calibration trail +
   5-run history rendered).
+
+- **Walk 150 (2026-12-02)** — **Phase 7 prep: publish-ready; the publish itself is
+  [Rajat]'s** (`PUBLISH.md` runsheet, P8_DEPLOY pattern). LICENSE (MIT) + full pyproject
+  metadata (authors/keywords/classifiers/urls) + `evalops --version` (never-crash:
+  "unknown" when vendored). **Live finding (PyPI JSON API): the name `evalops` is TAKEN
+  (v0.0.6, "TGSC"); `evalops-gate` is available** — the runsheet leads with that naming
+  decision. `uv build` run locally: wheel + sdist clean (the build half of
+  authored-≠-executed is now EXECUTED; only the upload needs an account). CI: the dogfood
+  gate now runs on a file DB, `evalops report` renders THAT run and uploads it as a
+  per-push artifact (walk-149's UI dogfooded in its own CI), and `uv build` guards
+  packageability on every push. Suite **60/60**.
 
 ## What it deliberately does not do yet
 

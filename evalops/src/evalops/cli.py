@@ -352,6 +352,12 @@ def cmd_report(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalops", description="EvalOps - evals that gate releases")
+    try:
+        from importlib.metadata import version as _pkg_version
+        _version = _pkg_version("evalops")
+    except Exception:  # not installed (e.g. vendored) - never crash the CLI over a version string
+        _version = "unknown"
+    parser.add_argument("--version", action="version", version=f"evalops {_version}")
     parser.add_argument("--db", default=None, help="database URL (default: sqlite:///evalops.db or EVALOPS_DATABASE_URL)")
     sub = parser.add_subparsers(dest="command", required=True)
 
