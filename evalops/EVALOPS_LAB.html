@@ -105,6 +105,7 @@
   <a href="#w144">Walk 144 · Calibration math (P3 neev)</a>
   <a href="#w145">Walk 145 · Judge seam + calibrate CLI</a>
   <a href="#w146">Walk 146 · Judge gate me — calibration ke piche</a>
+  <a href="#w147">Walk 147 · P4: candidate mining — loop closed</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -435,6 +436,54 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Calibration check gate me hai, runner me kyun nahi?</p><p>Kyunki rule POWER ke baare me hai, measurement ke nahi. <code>evalops run --judge</code> se score dekhna harmless observation hai — wahi to calibration ke LIYE data banata hai. Block sirf wahan jahan judge release rok/khol sakta hai: gate. Ek hi mechanism do jagah lagao to log observation wala bhi band kar dete hain aur judge kabhi mature hi nahi hota.</p></div>
   <div class="qa"><p class="q">Q2. Latest calibration hi kyun, koi bhi passing kyun nahi?</p><p>Judge ek moving target hai — prompt edit, model upgrade, rubric change sab uska behavior badalte hain. Agar "kabhi bhi pass hua tha" kaafi hota to 6 mahine purana pass aaj ke bigde judge ko power deta. Latest row = current truth; fir se pass karna = re-earn.</p></div>
   <div class="qa"><p class="q">Q3. Uncalibrated-judge refusal task se PEHLE kyun aata hai?</p><p>Resolve-before-spend house pattern (unknown-scorer check ka hi bhai): gate CI me chalta hai, task me asli LLM calls ho sakte hain. Config hi illegal hai to pehla paisa kharch hone se pehle mar jao — test me task ek marker file likhta hai aur assert hai ki file bani hi nahi.</p></div>
+</div>
+
+<!-- ============ WALK 147 ============ -->
+<div class="card" id="w147">
+  <h2>Walk 147 — Phase 4: candidate mining — <em>Fig 1 ka loop ab REAL hai</em> <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · <code>src/evalops/mining.py</code> + <code>candidates</code> table + CLI (add/list/promote/reject/export) · suite 40 → <strong>48/48 green</strong></p>
+
+  <p><strong>Easy way:</strong> wedge #1 — "production failures become eval cases" — jo big-picture diagram me day 1 se tha, ab code hai. Prod failure <code>candidates add</code> se ek <strong>review queue</strong> me girta hai (input-checksum idempotent: wahi failure do baar aaye to ek baar queue hota). <strong>Automation PROPOSE karta hai, human DISPOSE karta hai</strong> — koi failure apne aap golden me nahi ghusta (warna ek flaky prod bug tera golden set pollute kar de). Human <code>promote</code> kare to case <code>provenance="mined"</code> ke saath dataset ke <strong>NAYE version</strong> me jaata hai (day-1 ka frozen column ab kaam par; promotion = edit = new version, purane runs apne exact cases pe pinned). <code>reject</code> bhi stored rehta hai — "humne dekha aur na bola" bhi evidence hai.</p>
+
+  <figure>
+    <svg viewBox="0 0 900 150" role="img" aria-label="Candidate mining pipeline">
+      <defs><marker id="arr147" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#8a90b8"/></marker></defs>
+      <rect class="box" x="10" y="45" width="140" height="56" rx="8"/>
+      <text class="lbl" x="80" y="68" text-anchor="middle">prod failure</text>
+      <text class="small" x="80" y="85" text-anchor="middle">candidates add</text>
+      <rect class="box" x="200" y="45" width="150" height="56" rx="8"/>
+      <text class="lbl" x="275" y="68" text-anchor="middle">review queue</text>
+      <text class="small" x="275" y="85" text-anchor="middle">pending (checksum-dedup)</text>
+      <rect class="box" x="400" y="45" width="160" height="56" rx="8"/>
+      <text class="lbl" x="480" y="68" text-anchor="middle">HUMAN promote</text>
+      <text class="small" x="480" y="85" text-anchor="middle">ya reject (stored)</text>
+      <rect class="box" x="610" y="45" width="130" height="56" rx="8"/>
+      <text class="lbl" x="675" y="68" text-anchor="middle">dataset v+1</text>
+      <text class="small" x="675" y="85" text-anchor="middle">provenance=mined</text>
+      <rect class="box" x="780" y="45" width="110" height="56" rx="8"/>
+      <text class="lbl" x="835" y="68" text-anchor="middle">export</text>
+      <text class="small" x="835" y="85" text-anchor="middle">→ repo → gate</text>
+      <line x1="150" y1="73" x2="200" y2="73" stroke="#8a90b8" stroke-width="1.5" marker-end="url(#arr147)"/>
+      <line x1="350" y1="73" x2="400" y2="73" stroke="#8a90b8" stroke-width="1.5" marker-end="url(#arr147)"/>
+      <line x1="560" y1="73" x2="610" y2="73" stroke="#8a90b8" stroke-width="1.5" marker-end="url(#arr147)"/>
+      <line x1="740" y1="73" x2="780" y2="73" stroke="#8a90b8" stroke-width="1.5" marker-end="url(#arr147)"/>
+    </svg>
+    <figcaption>Fig 5 — mining pipeline: failure → queue → human gate → new version → export → CI gate. Fig 1 ka promise, delivered.</figcaption>
+  </figure>
+
+  <table>
+    <tr><th>Live drill step (real run)</th><th>Result</th></tr>
+    <tr><td>1. register smoke golden</td><td>v1, 4 cases</td></tr>
+    <tr><td>2. prod failure queue: "PAYU rent payment" → prod bola "food" (user flagged)</td><td>candidate #1 pending, prod_output reviewer ke saamne</td></tr>
+    <tr><td>3. <code>promote 1 --expected '"other"'</code></td><td><strong>smoke-classifier v2</strong>, case <code>mined-1</code>, provenance=mined, meta me source+note+prod_output (story preserved)</td></tr>
+    <tr><td>4. <code>export</code> → file → gate config</td><td><strong>gate ne exported file ko v2 HI resolve kiya (v3 nahi)</strong> — export round-trip checksum-identical, live proven (test me bhi pinned: re-register = created False)</td></tr>
+    <tr><td>5. gate run</td><td>5/5 incl. mined-1, GATE: PASS exit 0 — agla release ab us prod failure ke saamne khada hota hai, hamesha</td></tr>
+  </table>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Mined case ko seedha dataset me kyun nahi daalte — queue kyun?</p><p>Kyunki golden set ki quality hi gate ki authority hai. Prod failure me aksar GALAT expected hota hai (user ka flag bhi galat ho sakta hai), duplicate noise hota hai, PII ho sakti hai. Human promotion = curation gate; expected value HUMAN decide karta hai, prod ka output sirf <code>meta.prod_output</code> me context ke liye jaata hai — kabhi auto-trusted nahi.</p></div>
+  <div class="qa"><p class="q">Q2. Promotion naya version kyun banata hai, v1 me case append kyun nahi?</p><p>Dataset identity = content checksum (frozen decision #2). v1 me append karo to v1 ke purane runs jhooth bolne lagte — "pass_rate 1.0 on v1" ab kis v1 ki baat hai? New version = purane runs apne exact cases pe forever pinned, aur naya run honestly v2 bolta hai. Append-only history, Flyway wali discipline datasets pe.</p></div>
+  <div class="qa"><p class="q">Q3. Export ki fidelity kaise PROVE hoti hai, claim nahi?</p><p>Checksum se: exported file ko wapas register karo to <code>created=False</code> aur WAHI version milta hai — kyunki identity content ka sha256 hai, byte-level drift turant naya version bana deta. Live drill me gate ne exported file ko khud v2 resolve kiya. "Trust me" nahi — same mechanism jo idempotency deta hai wahi fidelity ka proof hai.</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>

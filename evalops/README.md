@@ -18,7 +18,7 @@ fail-closed, exit 1 in CI.
 ```bash
 cd evalops
 uv sync
-uv run pytest -q                          # 40 passed
+uv run pytest -q                          # 48 passed
 uv run evalops run examples/smoke_dataset.json --task examples/demo_task.py:classify
 uv run evalops gate --config examples/gate.json   # exit 0 = release allowed
 uv run evalops history
@@ -107,9 +107,26 @@ uv run evalops history
   `Out-File utf8` writes a BOM and `json.loads` crashes on it — all three JSON reads
   (gate config / dataset / labels) now use `utf-8-sig`, BOM'd-file test pinned.
 
+- **Walk 147 (2026-12-02)** — **Phase 4: candidate mining — the closed loop is real.**
+  `mining.py` + `candidates` table + CLI: prod failures land in a **review queue**
+  (`candidates add`, input-checksum idempotent — the same failure reported twice queues
+  once); **automation proposes, a human disposes** — `promote <id> --dataset X --expected
+  <json>` turns a candidate into a `provenance="mined"` case in a **NEW dataset version**
+  (promotion = edit = new version; old runs stay pinned to their exact cases; the human
+  decides expected, prod's answer rides along only as `meta.prod_output` context);
+  `reject` keeps the row — "we saw it and said no" is evidence. `evalops export <name>`
+  writes a version back to golden-file JSON so it can be committed and gated in CI —
+  **round-trip fidelity checksum-PROVEN** (re-registering the export = created False,
+  same version; the live drill's gate resolved the exported file to v2 by itself).
+  Suite 40 → **48/48**. **Live drill, full loop:** "PAYU rent payment" misclassified in
+  prod → queued → promoted (expected `"other"`) → smoke-classifier v2 → export → gate
+  runs 5/5 incl. `mined-1` → PASS. Every future release now stands in front of that
+  production failure.
+
 ## What it deliberately does not do yet
 
 No UI, no built-in LLM judge prompts (the judge seam, calibration gate AND gate wiring all
 exist — walks 144–146; bring your own judge callable, EvalOps never imports a provider SDK),
-no OTel ingest/candidate mining (Phase 4), no pairwise/bootstrap stats (Phase 5), no
-server/auth (library-first). Each has a named phase, not a vague "later".
+no OTel/auto ingest (candidate mining is file/CLI-fed — walk 147; wiring a live failure feed
+into `candidates add` is the deployment's job, a named next rung), no pairwise/bootstrap
+stats (Phase 5), no server/auth (library-first). Each has a named phase, not a vague "later".

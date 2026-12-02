@@ -18,6 +18,7 @@ from evalops import datasets as ds
 from evalops.db import Dataset, JudgeCalibration, Run, get_engine, session_scope
 from evalops.gate import evaluate
 from evalops.judge import calibration_verdict, latest_calibration, load_labels, run_calibration
+from evalops.mining import add_candidates, export_dataset, load_candidates_file, promote, reject
 from evalops.runner import run_dataset
 
 
@@ -198,6 +199,69 @@ def cmd_judge_list(args) -> int:
     return 0
 
 
+def cmd_candidates_add(args) -> int:
+    batch = load_candidates_file(args.file)
+    engine = get_engine(args.db)
+    with session_scope(engine) as session:
+        added, skipped = add_candidates(session, batch)
+    print(f"candidates: added={added}  skipped_duplicates={skipped}  source={batch.source or '-'}")
+    return 0
+
+
+def cmd_candidates_list(args) -> int:
+    from evalops.db import Candidate
+
+    engine = get_engine(args.db)
+    with session_scope(engine) as session:
+        q = select(Candidate).order_by(Candidate.id.desc()).limit(args.limit)
+        if args.status:
+            q = select(Candidate).where(Candidate.status == args.status).order_by(Candidate.id.desc()).limit(args.limit)
+        rows = session.execute(q).scalars().all()
+        print(f"{'id':<4} {'status':<10} {'source':<20} {'input':<40} prod_output")
+        for r in rows:
+            print(f"{r.id:<4} {r.status:<10} {(r.source or '-')[:18]:<20} {r.input_json[:38]:<40} {(r.output_json or '-')[:30]}")
+    return 0
+
+
+def cmd_candidates_promote(args) -> int:
+    expected = None if args.expected is None else json.loads(args.expected)
+    engine = get_engine(args.db)
+    try:
+        with session_scope(engine) as session:
+            row, case_key = promote(session, args.id, args.dataset, expected=expected, key=args.key)
+            print(f"promoted candidate {args.id} -> {row.name} v{row.version} as case {case_key!r} (provenance=mined)")
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+    return 0
+
+
+def cmd_candidates_reject(args) -> int:
+    engine = get_engine(args.db)
+    try:
+        with session_scope(engine) as session:
+            reject(session, args.id, args.reason)
+            print(f"rejected candidate {args.id}")
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+    return 0
+
+
+def cmd_export(args) -> int:
+    engine = get_engine(args.db)
+    try:
+        with session_scope(engine) as session:
+            payload = export_dataset(session, args.name, args.version)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+    text = json.dumps(payload, indent=2, ensure_ascii=False)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+        print(f"exported {args.name} -> {args.out} ({len(payload['cases'])} cases)")
+    else:
+        print(text)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalops", description="EvalOps - evals that gate releases")
     parser.add_argument("--db", default=None, help="database URL (default: sqlite:///evalops.db or EVALOPS_DATABASE_URL)")
@@ -237,6 +301,36 @@ def main(argv: list[str] | None = None) -> int:
     p = judge_sub.add_parser("list", help="stored calibrations (refusals included - they are evidence)")
     p.add_argument("--limit", type=int, default=10)
     p.set_defaults(fn=cmd_judge_list)
+
+    cand = sub.add_parser("candidates", help="mined eval-case review queue (prod failures -> goldens, through a human)")
+    cand_sub = cand.add_subparsers(dest="candidates_command", required=True)
+
+    p = cand_sub.add_parser("add", help="queue candidates from a JSON file (checksum-idempotent)")
+    p.add_argument("file", help='{"source": "...", "candidates": [{"input", "output"?, "note"?}]}')
+    p.set_defaults(fn=cmd_candidates_add)
+
+    p = cand_sub.add_parser("list", help="review queue")
+    p.add_argument("--status", default=None, choices=["pending", "promoted", "rejected"])
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(fn=cmd_candidates_list)
+
+    p = cand_sub.add_parser("promote", help="promote a pending candidate into a dataset (new version, provenance=mined)")
+    p.add_argument("id", type=int)
+    p.add_argument("--dataset", required=True)
+    p.add_argument("--expected", default=None, help="expected value as JSON (e.g. '\"food\"'); omit for judge-scored sets")
+    p.add_argument("--key", default=None, help="case key (default: mined-<id>)")
+    p.set_defaults(fn=cmd_candidates_promote)
+
+    p = cand_sub.add_parser("reject", help="reject a pending candidate (stays stored - evidence)")
+    p.add_argument("id", type=int)
+    p.add_argument("--reason", default="")
+    p.set_defaults(fn=cmd_candidates_reject)
+
+    p = sub.add_parser("export", help="export a dataset version to golden-file JSON (commit it; gates run from files)")
+    p.add_argument("name")
+    p.add_argument("--version", type=int, default=None, help="default: latest")
+    p.add_argument("--out", default=None, help="write to file instead of stdout")
+    p.set_defaults(fn=cmd_export)
 
     args = parser.parse_args(argv)
     if getattr(args, "scorer", None) is not None and not args.scorer:

@@ -113,8 +113,15 @@ LATEST stored calibration BEFORE the task runs (missing/CANNOT-GATE → exit 1, 
 test proves task never executed; latest-wins = lost calibration loses power). Suite
 **40/40**; full loop live-drilled (2 refusals → calibrate 35 → `mean.judge:...` check →
 GATE: PASS; `judge list` = audit trail). Live catch shipped: PowerShell BOM'd JSON killed
-`json.loads` → all 3 JSON reads now `utf-8-sig`, BOM test pinned. Next: P4 ingest/candidate
-mining, P5 pairwise/bootstrap stats, P6 UI, P7 PyPI.
+`json.loads` → all 3 JSON reads now `utf-8-sig`, BOM test pinned. **Walk 147 = P4 candidate
+mining SHIPPED: the closed loop is real** — `mining.py` + `candidates` table + CLI
+(add/list/promote/reject + `export`): prod failures → review queue (input-checksum
+idempotent) → **human promotes** (`provenance="mined"` case in a NEW dataset version; human
+decides expected, prod output = meta context only) or rejects (row kept — evidence);
+`export` writes a version back to golden-file JSON, **round-trip checksum-proven** (live
+drill: gate resolved the exported file to v2 itself). Suite **48/48**; full loop
+live-drilled (PAYU misclassification → mined-1 → gate 5/5 PASS). Next: P5 pairwise/
+bootstrap stats, P6 UI, P7 PyPI publish.
 
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 

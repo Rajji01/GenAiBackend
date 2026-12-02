@@ -111,6 +111,29 @@ class JudgeCalibration(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
 
 
+class Candidate(Base):
+    """Phase 4: a mined eval-case candidate awaiting human review. Checksum on
+    the INPUT so the same prod failure queues once. Rejected rows stay — "we
+    saw it and said no" is evidence."""
+
+    __tablename__ = "candidates"
+    __table_args__ = (
+        UniqueConstraint("checksum", name="uq_candidate_checksum"),
+        CheckConstraint("status IN ('pending','promoted','rejected')", name="ck_candidate_status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    checksum: Mapped[str] = mapped_column(Text, nullable=False)
+    input_json: Mapped[str] = mapped_column(Text, nullable=False)
+    output_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
+    dataset_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    promoted_case_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+
 def get_engine(url: str | None = None) -> Engine:
     url = url or os.environ.get("EVALOPS_DATABASE_URL") or f"sqlite:///{DEFAULT_DB_FILE}"
     if url.startswith("sqlite") and ":memory:" in url:
