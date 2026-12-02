@@ -102,6 +102,7 @@
   <a href="#w141">Walk 141 · Core engine + gate</a>
   <a href="#w142">Walk 142 · Dogfood: P-I gated</a>
   <a href="#w143">Walk 143 · Action + retrieval golden</a>
+  <a href="#w144">Walk 144 · Calibration math (P3 neev)</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -145,7 +146,7 @@
     <tr><td>P0</td><td>Design freeze (<code>P-IV_DESIGN.md</code>)</td><td class="good">DONE · walk 140</td></tr>
     <tr><td>P1</td><td>Core engine: registry + runner + scorers + <strong>gate</strong> + CLI</td><td class="good">DONE · walk 141</td></tr>
     <tr><td>P2</td><td>Dogfood: narration platform ka CI EvalOps se gate hoga + GitHub Action</td><td class="good">STARTED · walk 142 (2 gates LIVE in narration CI)</td></tr>
-    <tr><td>P3</td><td>LLM judges + calibration (judge bina human-agreement number ke gate nahi kar sakta)</td><td>—</td></tr>
+    <tr><td>P3</td><td>LLM judges + calibration (judge bina human-agreement number ke gate nahi kar sakta)</td><td class="good">STARTED · walk 144 (calibration math shipped)</td></tr>
     <tr><td>P4</td><td>Ingest + close-the-loop candidate mining</td><td>—</td></tr>
     <tr><td>P5</td><td>Statistical honesty: pairwise, bootstrap CIs</td><td>—</td></tr>
     <tr><td>P6–P7</td><td>UI, server multi-user, public/PyPI</td><td>—</td></tr>
@@ -331,6 +332,29 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Action me "not published yet" pe exit 1 kyun, skip kyun nahi?</p><p>CI me skip = silent pass. Gate ka poora value "red = stop" hai; jo step configure hi galat hai usko bhi RED hona chahiye, warna team sochegi ki quality check ho gaya.</p></div>
   <div class="qa"><p class="q">Q2. BM25 golden kya REGRESSION pakdega, example?</p><p>Tokenizer ka alnum rule badla (e.g. hyphen split), idf floor hata (common-term negative signal wapas), ya k1/b defaults tune kiye — teeno me ranking shift ho sakti hai aur "UPI payment declined daily limit" galat doc pe ja sakta hai → gate FAIL, exit 1, merge blocked.</p></div>
   <div class="qa"><p class="q">Q3. Composite Action vs Docker/JS Action — ye kyun?</p><p>Composite = zero build, zero runtime dep, steps transparent (reviewer ko wahi CLI dikhti hai jo local me chalti hai). Docker Action cold-start + image maintenance laata; JS Action me logic duplicate hota. Thin wrapper = CLI single source of truth.</p></div>
+</div>
+
+<!-- ============ WALK 144 ============ -->
+<div class="card" id="w144">
+  <h2>Walk 144 — Phase 3 ki neev: calibration math <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2026-12-02 · <code>src/evalops/calibration.py</code> (stdlib-only) · suite 17 → <strong>24/24 green</strong></p>
+
+  <p><strong>Easy way:</strong> wedge #2 ("calibration-gated judges") ka structural hissa pehle aaya, LLM judge baad me aayega. <code>agreement(judge_labels, human_labels)</code> → agreement rate + <strong>Cohen's kappa</strong> + confusion quadrants; aur <code>can_gate(report)</code> = THE rule as code: <strong>&lt;30 human labels ya &lt;0.85 agreement → judge ko gate karne ki permission hi nahi.</strong> Competitors me judge pehle aata hai, uski quality ka number kabhi nahi — yahan number ke bina judge ka darwaza khulta hi nahi.</p>
+
+  <table>
+    <tr><th>Concept</th><th>Easy matlab</th><th>Design beat</th></tr>
+    <tr><td>Agreement rate</td><td>judge aur human kitni baar same bole</td><td>akela misleading — dono "sab pass" bole to 100% agreement, zero information</td></tr>
+    <tr><td>Cohen's kappa</td><td>chance-corrected agreement ("itna to tukke me bhi match hota")</td><td>degenerate distribution (sab same label) → pe=1 → kappa <strong>None, fake 0/1 nahi</strong> (None-never-fake house rule)</td></tr>
+    <tr><td>fp quadrant</td><td>judge ne pass bola, human ne fail</td><td>sabse khatarnaak quadrant — refusal reason me BY NAME aata hai ("judge approved what humans rejected")</td></tr>
+    <tr><td><code>can_gate</code></td><td>judge ko gating power milegi ya nahi</td><td>min 30 labels (usse kam = anecdote) + min 0.85 agreement; reason hamesha actionable</td></tr>
+  </table>
+
+  <p><strong>Verified:</strong> kappa ka known textbook value pin hai (tp=20/tn=15/fp=5/fn=10 → po=0.7, pe=0.5, <strong>κ=0.4 exact</strong>) — formula ka claim test me, blog me nahi.</p>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Agreement 100% aur kappa None ek saath kaise?</p><p>Dono sides sab-pass bole: observed agreement 1.0, par expected-by-chance bhi 1.0 → kappa ka denominator 0. Iska matlab "perfect judge" nahi, "is label distribution pe kuch SIKHA hi nahi ja sakta" — isliye None, aur can_gate phir bhi n/agreement floors check karta hai.</p></div>
+  <div class="qa"><p class="q">Q2. 30 labels hi kyun minimum?</p><p>Heuristic hai, magic nahi — point ye ki koi floor ho: 5 labels pe 100% agreement = anecdote. Default named constant hai (MIN_LABELS_DEFAULT), customer apne risk pe badha-ghata sakta hai, par ZERO pe nahi — wo hi to competitors ka hole hai.</p></div>
+  <div class="qa"><p class="q">Q3. fp ko reason me alag se kyun naam diya?</p><p>Asymmetric cost: fn (judge ne galti se fail bola) = ek re-review; fp (judge ne bad work approve kiya) = bad release production me. Refusal message operator ko seedha dangerous quadrant dikhata hai taaki rubric usi direction me fix ho.</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>

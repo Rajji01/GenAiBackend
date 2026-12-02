@@ -71,6 +71,13 @@ uv run evalops history
   dogfood); the two direct-CLI gates stay as the proven baseline. Action YAML-parsed;
   authored ≠ executed — first green run lands on the next push.
 
+- **Walk 144 (2026-12-02)** — Phase 3 STARTED with its structural half: `calibration.py`
+  (stdlib-only) — `agreement()` (rate + Cohen's kappa + confusion quadrants; kappa None on
+  degenerate distributions, never faked) and `can_gate()` — **the product rule as code: a
+  judge with <30 human labels or <0.85 agreement cannot gate anyone**; refusal reasons name
+  the dangerous fp quadrant. Known kappa value (κ=0.4) pinned in tests. Suite 17 → **24/24**.
+  The LLM judge itself comes next — the cage before the animal.
+
 ## What it deliberately does not do yet
 
 No UI, no LLM judges (Phase 3 — calibration first), no OTel ingest/candidate mining (Phase 4),

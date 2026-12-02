@@ -97,7 +97,10 @@ EvalOps gates itself). Live-drilled: real gates PASS exit 0, regression sim → 
 **Walk 143 = Phase 2 CLOSED:** composite GitHub Action (`evalops/action.yml`, fail-closed
 even when misconfigured) + third golden (lexical retrieval — BM25 behavior pinned, 4 cases,
 live PASS; gibberish tie-break deliberately unpinned) + narration CI's 3rd gate runs VIA the
-Action (its own dogfood). Next: P3 judges+calibration, P4 ingest/mining, P5 stats, P6 UI.
+Action (its own dogfood). **Walk 144 = P3 STARTED:** `calibration.py` (agreement + Cohen's
+kappa — None on degenerate distributions — + `can_gate`: <30 labels or <0.85 agreement →
+judge cannot gate; κ=0.4 known value test-pinned; suite **24/24**). Next: the LLM judge
+itself (calibration cage shipped before the animal), then P4 ingest/mining, P5 stats, P6 UI.
 
 ### Ticketing (Track C) — WHERE MOST OF THE ACTION IS
 
