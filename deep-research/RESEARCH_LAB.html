@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Research Lab — P-II build notes (Deep-Research Multi-Agent Worker)</title>
+<style>
+  :root{
+    --bg:#f6f5fb; --card:#ffffff; --ink:#27243a; --muted:#6b6786;
+    --accent:#5b4fc7; --accent-2:#8d84e8; --accent-soft:#eceafd;
+    --ok:#1f8a5d; --warn:#b4541a; --line:#dcd9ef; --code:#f1effa;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#171523; --card:#201d33; --ink:#eae8f7; --muted:#a39fc2;
+      --accent:#9c93f0; --accent-2:#6c61d6; --accent-soft:#2b2747;
+      --ok:#4ecf96; --warn:#e8915a; --line:#37325a; --code:#2a2644;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  header{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;padding:28px 24px}
+  header h1{margin:0 0 6px;font-size:1.5rem}
+  header p{margin:0;opacity:.92;max-width:900px}
+  nav{position:sticky;top:0;background:var(--card);border-bottom:2px solid var(--line);padding:10px 24px;z-index:5}
+  nav a{color:var(--accent);text-decoration:none;margin-right:14px;font-size:.9rem;font-weight:600}
+  main{max-width:1000px;margin:0 auto;padding:24px}
+  article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:26px;box-shadow:0 1px 4px rgba(40,30,90,.07)}
+  article h2{margin-top:0;color:var(--accent);font-size:1.15rem}
+  .tag{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:2px 12px;font-size:.75rem;font-weight:700;margin-right:6px}
+  .tag.ok{background:rgba(31,138,93,.12);color:var(--ok)}
+  .tag.warn{background:rgba(180,84,26,.12);color:var(--warn)}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.88rem}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--accent-soft);color:var(--accent)}
+  code{background:var(--code);border-radius:5px;padding:1px 6px;font-size:.85em}
+  .qa{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;padding:12px 16px;margin:12px 0}
+  .qa b{color:var(--accent)}
+  .note{border-left:4px solid var(--warn);padding:10px 14px;background:rgba(180,84,26,.07);border-radius:0 10px 10px 0;margin:12px 0;font-size:.9rem}
+  figure{margin:16px 0;text-align:center}
+  figcaption{font-size:.8rem;color:var(--muted);margin-top:6px}
+  svg text{font-family:Segoe UI,system-ui,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔬 Research Lab — P-II build notes</h1>
+  <p>Deep-Research Multi-Agent Worker (GOAL P-II) — planner → sub-agents → cited report.
+  Har walk ka easy-Hinglish card, diagram, table aur interview Qs — ek hi file me.
+  Design freeze: <code>P-II_DESIGN.md</code>.</p>
+</header>
+<nav>
+  <a href="#walk-151">W151 · Design freeze</a>
+</nav>
+<main>
+
+<article id="walk-151">
+  <h2>Walk 151 — Phase 0: design freeze (naya arc khula) <span class="tag">DESIGN</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> P-II ka poora blueprint freeze kiya — <code>P-II_DESIGN.md</code> me
+  10 frozen decisions, data model (5 tables), 8 phases (P0–P7), honesty ledger, 6 interview Qs.
+  Ye EvalOps wale pattern ki repeat hai: pehle kaagaz pe decisions FREEZE karo, phir har walk
+  ek phase implement kare — beech me direction-change ka jhagda nahi hota.</p>
+
+  <p><b>Research input (same-day net research, §3-14a):</b> Anthropic ke multi-agent research
+  system ke write-ups + 2026 production-pattern guides. Teen findings jo design ki reedh ban
+  gaye: (1) multi-agent research me single-agent ko ~90% se haraata hai, <b>par ~15× token
+  cost pe</b> — isliye budgets decision #4 hain, appendix nahi; (2) asli mechanism
+  <b>separate context windows per sub-agent</b> hai — parallelism nahi, orchestrator ki
+  chalaki nahi; (3) named failure modes: cost blowup, over-privileged tools, conflicting
+  findings ka silent blend, path-grading evals, missing human checkpoints — <b>paancho ka ek-ek
+  frozen decision me jawab hai.</b></p>
+
+  <figure>
+  <svg viewBox="0 0 900 330" width="100%" role="img" aria-label="P-II architecture flow">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#8d84e8"/>
+      </marker>
+    </defs>
+    <!-- question -->
+    <rect x="10" y="130" width="130" height="54" rx="10" fill="#5b4fc7"/>
+    <text x="75" y="153" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">question</text>
+    <text x="75" y="171" text-anchor="middle" fill="#e6e3ff" font-size="10">research run "..."</text>
+    <!-- planner -->
+    <rect x="180" y="130" width="140" height="54" rx="10" fill="#eceafd" stroke="#5b4fc7" stroke-width="2"/>
+    <text x="250" y="153" text-anchor="middle" fill="#5b4fc7" font-size="13" font-weight="bold">planner</text>
+    <text x="250" y="171" text-anchor="middle" fill="#6b6786" font-size="10">typed Plan (bounded)</text>
+    <!-- subagents -->
+    <rect x="370" y="30" width="170" height="54" rx="10" fill="#eceafd" stroke="#8d84e8" stroke-width="2"/>
+    <text x="455" y="53" text-anchor="middle" fill="#5b4fc7" font-size="12" font-weight="bold">searcher (task 1)</text>
+    <text x="455" y="70" text-anchor="middle" fill="#6b6786" font-size="10">tools: search + fetch</text>
+    <rect x="370" y="130" width="170" height="54" rx="10" fill="#eceafd" stroke="#8d84e8" stroke-width="2"/>
+    <text x="455" y="153" text-anchor="middle" fill="#5b4fc7" font-size="12" font-weight="bold">reader (task 2)</text>
+    <text x="455" y="170" text-anchor="middle" fill="#6b6786" font-size="10">tools: fetch only</text>
+    <rect x="370" y="230" width="170" height="54" rx="10" fill="#eceafd" stroke="#8d84e8" stroke-width="2" stroke-dasharray="5 3"/>
+    <text x="455" y="253" text-anchor="middle" fill="#5b4fc7" font-size="12" font-weight="bold">task N…</text>
+    <text x="455" y="270" text-anchor="middle" fill="#6b6786" font-size="10">apna ALAG context</text>
+    <!-- trail -->
+    <rect x="590" y="120" width="120" height="74" rx="10" fill="#27243a"/>
+    <text x="650" y="148" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">THE TRAIL</text>
+    <text x="650" y="165" text-anchor="middle" fill="#c9c4ec" font-size="9">steps · sources · findings</text>
+    <text x="650" y="181" text-anchor="middle" fill="#c9c4ec" font-size="9">(SQLite — memory YAHI hai)</text>
+    <!-- synth + critic -->
+    <rect x="760" y="70" width="130" height="54" rx="10" fill="#eceafd" stroke="#5b4fc7" stroke-width="2"/>
+    <text x="825" y="93" text-anchor="middle" fill="#5b4fc7" font-size="12" font-weight="bold">synthesizer</text>
+    <text x="825" y="110" text-anchor="middle" fill="#6b6786" font-size="10">NO tools, rows only</text>
+    <rect x="760" y="190" width="130" height="54" rx="10" fill="#eceafd" stroke="#5b4fc7" stroke-width="2"/>
+    <text x="825" y="213" text-anchor="middle" fill="#5b4fc7" font-size="12" font-weight="bold">critic</text>
+    <text x="825" y="230" text-anchor="middle" fill="#6b6786" font-size="10">conflicts surfaced</text>
+    <!-- arrows -->
+    <line x1="140" y1="157" x2="176" y2="157" stroke="#8d84e8" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="320" y1="145" x2="366" y2="62" stroke="#8d84e8" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="320" y1="157" x2="366" y2="157" stroke="#8d84e8" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="320" y1="170" x2="366" y2="252" stroke="#8d84e8" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="540" y1="60" x2="586" y2="135" stroke="#8d84e8" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="540" y1="157" x2="586" y2="157" stroke="#8d84e8" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="540" y1="255" x2="586" y2="180" stroke="#8d84e8" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="710" y1="140" x2="756" y2="100" stroke="#8d84e8" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="710" y1="175" x2="756" y2="214" stroke="#8d84e8" stroke-width="2" marker-end="url(#arr)"/>
+    <!-- labels -->
+    <text x="455" y="18" text-anchor="middle" fill="#b4541a" font-size="10" font-weight="bold">har page = DATA (injection bulkhead)</text>
+    <text x="650" y="215" text-anchor="middle" fill="#1f8a5d" font-size="10" font-weight="bold">citations CODE verify karta hai</text>
+    <text x="650" y="230" text-anchor="middle" fill="#1f8a5d" font-size="10">crash? → rows se resume</text>
+  </svg>
+  <figcaption>Fig 1 — P-II ka flow: planner typed plan deta hai; har sub-agent apne alag context me, role-scoped tools ke saath; sab kuch trail (rows) me girta hai; synthesizer/critic sirf rows padhte hain; citations code earn karwata hai.</figcaption>
+  </figure>
+
+  <p><b>10 frozen decisions — ek line me:</b></p>
+  <table>
+    <tr><th>#</th><th>Decision</th><th>Kis failure mode ka jawab</th></tr>
+    <tr><td>1</td><td>Orchestrator-worker, <b>context-isolated</b> — sub-agent sirf apna brief + apne observations dekhta hai</td><td>mechanism = separate contexts; injection bulkhead bhi</td></tr>
+    <tr><td>2</td><td><b>Trail IS the memory</b> — checkpoint-then-execute, resume = rows re-read</td><td>crash ≠ lost work; 3am restart safe</td></tr>
+    <tr><td>3</td><td>Plan = <b>typed artifact</b>; garbled plan → 1-task fallback (safe default)</td><td>free-text plan = unbounded agent</td></tr>
+    <tr><td>4</td><td><b>3 budgets</b> (per-task steps / lifetime LLM CAS / fetch) — exhaustion = finalize, never overrun</td><td>the 15× cost finding</td></tr>
+    <tr><td>5</td><td>Least-privilege tools per ROLE; synthesizer/critic ke paas <b>ZERO tools</b></td><td>over-privileged agents</td></tr>
+    <tr><td>6</td><td>Fetched page = DATA, <b>aur sub-agent ki report bhi DATA</b> (double framing)</td><td>cross-agent injection</td></tr>
+    <tr><td>7</td><td>Citations <b>code me earned</b>: source-id exists + quote verbatim, warna dropped+flagged</td><td>fabricated sources</td></tr>
+    <tr><td>8</td><td>Conflict = typed verdict, report me "sources disagree" ke saath — <b>kabhi blend nahi</b></td><td>silent synthesis blending</td></tr>
+    <tr><td>9</td><td>Har boundary seam; <b>EvalOps customer #2</b> — goldens + calibrated judge gate CI me</td><td>path-grading / flaky evals</td></tr>
+    <tr><td>10</td><td>v1 read-only; human gate = report kabhi khud publish nahi hoti</td><td>missing human checkpoint</td></tr>
+  </table>
+
+  <div class="note"><b>Honesty ledger (v1 jo NAHI hai):</b> parallel nahi (schema ready hai,
+  pool baad me); browser nahi (JS/PDF rendering P-V ka ilaaka); self-improving nahi (ek critic
+  pass, bas); CI me kabhi live search key nahi.</div>
+
+  <p><b>Interview Qs (walk-151):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> Multi-agent research single agent se behtar kyun — aur free kyun nahi?<br>
+  <b>A:</b> Har sub-agent ko apna ALAG context window milta hai — ek hi context me sab kuch thoosne se quality girti hai. Par measured cost ~15× tokens hai, isliye design me 3 budgets code-enforced hain: exhaustion pe system "jo hai usse finalize" karta hai, kabhi chupke se overrun nahi.</div>
+  <div class="qa"><b>Q2 (easy):</b> "Crash-resumable" ka matlab mechanically kya hai?<br>
+  <b>A:</b> Checkpoint-then-execute: har step ki intention row pehle DB me likhi jaati hai, action baad me chalta hai. Crash ke baad resume = rows re-read karo, pehle incomplete task se aage badho — done steps dobara paise kharch nahi karte. Trail hi memory hai, RAM nahi.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> Ek prompt-injected web page tumhare poore system ko kaise NahI chala sakta?<br>
+  <b>A:</b> Teen layers: (1) context isolation — poisoned page zyada se zyada EK task ka context kharab kar sakta hai (bulkhead); (2) double data-framing — page reader ke prompt me data hai, aur us reader ki finding synthesizer ke prompt me bhi data hai (cross-agent injection blocked); (3) orchestrator sirf code-validated structures pe trust karta hai, agent prose pe nahi — citations tak code verify karta hai.</div>
+
+  <p><span class="tag ok">SHIPPED</span> <code>deep-research/P-II_DESIGN.md</code> ·
+  <code>RESEARCH_LAB.html</code> (ye file) · GOAL §5 / AGENTS §4 / CHAIN / FILE_GUIDE synced.
+  Agla: P1 — trail store + budgets, apna uv project.</p>
+</article>
+
+</main>
+</body>
+</html>

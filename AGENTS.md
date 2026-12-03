@@ -79,7 +79,24 @@ These have been established across many sessions. Break them and the user will c
 
 ## 4. Current state (as of 2026-10-04)
 
-### EvalOps (GOAL P-IV) — CURRENT FOCUS, BUILD STARTED 2026-12-02
+### Deep-Research Worker (GOAL P-II) — CURRENT FOCUS, BUILD STARTED 2026-12-04
+
+`deep-research/` — the multi-agent worker (GOAL.md P-II; picked as the next arc per GOAL §4's
+order of attack once P-IV closed code-side). **Walk 151** = Phase 0 design freeze:
+`P-II_DESIGN.md` — 10 frozen decisions (context-ISOLATED orchestrator-worker — separate
+context per sub-agent is the mechanism AND the injection bulkhead; trail-is-the-memory with
+checkpoint-then-execute; plan = typed bounded artifact with a 1-task fallback safe default;
+**3 code-enforced budgets** — the research's ≈15×-token-cost finding as decision #4; role-
+scoped least-privilege tools (synthesizer/critic get ZERO); double data-framing (page→reader
+AND finding→synthesizer = cross-agent injection blocked); citations EARNED in code (source-id
++ verbatim quote, else dropped+flagged); conflicts surfaced never blended; every boundary a
+seam + **EvalOps customer #2** (goldens gated by `evalops gate` in CI); v1 read-only with the
+human gate at the report boundary) + 5-table data model + phases P0–P7 + honesty ledger
+(not-parallel / not-a-browser / no live key in CI). Notes: `RESEARCH_LAB.html` (own indigo
+palette, EVALOPS_LAB pattern — Hinglish cards + diagrams + IQs, one file). Suite: none yet
+(P1 opens the uv project). Live legs (search API, LLM quota, judge labels) = [Rajat]'s at P7.
+
+### EvalOps (GOAL P-IV) — P0–P6 SHIPPED + P7 PREPPED (walks 140–150); publish = Rajat's boxes
 
 `evalops/` — the standalone eval platform (GOAL.md P-IV, Rajat's explicit focus + go).
 Blueprint (`BLUEPRINT.md` + visual `EVALOPS_BLUEPRINT.html`) → **Walk 140** Phase 0 design
