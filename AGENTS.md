@@ -114,8 +114,14 @@ bytes). `frame_untrusted()` = data-framing with **embedded-closing-marker neutra
 (hostile page carrying our closing tag can't escape its frame — walk-149's stored-XSS
 lesson, prompt edition); fetched pages → checksum-deduped `sources` rows,
 truncated-with-flag at 20k. Fixture providers = the zero-network test/golden seam.
-**Suite 27/27 first-run green.** Next: P3 planner (typed Plan via the LLM seam + fallback
-drill), then P4 executor+resume, P5 earned citations, P6 critic+EvalOps goldens, P7 CLI.
+**Walk 154 = P3 planner SHIPPED:** `planner.py` — `plan_run()` order IS the budget story
+(existing rows → budget CAS → LLM call; resume re-entry + budget-refusal both zero-spend,
+boom-llm-proven); every failure class (junk JSON / schema violation / empty tasks / provider
+explosion) → the SAME deterministic `fallback_plan()` (1 searcher task on the RAW question —
+no second LLM call inside a fallback); over-ambition clamps into rows (12→5 tasks, 99→6
+steps); re-planning on resume structurally impossible (would burn budget + orphan the old
+trail). **Suite 35/35 first-run green.** Next: P4 executor + crash-resume drill, P5 earned
+citations, P6 critic + EvalOps goldens, P7 CLI.
 
 ### EvalOps (GOAL P-IV) — P0–P6 SHIPPED + P7 PREPPED (walks 140–150); publish = Rajat's boxes
 

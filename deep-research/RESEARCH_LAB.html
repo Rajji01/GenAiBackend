@@ -53,8 +53,44 @@
   <a href="#walk-151">W151 · Design freeze</a>
   <a href="#walk-152">W152 · Trail store + budgets</a>
   <a href="#walk-153">W153 · Tools + framing</a>
+  <a href="#walk-154">W154 · Planner</a>
 </nav>
 <main>
+
+<article id="walk-154">
+  <h2>Walk 154 — Phase 3: planner — ek LLM call, har failure ek hi fallback pe (35/35) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> <code>planner.py</code> — `plan_run(session, run_id, llm)`. LLM ek
+  injectable callable hai (`llm(prompt) -> str` — EvalOps judge seam: module kabhi provider
+  SDK import nahi karta). Operations ka ORDER hi budget story hai: <b>existing rows pehle</b>
+  (resume = zero spend) → <b>budget CAS doosra</b> (refused = fallback, zero spend) →
+  <b>LLM call aakhri</b>.</p>
+
+  <table>
+    <tr><th>Planner ke saath jo bhi ho sakta hai</th><th>Kya hota hai</th><th>LLM spend?</th></tr>
+    <tr><td>Valid JSON, valid schema</td><td>tasks rows me persist, status → running</td><td>1 call</td></tr>
+    <tr><td>12 tasks / step_budget 99 (over-ambition)</td><td>clamp: 5 rows, har ek budget 6 (walk-152 ka split)</td><td>1 call</td></tr>
+    <tr><td>Prose/junk JSON ya schema-fail (invented role) ya empty tasks</td><td><b>fallback_plan</b>: 1 searcher task, RAW question pe — kuch invent nahi hota</td><td>1 call (safe direction — spend hua, record hai)</td></tr>
+    <tr><td>LLM hi phat gaya (provider down)</td><td>fallback_plan; run phir bhi aage badhta hai (degrade-not-fail)</td><td>1 reserved (burned)</td></tr>
+    <tr><td>Budget hi exhausted</td><td>fallback_plan <b>bina LLM chhue</b> (boom-llm proof)</td><td><b>ZERO</b></td></tr>
+    <tr><td>Resume (rows already hain)</td><td>wahi rows wapas — re-planning hoti hi nahi</td><td><b>ZERO</b> (boom-llm proof)</td></tr>
+  </table>
+
+  <div class="note"><b>Idempotent re-entry kyun load-bearing hai:</b> resume pe re-plan karna
+  do galtiyan ek saath hoti — (1) budget dobara jalta, (2) purane tasks ka trail orphan ho
+  jaata (naye task ids, purani steps kiski?). Isliye "plan exists → use it" planner ka rule #1
+  hai, P4 executor ka nahi. Jo cheez resume me FREE honi chahiye, usko design me free banao.</div>
+
+  <p><b>Interview Qs (walk-154):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> `plan_run` me teen checks ka order kya hai aur kyun?<br>
+  <b>A:</b> existing-rows → budget-CAS → LLM. Sabse sasta aur sabse "free" check pehle: resume ka jawab DB me pada hai (zero spend), budget refusal bhi zero spend, LLM call sabse mehenga aakhri. Wahi cheapest-check-first jo walk-153 ke tool ladder me tha.</div>
+  <div class="qa"><b>Q2 (easy):</b> Garbled plan pe fallback me brief kya hota hai — aur kuch "smart" kyun nahi?<br>
+  <b>A:</b> RAW question, verbatim. Fallback ke andar koi aur LLM call ya "question ko thoda improve kar du" nahi — fallback ka poora point deterministic hona hai. Garbled output ke baad dusra LLM call = usi unreliable component se bachav ke liye usi component pe dobara bharosa.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> LLM crash hua to budget unit "burn" ho gaya — ye bug hai ya design?<br>
+  <b>A:</b> Design (walk-152 ka safe direction): reserve COMMIT pehle hota hai, spend baad me. Crash-after-reserve ek unit khata hai — worst case budget thoda conservative chalta hai. Ulta order me crash ka matlab: paisa gaya, record nahi — budget enforcement ki guarantee hi toot gayi. Ek unit ki waste honest hai; unrecorded spend jhooth hai.</div>
+
+  <p><span class="tag ok">SHIPPED</span> <code>planner.py</code> · <b>35/35 green</b> (8 naye,
+  first-run). Agla: P4 — sub-agent executor loop + crash-RESUME drill.</p>
+</article>
 
 <article id="walk-153">
   <h2>Walk 153 — Phase 2: role-scoped tools + data-framing (27/27 green) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>

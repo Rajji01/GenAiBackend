@@ -11,8 +11,8 @@
 
 ## Status
 
-P0 (design freeze) + P1 (trail store + budgets) + P2 (role-scoped tools + data-framing)
-shipped — walks 151–153, 2026-12-04.
+P0 (design freeze) + P1 (trail store + budgets) + P2 (role-scoped tools + data-framing) +
+P3 (planner) shipped — walks 151–154, 2026-12-04.
 The suite is **zero network, zero keys** by design (every LLM/search/fetch boundary is an
 injectable seam); live legs are [Rajat]'s, collected in a runsheet at P7.
 
@@ -21,7 +21,7 @@ injectable seam); live legs are [Rajat]'s, collected in a runsheet at P7.
 ```bash
 cd deep-research
 uv sync
-uv run pytest -q     # 27 passed, zero network
+uv run pytest -q     # 35 passed, zero network
 uv run research      # CLI stub (real surface lands at P7)
 ```
 
@@ -57,3 +57,11 @@ uv run research      # CLI stub (real surface lands at P7)
   of its frame (walk-149's stored-XSS escape, prompt edition). Fetched pages land as
   checksum-deduped `sources` rows (truncated-with-flag past 20k chars). Fixture providers =
   the zero-network test/golden seam. **27/27 green (10 new).**
+- **Walk 154 (2026-12-04)** — Phase 3 planner SHIPPED: `planner.py` — `plan_run()` with the
+  order-is-the-budget-story pipeline: existing rows FIRST (resume = zero LLM spend,
+  boom-llm-proven) → budget CAS SECOND (refused = fallback, zero spend) → LLM call LAST.
+  Every failure class (prose/junk JSON, schema violation, empty tasks, provider explosion)
+  lands on the SAME deterministic `fallback_plan()` — one searcher task on the RAW question,
+  nothing invented, no second LLM call inside the fallback. Over-ambitious plans clamp into
+  rows (12 tasks → 5, step_budget 99 → 6). Re-planning on resume deliberately impossible:
+  it would burn budget AND orphan the old tasks' trail. **35/35 green (8 new, first-run).**
