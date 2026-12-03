@@ -11,7 +11,8 @@
 
 ## Status
 
-P0 (design freeze) + P1 (trail store + budgets) shipped — walks 151–152, 2026-12-04.
+P0 (design freeze) + P1 (trail store + budgets) + P2 (role-scoped tools + data-framing)
+shipped — walks 151–153, 2026-12-04.
 The suite is **zero network, zero keys** by design (every LLM/search/fetch boundary is an
 injectable seam); live legs are [Rajat]'s, collected in a runsheet at P7.
 
@@ -20,7 +21,7 @@ injectable seam); live legs are [Rajat]'s, collected in a runsheet at P7.
 ```bash
 cd deep-research
 uv sync
-uv run pytest -q     # 17 passed, zero network
+uv run pytest -q     # 27 passed, zero network
 uv run research      # CLI stub (real surface lands at P7)
 ```
 
@@ -45,3 +46,14 @@ uv run research      # CLI stub (real surface lands at P7)
   that isn't durable isn't a checkpoint; counter can never exceed budget, test-pinned) ·
   CLI stub · `ci-deep-research.yml` (locked sync + tests, zero secrets). **17/17 tests
   first-run green, zero network.**
+- **Walk 153 (2026-12-04)** — Phase 2 role-scoped tools + data-framing SHIPPED: `tools.py` —
+  `web_search` + `fetch_url` behind ONE door (`execute_tool`): role menu (reader gets
+  fetch_url only; refusal names the role's REAL menu for self-correction) → Pydantic args
+  (extra=forbid) → **fetch budget CAS BEFORE the provider** (resolve-before-spend,
+  BoomProvider-proven: a refused call never reaches a provider) → provider (failure = class
+  name ONLY — provider error messages are untrusted bytes, "internal-host" leak test-pinned
+  absent). `frame_untrusted()` wraps every fetched page/snippet as DATA and **neutralizes
+  embedded closing markers** — a hostile page carrying our own closing tag cannot break out
+  of its frame (walk-149's stored-XSS escape, prompt edition). Fetched pages land as
+  checksum-deduped `sources` rows (truncated-with-flag past 20k chars). Fixture providers =
+  the zero-network test/golden seam. **27/27 green (10 new).**

@@ -105,8 +105,17 @@ over-ambition and garbage are different failure classes) + `budgets.py` (CAS res
 atomic UPDATE whose WHERE is the budget check, commits immediately — a reservation that
 isn't durable isn't a checkpoint; counter can never exceed budget, [T,T,T,F,F] test-pinned)
 + CLI stub + **day-1 CI `ci-deep-research.yml`** (locked sync + zero-network tests, zero
-secrets; YAML-parsed). **17/17 tests first-run green.** Next: P2 tool registry + role
-scoping + data-framing.
+secrets; YAML-parsed). **Walk 153 = P2 tools SHIPPED:** `tools.py` — web_search + fetch_url
+behind ONE door (`execute_tool`), 4-rung cheapest-first ladder: role menu (reader =
+fetch_url only; refusal names the REAL menu) → Pydantic args → **fetch-budget CAS BEFORE
+provider** (resolve-before-spend; BoomProvider test proves a refused call never reaches a
+provider) → provider (failure = exception CLASS NAME only — provider messages are untrusted
+bytes). `frame_untrusted()` = data-framing with **embedded-closing-marker neutralization**
+(hostile page carrying our closing tag can't escape its frame — walk-149's stored-XSS
+lesson, prompt edition); fetched pages → checksum-deduped `sources` rows,
+truncated-with-flag at 20k. Fixture providers = the zero-network test/golden seam.
+**Suite 27/27 first-run green.** Next: P3 planner (typed Plan via the LLM seam + fallback
+drill), then P4 executor+resume, P5 earned citations, P6 critic+EvalOps goldens, P7 CLI.
 
 ### EvalOps (GOAL P-IV) — P0–P6 SHIPPED + P7 PREPPED (walks 140–150); publish = Rajat's boxes
 
