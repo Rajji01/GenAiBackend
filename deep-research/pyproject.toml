@@ -1,0 +1,25 @@
+[project]
+name = "deep-research"
+version = "0.1.0"
+description = "Deep-Research Multi-Agent Worker (P-II): planner -> context-isolated sub-agents -> trail -> cited report. Crash-resumable, triple-budgeted, injection-hardened, eval-gated by EvalOps."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Rajat Agrawal", email = "rajatagrawal2702@gmail.com" }]
+requires-python = ">=3.11"
+dependencies = [
+    "sqlalchemy>=2.0",
+    "pydantic>=2.0",
+]
+
+[project.scripts]
+research = "deep_research.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deep_research"]

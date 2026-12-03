@@ -11,10 +11,18 @@
 
 ## Status
 
-Phase 0 (design freeze) shipped — walk 151, 2026-12-04. Implementation starts at P1
-(trail store + budgets). The test suite will need **zero network, zero keys** by design
-(every LLM/search/fetch boundary is an injectable seam); live legs are [Rajat]'s, collected
-in a runsheet at P7.
+P0 (design freeze) + P1 (trail store + budgets) shipped — walks 151–152, 2026-12-04.
+The suite is **zero network, zero keys** by design (every LLM/search/fetch boundary is an
+injectable seam); live legs are [Rajat]'s, collected in a runsheet at P7.
+
+## Quickstart
+
+```bash
+cd deep-research
+uv sync
+uv run pytest -q     # 17 passed, zero network
+uv run research      # CLI stub (real surface lands at P7)
+```
 
 ## Build log
 
@@ -26,3 +34,14 @@ in a runsheet at P7.
   report boundary) + data model (5 tables) + phases + honesty ledger + 6 interview Qs.
   Research input: Anthropic multi-agent write-ups — the ≈90%-win/≈15×-cost finding and
   separate-context-windows mechanism are decisions #4 and #1 respectively.
+- **Walk 152 (2026-12-04)** — Phase 1 trail store + budgets SHIPPED (own uv project):
+  `db.py` (5 tables; `agent_steps.observation_json` nullable = the checkpoint-then-execute
+  resume marker; `save_source` idempotent by content checksum per run; `RESEARCH_DATABASE_URL`
+  env-swap + StaticPool in-memory fix pre-applied) · `schemas.py` (typed `Plan`/`PlanTask`,
+  extra=forbid; budgets CLAMP — 999 steps → 6, 12 tasks → first 5 — while invented
+  roles/fields/empty plans reject → `fallback_plan()` = 1 searcher task on the raw question;
+  over-ambition and garbage are different failure classes) · `budgets.py` (CAS reserve:
+  one atomic UPDATE whose WHERE is the budget check; commits immediately — a reservation
+  that isn't durable isn't a checkpoint; counter can never exceed budget, test-pinned) ·
+  CLI stub · `ci-deep-research.yml` (locked sync + tests, zero secrets). **17/17 tests
+  first-run green, zero network.**

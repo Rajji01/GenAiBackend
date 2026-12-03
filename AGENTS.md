@@ -93,8 +93,20 @@ AND finding→synthesizer = cross-agent injection blocked); citations EARNED in 
 seam + **EvalOps customer #2** (goldens gated by `evalops gate` in CI); v1 read-only with the
 human gate at the report boundary) + 5-table data model + phases P0–P7 + honesty ledger
 (not-parallel / not-a-browser / no live key in CI). Notes: `RESEARCH_LAB.html` (own indigo
-palette, EVALOPS_LAB pattern — Hinglish cards + diagrams + IQs, one file). Suite: none yet
-(P1 opens the uv project). Live legs (search API, LLM quota, judge labels) = [Rajat]'s at P7.
+palette, EVALOPS_LAB pattern — Hinglish cards + diagrams + IQs, one file). Live legs (search
+API, LLM quota, judge labels) = [Rajat]'s at P7. **Walk 152 = P1 trail store + budgets
+SHIPPED** (own uv project `cd deep-research && uv run pytest`): `db.py` (5 tables;
+`agent_steps.observation_json` NULLABLE = the checkpoint-then-execute resume marker —
+action_json written BEFORE execution; `save_source` idempotent by content checksum per run;
+`RESEARCH_DATABASE_URL` env-swap, StaticPool fix pre-applied) + `schemas.py` (typed
+Plan/PlanTask extra=forbid; **clamp-vs-reject split**: budget fields CLAMP (999 steps → 6,
+12 tasks → first 5), invented roles/extra fields/empty plans REJECT → `fallback_plan()` —
+over-ambition and garbage are different failure classes) + `budgets.py` (CAS reserve = one
+atomic UPDATE whose WHERE is the budget check, commits immediately — a reservation that
+isn't durable isn't a checkpoint; counter can never exceed budget, [T,T,T,F,F] test-pinned)
++ CLI stub + **day-1 CI `ci-deep-research.yml`** (locked sync + zero-network tests, zero
+secrets; YAML-parsed). **17/17 tests first-run green.** Next: P2 tool registry + role
+scoping + data-framing.
 
 ### EvalOps (GOAL P-IV) — P0–P6 SHIPPED + P7 PREPPED (walks 140–150); publish = Rajat's boxes
 

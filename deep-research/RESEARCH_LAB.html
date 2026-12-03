@@ -51,8 +51,41 @@
 </header>
 <nav>
   <a href="#walk-151">W151 · Design freeze</a>
+  <a href="#walk-152">W152 · Trail store + budgets</a>
 </nav>
 <main>
+
+<article id="walk-152">
+  <h2>Walk 152 — Phase 1: trail store + budgets (17/17 first-run green) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> apna uv project (`cd deep-research && uv run pytest`) + pehle teen modules:
+  <code>db.py</code> (5 tables — design §4 jaisa hi), <code>schemas.py</code> (typed Plan + fallback),
+  <code>budgets.py</code> (CAS reserves) + <code>ci-deep-research.yml</code> (day-1 CI: locked sync +
+  zero-network tests — fresh-clone bug class pehli push pe hi pakda jaayega).</p>
+
+  <p><b>Teen load-bearing baatein:</b></p>
+  <table>
+    <tr><th>Cheez</th><th>Design</th><th>Kyun</th></tr>
+    <tr><td><b>Checkpoint shape</b></td><td><code>agent_steps.action_json</code> NOT NULL likhi jaati hai action se PEHLE; <code>observation_json</code> NULL rehti hai jab tak action complete na ho</td><td>crash ke baad "NULL observation wali row" = exactly woh marker jo resume ko chahiye: "decide kiya tha, act pata nahi hua ya nahi" (P6 pattern)</td></tr>
+    <tr><td><b>Budget = CAS UPDATE</b></td><td><code>UPDATE ... SET used = used + 1 WHERE id = :id AND used &lt; budget</code> → rowcount 1 = reserved, 0 = refused. Reservation turant COMMIT hoti hai</td><td>refusal provider-spend se PEHLE; crash-after-reserve ek unit kha leta hai (safe direction) — ulta order spend-without-record hota. Counter kabhi budget cross NahI kar sakta (test-pinned: 5 tries on budget 3 → [T,T,T,F,F], used=3)</td></tr>
+    <tr><td><b>Clamp, don't reject</b></td><td>LLM ka 999 step_budget → 6; 12 tasks → pehle 5 truncate. Par unknown role / extra field / empty plan = ValidationError</td><td>over-ambition = BUDGET problem (ceiling hamara hai), invented structure = PARSE problem (fallback_plan). Dono ko alag treatment — ek hi "reject sab" nahi</td></tr>
+  </table>
+
+  <div class="note"><b>Idempotent sources:</b> <code>save_source()</code> content-checksum pe dedup
+  karta hai per run — wahi page do mirror URLs se aaya to EK row (house pattern: checksum =
+  identity). Report citations isi table ke ids pe earn hongi (P5 phase).</div>
+
+  <p><b>Interview Qs (walk-152):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> Budget reservation me COMMIT reserve ke turant baad kyun, provider call ke baad kyun nahi?<br>
+  <b>A:</b> Reservation hi checkpoint hai. Crash-after-reserve me ek budget unit waste hota hai — bas. Ulta order (spend karo, phir record karo) me crash ka matlab: paisa kharch hua aur koi record nahi — budget enforcement ka poora point hi mar gaya. Waste-one-unit safe direction hai.</div>
+  <div class="qa"><b>Q2 (easy):</b> `AgentStep.observation_json` nullable kyun hai jabki `action_json` NOT NULL?<br>
+  <b>A:</b> Kyunki ye checkpoint-then-execute ka DB-shape hai: intention (action) execute hone se pehle likhi jaati hai, result (observation) baad me. NULL observation = "decided but maybe not acted" — resume isi se jaanta hai kahan se uthana hai. Dono NOT NULL hote to ye distinction schema me express hi nahi ho sakta tha.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> LLM ka plan 12 tasks maangta hai — reject karoge, retry karoge, ya kuch aur?<br>
+  <b>A:</b> Clamp (truncate to MAX_TASKS). Reject + retry = ek aur LLM call us cheez ke liye jo hamare haath me hai (ceiling). Par ye sirf BUDGET fields ke liye — invented role ya extra field STRUCTURE ki galti hai, wahan ValidationError → fallback_plan (1 searcher task). Over-ambition aur garbage alag failure classes hain, alag jawab milte hain.</div>
+
+  <p><span class="tag ok">SHIPPED</span> <code>src/deep_research/</code> db+schemas+budgets+cli-stub ·
+  <b>17/17 tests first-run green</b> (zero network, zero keys) · `uv.lock` committed ·
+  `ci-deep-research.yml` (YAML-parsed). Agla: P2 — tool registry + role scoping + data-framing.</p>
+</article>
 
 <article id="walk-151">
   <h2>Walk 151 — Phase 0: design freeze (naya arc khula) <span class="tag">DESIGN</span> <span class="tag ok">GOAL P-II</span></h2>
