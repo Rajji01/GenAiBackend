@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lead Lab — Sales & Lead Enrichment (free-tier rebuild)</title>
+<style>
+  :root{
+    --bg:#fff8f0; --card:#ffffff; --ink:#3d2c1e; --muted:#8a7360;
+    --accent:#c2410c; --accent-soft:#ffedd5; --line:#f0ddc8;
+    --good:#166534; --warn:#b45309; --code:#fdf3e7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+  .wrap{max-width:980px;margin:0 auto;padding:24px 20px 80px}
+  header{border-bottom:3px solid var(--accent);padding:28px 0 18px;margin-bottom:28px}
+  h1{margin:0 0 6px;font-size:1.7rem;color:var(--accent)}
+  .sub{color:var(--muted);font-size:.95rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:22px 0;box-shadow:0 2px 6px rgba(120,70,20,.06)}
+  .card h2{margin:0 0 10px;font-size:1.15rem;color:var(--accent)}
+  .tag{display:inline-block;background:var(--accent-soft);color:var(--accent);font-size:.72rem;font-weight:700;padding:2px 10px;border-radius:99px;margin-bottom:8px;letter-spacing:.4px}
+  table{width:100%;border-collapse:collapse;font-size:.88rem;margin:10px 0}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--accent-soft);color:var(--accent)}
+  code{background:var(--code);padding:1px 6px;border-radius:6px;font-size:.86em}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;font-size:.84rem}
+  .good{color:var(--good);font-weight:600}.warn{color:var(--warn);font-weight:600}
+  .qa{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;padding:12px 16px;margin:12px 0}
+  .qa b{color:var(--accent)}
+  .fig{background:#fffdf9;border:1px dashed var(--line);border-radius:12px;padding:14px;margin:14px 0;text-align:center}
+  .fig figcaption{font-size:.8rem;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>📇 Lead Lab — Sales & Lead Enrichment</h1>
+  <div class="sub">freeCodeCamp ke Oxylabs-based agent demo ka <b>free-tier rebuild</b> · DuckDuckGo lite + Google News RSS + urllib + free Gemini · budget prompt me nahi, <b>CODE me</b> · 32 tests zero-network · 2026-12-20</div>
+</header>
+
+<div class="card">
+  <span class="tag">YE HAI KYA</span>
+  <h2>Ek lead aata hai → scored, researched, email-ready lead nikalta hai</h2>
+  <p>CSV me ek row: company, website, contact. Pipeline use web se research karti hai aur deti hai: <b>ICP fit score (1–10)</b>, tier (Hot/Warm/Cold-Disqualify), company summary, recent news, 3 talking points, aur ek sub-120-word personalized cold email. Reference project (YT video) ye sab <b>paid Oxylabs API + GPT-4.1 + Google Sheets + n8n</b> se karta tha — yahan har paid cheez ki free jagah hai.</p>
+  <table>
+    <tr><th>Reference (paid)</th><th>Yahan (free)</th><th>Honest limit</th></tr>
+    <tr><td>Oxylabs <code>/v1/search</code></td><td>Search <b>ladder</b>: DDG lite → Google News RSS</td><td>DDG unofficial hai — challenge-block kar sakta hai (live hua!); isliye ladder</td></tr>
+    <tr><td>Oxylabs <code>/v1/scrape</code> (JS render)</td><td><code>urllib</code> GET + stdlib HTML→text</td><td><b>No JS rendering</b> — SPA thin text dega, pipeline snippets pe lean karegi</td></tr>
+    <tr><td>OpenAI GPT-4.1 + tool loop</td><td>Free Gemini, structured output (Pydantic-validated)</td><td>5 req/min free quota — <code>--limit 1</code> se test karo</td></tr>
+    <tr><td>Google Sheets + n8n trigger</td><td>Local CSV, idempotent re-run (Enriched rows skip)</td><td>Trigger nahi hai — batch run hai (demo ke liye sahi size, §3-7)</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <span class="tag">THE SENIOR BEAT</span>
+  <h2>Agent loop deliberately NAHI — budget CODE me hai, prompt me nahi</h2>
+  <p>Reference GPT-4.1 ko tools deta hai aur phir prompt me <i>begta</i> hai: "Call the Search tool EXACTLY ONCE… Do NOT do extra searches." Ye budget <b>ummeed se enforce</b> hota hai — model maane to. Lekin is workflow me branching judgment hai hi nahi: hamesha search → fetch → score. Jahan orchestration fixed hai wahan agent nahi, <b>pipeline</b> banao (P6_DESIGN ka "when NOT to agent" rule). Result:</p>
+  <ul>
+    <li>1 search + 1 fetch + 1 LLM call per lead — extra spend <b>structurally impossible</b> (test-pinned: counting providers)</li>
+    <li>3+ LLM calls → 1 (free-tier quota 3× aage jaati hai)</li>
+    <li>LLM sirf judgment pe kharch hota hai (scoring + email), plumbing pe nahi</li>
+  </ul>
+
+  <figure class="fig">
+  <svg viewBox="0 0 900 190" xmlns="http://www.w3.org/2000/svg" style="max-width:100%">
+    <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#c2410c"/></marker></defs>
+    <rect x="10" y="60" width="120" height="54" rx="10" fill="#ffedd5" stroke="#c2410c"/>
+    <text x="70" y="83" text-anchor="middle" font-size="13" fill="#3d2c1e">CSV lead</text>
+    <text x="70" y="100" text-anchor="middle" font-size="10" fill="#8a7360">(skip if Enriched)</text>
+    <rect x="175" y="60" width="150" height="54" rx="10" fill="#fff" stroke="#c2410c"/>
+    <text x="250" y="83" text-anchor="middle" font-size="13" fill="#3d2c1e">1× search</text>
+    <text x="250" y="100" text-anchor="middle" font-size="10" fill="#8a7360">DDG lite → GNews RSS</text>
+    <rect x="370" y="60" width="150" height="54" rx="10" fill="#fff" stroke="#c2410c"/>
+    <text x="445" y="83" text-anchor="middle" font-size="13" fill="#3d2c1e">1× fetch website</text>
+    <text x="445" y="100" text-anchor="middle" font-size="10" fill="#8a7360">urllib + html→text</text>
+    <rect x="565" y="60" width="160" height="54" rx="10" fill="#fff" stroke="#c2410c"/>
+    <text x="645" y="83" text-anchor="middle" font-size="13" fill="#3d2c1e">1× Gemini (judge)</text>
+    <text x="645" y="100" text-anchor="middle" font-size="10" fill="#8a7360">framed evidence → schema</text>
+    <rect x="770" y="60" width="120" height="54" rx="10" fill="#ffedd5" stroke="#c2410c"/>
+    <text x="830" y="83" text-anchor="middle" font-size="13" fill="#3d2c1e">CSV out</text>
+    <text x="830" y="100" text-anchor="middle" font-size="10" fill="#8a7360">+ earned sources</text>
+    <line x1="130" y1="87" x2="172" y2="87" stroke="#c2410c" stroke-width="2" marker-end="url(#ar)"/>
+    <line x1="325" y1="87" x2="367" y2="87" stroke="#c2410c" stroke-width="2" marker-end="url(#ar)"/>
+    <line x1="520" y1="87" x2="562" y2="87" stroke="#c2410c" stroke-width="2" marker-end="url(#ar)"/>
+    <line x1="725" y1="87" x2="767" y2="87" stroke="#c2410c" stroke-width="2" marker-end="url(#ar)"/>
+    <text x="250" y="140" text-anchor="middle" font-size="10" fill="#b45309">fail → search_failed flag, aage badho</text>
+    <text x="445" y="155" text-anchor="middle" font-size="10" fill="#b45309">fail → fetch_failed flag, aage badho</text>
+    <text x="645" y="140" text-anchor="middle" font-size="10" fill="#b45309">fail → row Error:Class, batch continues</text>
+    <text x="450" y="25" text-anchor="middle" font-size="12" fill="#c2410c" font-weight="bold">Budget = code: har box exactly ek baar chalta hai</text>
+  </svg>
+  <figcaption>Fig 1 — deterministic pipeline; degrade-not-fail har leg pe, LLM sirf judgment step</figcaption>
+  </figure>
+</div>
+
+<div class="card">
+  <span class="tag">GUARDS (house patterns, applied)</span>
+  <h2>Web content untrusted hai, LLM output bhi</h2>
+  <ul>
+    <li><b>Data-framing:</b> snippets + page text <code>&lt;untrusted-*&gt;</code> frames me jaate hain, embedded closing-marker neutralized — hostile page apna frame band karke instructions nahi de sakta (deep-research walk-153 ka pattern, copied per project).</li>
+    <li><b>Earned sources:</b> CSV ka <code>sources</code> column CODE likhta hai (jo URLs actually search/fetch hue) — LLM kabhi nahi. P2 ke earned citations ka lead edition.</li>
+    <li><b>Fabricated-URL lie-detector:</b> <code>recent_news</code> me koi URL jo pipeline ne kabhi dekha hi nahi = model ne apna evidence gadha → URL dropped (<code>[unverified link removed]</code>), row flagged <code>fabricated_url_dropped</code> (walk-136 ka phantom-quote check).</li>
+    <li><b>Schema = gate:</b> score 0/11, invented tier, extra field — sab ValidationError pe marte hain. Reply validated hota hai, trusted nahi.</li>
+    <li><b>Per-row isolation + idempotency:</b> ek lead fail → us row pe <code>Error: ClassName</code> (class name only), batch chalti rahti hai; re-run pe Enriched rows free me skip.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <span class="tag">LIVE CATCHES (2026-12-20)</span>
+  <h2>Do real bugs, live pakde, fixes ship hue</h2>
+  <ol>
+    <li><span class="warn">DDG challenge-block:</span> <code>html.duckduckgo.com</code> ne is client ko anomaly page diya (0 results, no error!) jabki <code>lite.duckduckgo.com</code> ne jawab diya. Fix: lite default + <b>Google News RSS fallback-ladder</b> (RSS published format hai, scraped HTML nahi — markup-stable). Lesson: challenge page 0 hits me parse hota hai, isliye ladder "empty YA error" dono pe utarti hai.</li>
+    <li><span class="warn">Windows TLS:</span> stdlib verification valid sites pe bhi fail hui (lazy intermediate-cert store). Fix: certifi-backed <code>SSLContext</code> har urlopen pe — verification kabhi OFF nahi ki.</li>
+  </ol>
+  <pre>uv run leads --check-providers   # FREE live drill → PROVIDERS GREEN
+uv run pytest -q                 # 32 passed, zero network</pre>
+</div>
+
+<div class="card">
+  <span class="tag">INTERVIEW QS</span>
+  <h2>Walk-155 ke 3 sawaal</h2>
+  <div class="qa"><b>Q1 (easy):</b> Reference prompt me likhta hai "call the tool EXACTLY ONCE" — isme kya risk hai, aur yahan wahi guarantee kaise di gayi?<br><i>Hint: prompt = request, code = law. Pipeline me provider call sirf ek jagah hai; CountingSearch/CountingFetch tests (1,1,1) pin karte hain.</i></div>
+  <div class="qa"><b>Q2 (easy):</b> Search provider exception ke time pipeline 500 kyu nahi deti? <code>degraded</code> list me kya jaata hai aur error message me class name ONLY kyu?<br><i>Hint: degrade-not-fail + provider messages untrusted bytes hain (deep-research walk-153 ka rule).</i></div>
+  <div class="qa"><b>Q3 (conceptual):</b> "Agent banao" ka ask tha, tumne pipeline banayi — interviewer ko 3-condition framework se defend karo. Kab ye design TOOTEGA aur sach me agent loop chahiye hoga?<br><i>Hint: P6_DESIGN ka "when NOT to agent": fixed orchestration / no mid-run branching / bounded steps. Agent tab chahiye jab evidence DECIDE kare agla step kya hai (e.g. "pricing page dhundo agar homepage pe nahi mila") — tab deep-research ka planner-executor shape lagta hai.</i></div>
+</div>
+
+<div class="card">
+  <span class="tag">REFERENCE</span>
+  <h2>Kahan se aaya</h2>
+  <p>freeCodeCamp "AI Agents for Beginners" (YT <code>5tigibIvyFo</code>, repo <code>beaucarnes/ai-agents-sales-lead-enrichment</code>): n8n workflow + ~140-line Python mirror. Wahan ka JSON schema (keys, ICP rubric, email rules) yahan Pydantic contract ban gaya — outputs drop-in comparable hain. Paid legs ka free mapping upar Table 1 me.</p>
+</div>
+
+</div>
+</body>
+</html>

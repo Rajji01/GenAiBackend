@@ -1,0 +1,30 @@
+# lead-enrichment CI - zero secrets, zero network in tests (free providers are
+# live-drilled locally, never in CI; the LLM is a fake callable in the suite).
+name: lead-enrichment-ci
+
+on:
+  push:
+    paths:
+      - "lead-enrichment/**"
+      - ".github/workflows/ci-lead-enrichment.yml"
+  pull_request:
+    paths:
+      - "lead-enrichment/**"
+      - ".github/workflows/ci-lead-enrichment.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lead-enrichment
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      # a stale uv.lock fails HERE - the fresh-clone bug class
+      - name: Sync (locked)
+        run: uv sync --locked
+      - name: Tests (zero network, zero keys)
+        run: uv run pytest -q

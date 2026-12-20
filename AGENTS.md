@@ -79,6 +79,27 @@ These have been established across many sessions. Break them and the user will c
 
 ## 4. Current state (as of 2026-10-04)
 
+### Lead-Enrichment (Rajat-directed applied build) — walk 155, DONE 2026-12-20
+
+`lead-enrichment/` — Rajat's explicit ask ("yt video wala project, oxy paid API hata ke idhr bana"):
+free-tier rebuild of the freeCodeCamp sales-lead-enrichment agent (repo
+`beaucarnes/ai-agents-sales-lead-enrichment`, YT `5tigibIvyFo`). Every paid leg replaced:
+Oxylabs `/v1/search` → **search LADDER** (DDG lite → Google News RSS, both keyless; empty OR
+error walks down); Oxylabs `/v1/scrape` → urllib + stdlib HTML→text (**no JS rendering**,
+honest flag); GPT-4.1 → free Gemini structured output (Pydantic-validated, lazy import);
+Google Sheets → local CSV (idempotent re-runs: Enriched rows skip; per-row `Error: ClassName`
+isolation). **The senior beat: the reference prompt-BEGS its budget ("call EXACTLY ONCE") —
+here the budget is CODE** (deterministic pipeline, 1 search + 1 fetch + 1 LLM call per lead,
+counting-provider test-pinned; P6's "when NOT to agent" applied). House guards: data-framing
+with closing-marker neutralization, code-earned `sources` column, fabricated-URL-in-recent_news
+dropped + flagged (walk-136 pattern), degrade-not-fail flags riding into the CSV status.
+**Two live catches shipped as fixes:** html.duckduckgo challenge-blocked (0 hits, no error) →
+lite default + RSS ladder; Windows lazy intermediate-cert store broke stdlib TLS → certifi
+`SSLContext` everywhere (verification never off). **32 tests zero-network; live drill
+`uv run leads --check-providers` → PROVIDERS GREEN.** Own CI `ci-lead-enrichment.yml`
+(zero secrets). Notes: `LEAD_LAB.html` (amber palette) + README. Rajat's leg: live LLM run
+(`uv run leads --csv sample_leads.csv --limit 1`, needs GEMINI_API_KEY).
+
 ### Deep-Research Worker (GOAL P-II) — CURRENT FOCUS, BUILD STARTED 2026-12-04
 
 `deep-research/` — the multi-agent worker (GOAL.md P-II; picked as the next arc per GOAL §4's
