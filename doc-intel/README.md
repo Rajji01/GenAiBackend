@@ -34,16 +34,27 @@ implementer." That gap is this project.
   (back through their stage); terminal states sticky + DB CHECK constraints. CLI stub
   (`docintel ingest/show/list`). Day-1 CI `ci-doc-intel.yml` (zero secrets, zero network).
 
+- **Walk 171 (2026-12-31) — P2 parse ladder rung 1 (23/23, 9 new first-run).** `parse.py`:
+  cheapest-first `(route, fn)` ladder; success records `parse_route` on the document ("how was
+  this text obtained" = the first post-mortem question); all-rungs-fail = PARSE_FAILED with the
+  last failure's CLASS NAME only. Rung 1 shipped (pypdf text-layer + strict-UTF-8 txt); OCR/VLM
+  = named seams (a same-signature callable appends to the ladder — fake-OCR test proves it).
+  Honesty pins: scan-twin PDF (opens fine, no text) → NoTextLayer, never a silent empty;
+  binary garbage → strict UnicodeDecodeError, never laundered via errors="replace"; oversized
+  text truncated WITH a visible mark. Fixtures GENERATED in-test (`make_pdf` computes xref
+  offsets itself; `make_pdf(None)` = the scan twin). CLI gains `docintel parse <id>` (FREE).
+
 ## Run it
 
 ```bash
 cd doc-intel
 uv sync
-uv run pytest -q            # 14 tests, zero network
+uv run pytest -q            # 23 tests, zero network
 uv run docintel ingest path/to/file.pdf   # FREE: checksum-idempotent, row = RECEIVED
+uv run docintel parse 1                   # FREE: text-layer ladder; exit 1 = PARSE_FAILED
 uv run docintel list                      # FREE
 uv run docintel show 1                    # FREE: status + route + fields
 ```
 
-DB = `docintel.db` (sqlite) or `DOCINTEL_DATABASE_URL` / `--db`. Parse/extract stages land
-in P2–P3; nothing priced exists yet.
+DB = `docintel.db` (sqlite) or `DOCINTEL_DATABASE_URL` / `--db`. Extract stage lands in P3;
+nothing priced exists yet.

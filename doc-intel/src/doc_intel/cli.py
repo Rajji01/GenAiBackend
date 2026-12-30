@@ -23,6 +23,9 @@ def main(argv: list[str] | None = None) -> int:
     p_show = sub.add_parser("show", help="one document + its fields")
     p_show.add_argument("id", type=int)
 
+    p_parse = sub.add_parser("parse", help="run the parse ladder on a document (FREE)")
+    p_parse.add_argument("id", type=int)
+
     sub.add_parser("list", help="all documents, newest first")
 
     args = parser.parse_args(argv)
@@ -38,6 +41,18 @@ def main(argv: list[str] | None = None) -> int:
                 doc, created = db.ingest_document(session, path.name, path.read_bytes())
                 print(f"{'NEW' if created else 'DUP'} doc {doc.id} {doc.filename} [{doc.status}]")
             return 0
+
+        if args.cmd == "parse":
+            from . import parse as parse_mod
+
+            doc = session.get(db.Document, args.id)
+            if doc is None:
+                print(f"no document {args.id}")
+                return 1
+            parse_mod.parse_document(session, doc)
+            print(f"doc {doc.id} [{doc.status}] route={doc.parse_route} "
+                  f"reason={doc.failure_reason}")
+            return 0 if doc.status == db.PARSED else 1
 
         if args.cmd == "show":
             doc = session.get(db.Document, args.id)

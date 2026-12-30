@@ -45,10 +45,41 @@
   <p>dirty documents → evidence-first extraction → human review queue → analytics · GOAL ka aakhri project</p>
 </header>
 <nav>
+  <a href="#w171">walk 171 · P2 parse ladder</a>
   <a href="#w170">walk 170 · P1 trail store</a>
   <a href="#w169">walk 169 · P0 design freeze</a>
 </nav>
 <main>
+
+<article id="w171">
+<h2>Walk 171 — P2: parse ladder rung 1 (23/23, 9 new first-run)</h2>
+<p><span class="tag">pypdf text-layer</span><span class="tag">route recorded</span><span class="tag">generated fixtures</span></p>
+<p><b>Kya hua:</b> `parse.py` — cheapest-first ladder jiska har rung `(route_name, fn)` pair hai;
+success pe <b>route document pe RECORD</b> hota hai (`parse_route`), sab rungs fail pe
+<b>PARSE_FAILED + aakhri failure ka sirf class name</b> (library bytes kabhi nahi). Rung 1
+shipped (pypdf text-layer + UTF-8 txt); OCR/VLM seams named — same signature ka koi bhi callable
+ladder me append ho jata hai (fake-OCR test se proven). CLI `docintel parse &lt;id&gt;` (FREE).</p>
+<table>
+<tr><th>Honesty invariant (test-pinned)</th><th>Matlab</th></tr>
+<tr><td><b>Scan-twin PDF → PARSE_FAILED "NoTextLayer"</b></td><td>pypdf scan ko khushi-khushi kholta hai aur empty string deta hai — wo "empty document" NAHI hai, wo "OCR chahiye" hai; silent empty extraction = downstream me 100% fabrication</td></tr>
+<tr><td>Binary garbage → UnicodeDecodeError, strict decode</td><td>errors="replace" binary ko "text" bana ke launder kar deta — strict raise + ladder descend hi imaandar raasta hai</td></tr>
+<tr><td>Oversized text truncated WITH visible mark</td><td>pathological doc unbounded row nahi banta; truncation text me hi likha hai (walk-153 pattern)</td></tr>
+<tr><td>Fixtures GENERATE hote hain, committed nahi</td><td>`make_pdf(text)` xref offsets khud compute karta hai — valid one-page PDF; `make_pdf(None)` = structurally same, empty content stream = perfect scan twin</td></tr>
+<tr><td>Re-parse sirf RECEIVED/PARSE_FAILED se</td><td>PARSED doc pe parse() refuse karta hai — stage machine ko bypass karne ka koi function-level raasta nahi</td></tr>
+</table>
+<div class="iq"><b>IQ1:</b> Scan wali PDF pe empty string return karna bug kyun hai, exception kyun?<br>
+<i>Empty string pipeline me aage bahegi — extractor ko khali text milega aur required fields pe wo
+INVENT karega. NoTextLayer exception ladder ko agla rung try karati hai, aur rung na ho to
+PARSE_FAILED named state banta hai jisse operator ko pata hai "OCR lagao", "document khali tha" nahi.</i></div>
+<div class="iq"><b>IQ2:</b> Test fixtures me real PDFs commit kyun nahi kiye?<br>
+<i>Third-party content license/PII risk + binary blobs diff nahi hote. Generator se banaya PDF
+deterministic hai, 30 lines me readable hai, aur scan-twin variant free me milta hai — fixture
+khud documentation ban jata hai.</i></div>
+<div class="iq"><b>IQ3:</b> parse_route store karne ka operational payoff?<br>
+<i>Post-mortem: "extraction galat kyun?" ka pehla fork hi "text kahan se aaya" hai — text-layer
+exact hota hai, OCR noisy, VLM hallucinate kar sakta hai. Route ke bina teeno ek jaise dikhte
+hain; route ke saath OCR-route rows pe alag floors/review policy lag sakti hai.</i></div>
+</article>
 
 <article id="w170">
 <h2>Walk 170 — P1: trail store + status machine (14/14 first-run)</h2>
