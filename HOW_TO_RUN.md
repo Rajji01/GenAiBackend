@@ -32,7 +32,7 @@ cd narration-enrichment && uv run pytest -q && cd ../evalops && uv run pytest -q
   && cd ../deep-research && uv run pytest -q && cd ../lead-enrichment && uv run pytest -q \
   && cd ../mcp-hub && uv run pytest -q && cd ../doc-intel && uv run pytest -q
 ```
-Expected: **556 + 60 + 74 + 32 + 33 + 46 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
+Expected: **556 + 60 + 74 + 32 + 33 + 57 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
 
 ---
 
@@ -145,15 +145,19 @@ HUB_BACKENDS=live MCP_HUB_KEY=<raw> uv run hub serve
 ```bash
 cd doc-intel
 uv sync                                    # 🟢 one-time
-uv run pytest -q                           # 🟢 46 tests, zero network — sab green hone chahiye
+uv run pytest -q                           # 🟢 57 tests, zero network — sab green hone chahiye
 uv run docintel ingest sample.pdf          # 🟢 FREE: checksum-idempotent; same file dobara = DUP same id
 uv run docintel parse 1                    # 🟢 FREE: pypdf text-layer ladder; scan = PARSE_FAILED (exit 1, honest)
 uv run docintel list                       # 🟢 FREE: newest first
 uv run docintel show 1                     # 🟢 FREE: status + parse_route + fields
+uv run docintel report -o review.html      # 🟢 FREE: review queue + auto-approve rate (escaped HTML)
+uv run docintel review correct 1 total 165.00  # 🟢 FREE: field fix + golden candidate mined
+uv run docintel review approve 1           # 🟢 FREE: IN_REVIEW -> APPROVED (audited)
+uv run docintel candidates                 # 🟢 FREE: corrections se mined goldens
 ```
 
 - DB: `docintel.db` (gitignored) ya `--db sqlite:///path.db` ya `DOCINTEL_DATABASE_URL`.
-- Abhi P4 tak code-side: parse ke aage extract/route abhi CLI me exposed nahi — review CLI (P5) ke saath judenge; tab ye section usi walk update hoga.
+- P5 tak code-side done: extract/route library se chalte hain (live Gemini extractor = P7 [Rajat]); review/report CLI upar hai.
 - Notes: `doc-intel/DOCINTEL_LAB.html` + design `doc-intel/P-V_DESIGN.md`.
 - ☁️ Priced legs abhi ZERO — Gemini extraction P7 pe aayegi ([Rajat]).
 
@@ -234,7 +238,7 @@ rarely touched. `cd backend && ./mvnw test`.
 | `ci-evalops.yml` | `evalops/**` | 60 tests + self-gate + report artifact + `uv build` |
 | `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 74 tests + 2 EvalOps gates (customer #2) |
 | `ci-mcp-hub.yml` | `mcp-hub/**` + `evalops/**` | locked sync + 33 tests + 2 EvalOps gates (customer #3) |
-| `ci-doc-intel.yml` | `doc-intel/**` | locked sync + 46 tests (P-V; EvalOps gates P6 pe judenge) |
+| `ci-doc-intel.yml` | `doc-intel/**` | locked sync + 57 tests (P-V; EvalOps gates P6 pe judenge) |
 | `ci-lead-enrichment.yml` | `lead-enrichment/**` | locked sync + 32 tests |
 
 **Rule (AGENTS §3-16a):** jo bhi walk naya runnable surface add kare, usi walk ye file update hogi.

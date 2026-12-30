@@ -28,6 +28,23 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("list", help="all documents, newest first")
 
+    p_rev = sub.add_parser("review", help="human review verbs (IN_REVIEW docs only)")
+    rev_sub = p_rev.add_subparsers(dest="verb", required=True)
+    for verb in ("approve", "reject"):
+        p = rev_sub.add_parser(verb)
+        p.add_argument("id", type=int)
+        p.add_argument("--reviewer", default="local")
+    p_corr = rev_sub.add_parser("correct")
+    p_corr.add_argument("id", type=int)
+    p_corr.add_argument("field")
+    p_corr.add_argument("value")
+    p_corr.add_argument("--reviewer", default="local")
+
+    p_rep = sub.add_parser("report", help="write the static review-queue HTML (FREE)")
+    p_rep.add_argument("-o", "--out", default="review.html")
+
+    sub.add_parser("candidates", help="golden candidates mined from corrections (FREE)")
+
     args = parser.parse_args(argv)
     engine = db.get_engine(args.db)
 
@@ -53,6 +70,44 @@ def main(argv: list[str] | None = None) -> int:
             print(f"doc {doc.id} [{doc.status}] route={doc.parse_route} "
                   f"reason={doc.failure_reason}")
             return 0 if doc.status == db.PARSED else 1
+
+        if args.cmd == "review":
+            from . import review
+
+            doc = session.get(db.Document, args.id)
+            if doc is None:
+                print(f"no document {args.id}")
+                return 1
+            if args.verb == "approve":
+                review.approve_document(session, doc, reviewer=args.reviewer)
+            elif args.verb == "reject":
+                review.reject_document(session, doc, reviewer=args.reviewer)
+            else:
+                review.correct_field(session, doc, args.field, args.value,
+                                     reviewer=args.reviewer)
+                print(f"golden candidate queued: doc {doc.id} field {args.field}")
+            print(f"doc {doc.id} [{doc.status}]")
+            return 0
+
+        if args.cmd == "report":
+            from pathlib import Path as _P
+
+            from . import report
+
+            _P(args.out).write_text(report.render(session), encoding="utf-8")
+            print(f"wrote {args.out}")
+            return 0
+
+        if args.cmd == "candidates":
+            from . import review
+
+            rows = review.list_candidates(session)
+            if not rows:
+                print("no golden candidates yet - corrections mine them")
+            for c in rows:
+                print(f"candidate {c.id}: doc {c.document_id} field {c.field_name} "
+                      f"expected={c.expected_value!r}")
+            return 0
 
         if args.cmd == "show":
             doc = session.get(db.Document, args.id)

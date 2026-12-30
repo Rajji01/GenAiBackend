@@ -45,6 +45,7 @@
   <p>dirty documents → evidence-first extraction → human review queue → analytics · GOAL ka aakhri project</p>
 </header>
 <nav>
+  <a href="#w174">walk 174 · P5 review loop</a>
   <a href="#w173">walk 173 · P4 router</a>
   <a href="#w172">walk 172 · P3 extractor</a>
   <a href="#w171">walk 171 · P2 parse ladder</a>
@@ -52,6 +53,36 @@
   <a href="#w169">walk 169 · P0 design freeze</a>
 </nav>
 <main>
+
+<article id="w174">
+<h2>Walk 174 — P5: review loop + escaped static report (57/57, 11 new)</h2>
+<p><span class="tag">correction = golden candidate</span><span class="tag">audit every verb</span><span class="tag">stored-XSS defused</span></p>
+<p><b>Kya hua:</b> `review.py` (approve/correct/reject — sirf IN_REVIEW pe, status machine
+baaki sab refuse karti hai) + `report.py` (self-contained HTML, stdlib, no server) + CLI verbs.
+<b>Correction hi asli product hai:</b> field fix hota hai AUR golden candidate queue hota hai
+(input = parsed_text, expected = insaan ki value) — P6 ke EvalOps gates jo dataset chalayenge
+wo review se MINE hota hai, invent nahi.</p>
+<table>
+<tr><th>Invariant (test-pinned)</th><th>Kyun</th></tr>
+<tr><td>Correct: confidence 1.0 + flag `human_corrected` + <b>purani evidence cleared</b></td><td>quote PURANI value ko justify karti thi; insaan ka word = certainty by definition</td></tr>
+<tr><td>Re-correction me candidate UPDATE hota hai (UNIQUE doc+field)</td><td>latest human word wins — duplicate candidates dataset ko pollute karte</td></tr>
+<tr><td>Har verb ki audit row (who/when/before/after)</td><td>review trail = compliance artifact; before=150.00 after=165.00 pinned</td></tr>
+<tr><td>Report me <b>evidence IN CONTEXT</b> (±60 chars excerpt)</td><td>reviewer ek page pe decide kare, source kholne na pade (research finding)</td></tr>
+<tr><td>Hostile `&lt;script&gt;` escaped — raw kabhi nahi</td><td>mined document content hi page ka data hai = stored-XSS vector (walk-149)</td></tr>
+<tr><td>Auto-approve rate: empty denominator = "unknowable"</td><td>0% ya 100% fake karna dono jhooth; flat rate over time = dead loop (tracked ops number)</td></tr>
+</table>
+<div class="iq"><b>IQ1:</b> Correction pe evidence NULL kyun kar dete ho?<br>
+<i>Stored quote model ki PURANI value ka saboot thi. Nayi human value ke saath purani quote
+rakhna "verified" ka jhootha look deta. Human row ka apna flag hai (`human_corrected`) —
+provenance alag class hai, verification alag.</i></div>
+<div class="iq"><b>IQ2:</b> Golden candidate me expected = human value, model output kyun nahi?<br>
+<i>Golden ka kaam future extractor ko judge karna hai — judge ka answer-key insaan deta hai.
+Model ka galat output meta-context hai, expected nahi (evalops walk-147 ka promote pattern).</i></div>
+<div class="iq"><b>IQ3:</b> Review queue static HTML kyun, FastAPI dashboard kyun nahi?<br>
+<i>Single reviewer + local pipeline = server ek operational liability hai bina user ke. Static
+file CI-artifact ban sakta hai, email ho sakta hai, aur attack surface zero. Trigger named hai:
+≥2 concurrent reviewers aaye to assignment/locking wala web app earned hoga.</i></div>
+</article>
 
 <article id="w173">
 <h2>Walk 173 — P4: router — floors + rules, ek queue (46/46, 11 new)</h2>

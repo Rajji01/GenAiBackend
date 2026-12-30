@@ -143,6 +143,28 @@ class ReviewAction(Base):
     )
 
 
+class GoldenCandidate(Base):
+    """A human CORRECTION, queued as a future eval golden (design decision #7).
+
+    input = the document's parsed_text, expected = the human's value. One row
+    per (document, field): a re-correction updates the expected value — the
+    latest human word wins.
+    """
+
+    __tablename__ = "golden_candidates"
+    __table_args__ = (
+        UniqueConstraint("document_id", "field_name", name="uq_candidate_doc_field"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    field_name: Mapped[str] = mapped_column(String(64))
+    expected_value: Mapped[str | None] = mapped_column(Text, default=None)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime, default=lambda: dt.datetime.now(dt.timezone.utc)
+    )
+
+
 # ---------------------------------------------------------------- engine
 
 def get_engine(url: str | None = None):

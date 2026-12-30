@@ -62,17 +62,32 @@ implementer." That gap is this project.
   confidence precisely because the model never did the arithmetic); unparseable values are
   the floors' problem, not the rule's; non-required fields never block.
 
+- **Walk 174 (2026-12-31) — P5 review loop + escaped static report (57/57, 11 new first-run).**
+  `review.py` (approve/correct/reject, IN_REVIEW only — the status machine refuses everything
+  else) + `report.py` (self-contained HTML, stdlib, no server) + CLI verbs. The correction is
+  the product: it fixes the field (confidence 1.0, `human_corrected` flag, OLD evidence
+  cleared — the quote justified the old value) AND queues a golden candidate (input =
+  parsed_text, expected = the human's value; re-correction updates it — latest human word
+  wins). Every verb writes an audit row. Report shows evidence IN CONTEXT (±60-char excerpt),
+  escapes hostile content (`<script>` pinned), and tracks the auto-approve rate with an
+  honest empty-denominator state.
+
 ## Run it
 
 ```bash
 cd doc-intel
 uv sync
-uv run pytest -q            # 46 tests, zero network
+uv run pytest -q            # 57 tests, zero network
 uv run docintel ingest path/to/file.pdf   # FREE: checksum-idempotent, row = RECEIVED
 uv run docintel parse 1                   # FREE: text-layer ladder; exit 1 = PARSE_FAILED
 uv run docintel list                      # FREE
 uv run docintel show 1                    # FREE: status + route + fields
+uv run docintel report -o review.html     # FREE: review queue + auto-approve rate (escaped HTML)
+uv run docintel review correct 1 total 165.00   # FREE: fixes field + queues a golden candidate
+uv run docintel review approve 1          # FREE: IN_REVIEW -> APPROVED (audited)
+uv run docintel candidates                # FREE: mined goldens from corrections
 ```
 
-DB = `docintel.db` (sqlite) or `DOCINTEL_DATABASE_URL` / `--db`. Extract stage lands in P3;
-nothing priced exists yet.
+DB = `docintel.db` (sqlite) or `DOCINTEL_DATABASE_URL` / `--db`. Extract/route run through
+the library today (fixture extractor in tests); the LIVE Gemini extractor + its CLI wiring is
+P7 ([Rajat]). Nothing priced exists yet.
