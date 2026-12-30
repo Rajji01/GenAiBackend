@@ -238,7 +238,7 @@ rarely touched. `cd backend && ./mvnw test`.
 | `ci-evalops.yml` | `evalops/**` | 60 tests + self-gate + report artifact + `uv build` |
 | `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 74 tests + 2 EvalOps gates (customer #2) |
 | `ci-mcp-hub.yml` | `mcp-hub/**` + `evalops/**` | locked sync + 33 tests + 2 EvalOps gates (customer #3) |
-| `ci-doc-intel.yml` | `doc-intel/**` | locked sync + 57 tests (P-V; EvalOps gates P6 pe judenge) |
+| `ci-doc-intel.yml` | `doc-intel/**` + `evalops/**` | locked sync + 57 tests + 2 EvalOps gates (customer #4) |
 | `ci-lead-enrichment.yml` | `lead-enrichment/**` | locked sync + 32 tests |
 
 **Rule (AGENTS §3-16a):** jo bhi walk naya runnable surface add kare, usi walk ye file update hogi.

@@ -1,0 +1,39 @@
+{
+  "name": "doc-intel-evidence-contract",
+  "cases": [
+    {
+      "key": "verbatim-quote-verifies",
+      "input": {
+        "text": "Vendor: Acme\nTotal: 150.00",
+        "fields": [{"name": "vendor", "value": "Acme", "evidence": "Vendor: Acme", "confidence": 0.9}]
+      },
+      "expected": "verified:0.9"
+    },
+    {
+      "key": "case-insensitive-quote-verifies",
+      "input": {
+        "text": "Vendor: Acme\nTotal: 150.00",
+        "fields": [{"name": "vendor", "value": "Acme", "evidence": "vendor: acme", "confidence": 0.8}]
+      },
+      "expected": "verified:0.8"
+    },
+    {
+      "key": "fabricated-quote-dropped-and-capped",
+      "input": {
+        "text": "Vendor: Acme\nTotal: 150.00",
+        "fields": [{"name": "total", "value": "150.00", "evidence": "Grand Total: 150.00 USD", "confidence": 0.98}]
+      },
+      "expected": "fabricated:0.5",
+      "meta": {"note": "0.98 -> FABRICATED_CONFIDENCE_CAP; the quote never ships looking real"}
+    },
+    {
+      "key": "missing-evidence-never-punished",
+      "input": {
+        "text": "Vendor: Acme\nTotal: 150.00",
+        "fields": [{"name": "total", "value": "150.00", "confidence": 0.7}]
+      },
+      "expected": "missing:0.7",
+      "meta": {"note": "asymmetric punishment - punishing absence teaches always-quote-something"}
+    }
+  ]
+}

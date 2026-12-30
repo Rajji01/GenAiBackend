@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - "doc-intel/**"
+      # path dep: the gates run doc-intel code through the evalops runner,
+      # so an evalops change must re-prove these contracts too
+      - "evalops/**"
       - ".github/workflows/ci-doc-intel.yml"
   pull_request:
     paths:
       - "doc-intel/**"
+      - "evalops/**"
       - ".github/workflows/ci-doc-intel.yml"
 
 jobs:
@@ -25,3 +29,11 @@ jobs:
         run: uv sync --locked
       - name: Tests (zero network, zero secrets)
         run: uv run pytest -q
+      - name: EvalOps gate - routing contract (customer 4)
+        run: uv run --project ../evalops evalops gate --config eval/evalops/gate_routing.json
+        env:
+          EVALOPS_DATABASE_URL: "sqlite:///:memory:"
+      - name: EvalOps gate - evidence contract
+        run: uv run --project ../evalops evalops gate --config eval/evalops/gate_evidence.json
+        env:
+          EVALOPS_DATABASE_URL: "sqlite:///:memory:"

@@ -45,6 +45,7 @@
   <p>dirty documents → evidence-first extraction → human review queue → analytics · GOAL ka aakhri project</p>
 </header>
 <nav>
+  <a href="#w175">walk 175 · P6 EvalOps gates</a>
   <a href="#w174">walk 174 · P5 review loop</a>
   <a href="#w173">walk 173 · P4 router</a>
   <a href="#w172">walk 172 · P3 extractor</a>
@@ -53,6 +54,31 @@
   <a href="#w169">walk 169 · P0 design freeze</a>
 </nav>
 <main>
+
+<article id="w175">
+<h2>Walk 175 — P6: EvalOps customer #4 — 2× GATE: PASS live, CI-wired</h2>
+<p><span class="tag">floors ab CI-locked</span><span class="tag">10 goldens</span><span class="tag">fail-closed</span></p>
+<p><b>Kya hua:</b> `eval/evalops/` bridge (har case FRESH in-memory pipeline — golden determinism)
++ 2 datasets + 2 fail-closed gates, dono <b>live GATE: PASS</b> aur `ci-doc-intel.yml` me wired
+(jo ab `evalops/**` bhi watch karta hai — path-dep re-prove trigger). EvalOps ke ab <b>CHAAR
+dogfood customers</b>: narration, deep-research, mcp-hub, doc-intel.</p>
+<table>
+<tr><th>Gate</th><th>Kya pin hota hai</th></tr>
+<tr><td><b>routing contract</b> (6 goldens)</td><td>clean→auto_approved; below-floor/missing/no-confidence/flagged/rule-mismatch → named review kinds. <b>Floor badla aur golden nahi hila = CI block</b> — "confidence is not a probability" ab enforcement hai, footnote nahi</td></tr>
+<tr><td><b>evidence contract</b> (4 goldens)</td><td>verbatim+case-insensitive verify; fabricated 0.98→0.5 cap; missing never punished — lie-detector ka arithmetic drift-proof</td></tr>
+</table>
+<div class="iq"><b>IQ1:</b> Routing goldens unit tests se alag kya dete hain?<br>
+<i>Unit tests code ke saath REFACTOR ho jaate hain — developer test bhi badal deta hai. Golden
+gate ALAG runner (evalops) se alag dataset pe chalta hai: floor/contract badalne ke liye golden
+file ko bhi chhoona padta hai, jo diff me policy-change ki tarah dikhta hai, silent behavior
+drift ki tarah nahi.</i></div>
+<div class="iq"><b>IQ2:</b> Har case ke liye fresh in-memory pipeline kyun?<br>
+<i>Goldens deterministic hone chahiye — shared DB me pehla case doosre ka checksum-dedup hit
+kar sakta hai ya auto-approve-rate badal sakta hai. Fresh engine per case = case order irrelevant.</i></div>
+<div class="iq"><b>IQ3:</b> ci-doc-intel `evalops/**` kyun watch karta hai?<br>
+<i>Gates evalops ke runner se chalte hain — evalops me regression in gates ko bhi tod sakti hai.
+Path-dep ka rule: jo tumhe prove karta hai, uska change tumhe RE-prove kare.</i></div>
+</article>
 
 <article id="w174">
 <h2>Walk 174 — P5: review loop + escaped static report (57/57, 11 new)</h2>

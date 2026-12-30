@@ -1,0 +1,76 @@
+{
+  "name": "doc-intel-routing-contract",
+  "cases": [
+    {
+      "key": "clean-document-auto-approves",
+      "input": {
+        "text": "Vendor: Acme\nItem A: 100.00\nItem B: 50.00\nTotal: 150.00",
+        "fields": [
+          {"name": "vendor", "value": "Acme", "evidence": "Vendor: Acme", "confidence": 0.95},
+          {"name": "total", "value": "150.00", "evidence": "Total: 150.00", "confidence": 0.9},
+          {"name": "item_a", "value": "100.00", "confidence": 0.9},
+          {"name": "item_b", "value": "50.00", "confidence": 0.9}
+        ]
+      },
+      "expected": "auto_approved"
+    },
+    {
+      "key": "below-floor-goes-to-review",
+      "input": {
+        "text": "Vendor: Acme\nTotal: 150.00",
+        "fields": [
+          {"name": "vendor", "value": "Acme", "evidence": "Vendor: Acme", "confidence": 0.95},
+          {"name": "total", "value": "150.00", "evidence": "Total: 150.00", "confidence": 0.6}
+        ]
+      },
+      "expected": "in_review:below_floor"
+    },
+    {
+      "key": "fabricated-evidence-reviews-even-confident",
+      "input": {
+        "text": "Vendor: Acme\nTotal: 150.00",
+        "fields": [
+          {"name": "vendor", "value": "Acme", "evidence": "Vendor: Acme", "confidence": 0.95},
+          {"name": "total", "value": "150.00", "evidence": "Grand Total: 150.00 USD", "confidence": 0.98}
+        ]
+      },
+      "expected": "in_review:flagged",
+      "meta": {"note": "extract caps to 0.5 + flags; router reviews on the FLAG, not the number"}
+    },
+    {
+      "key": "missing-required-field-reviews",
+      "input": {
+        "text": "Vendor: Acme",
+        "fields": [
+          {"name": "vendor", "value": "Acme", "evidence": "Vendor: Acme", "confidence": 0.95}
+        ]
+      },
+      "expected": "in_review:missing"
+    },
+    {
+      "key": "no-confidence-cannot-clear-a-floor",
+      "input": {
+        "text": "Vendor: Acme\nTotal: 150.00",
+        "fields": [
+          {"name": "vendor", "value": "Acme", "evidence": "Vendor: Acme", "confidence": 0.95},
+          {"name": "total", "value": "150.00", "evidence": "Total: 150.00"}
+        ]
+      },
+      "expected": "in_review:no_confidence"
+    },
+    {
+      "key": "totals-arithmetic-recomputed-in-code",
+      "input": {
+        "text": "Vendor: Acme\nItem A: 100.00\nItem B: 40.00\nTotal: 150.00",
+        "fields": [
+          {"name": "vendor", "value": "Acme", "evidence": "Vendor: Acme", "confidence": 0.95},
+          {"name": "total", "value": "150.00", "evidence": "Total: 150.00", "confidence": 0.9},
+          {"name": "item_a", "value": "100.00", "confidence": 0.9},
+          {"name": "item_b", "value": "40.00", "confidence": 0.9}
+        ]
+      },
+      "expected": "in_review:rule",
+      "meta": {"note": "an arithmetic error arrives with high confidence - the rule catches what floors miss"}
+    }
+  ]
+}

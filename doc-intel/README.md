@@ -72,6 +72,14 @@ implementer." That gap is this project.
   escapes hostile content (`<script>` pinned), and tracks the auto-approve rate with an
   honest empty-denominator state.
 
+- **Walk 175 (2026-12-31) — P6 EvalOps customer #4 (2× GATE: PASS live, CI-wired).**
+  `eval/evalops/` bridge (fresh in-memory pipeline per case) + routing-contract goldens (6:
+  clean→auto_approved; below-floor / missing / no-confidence / flagged / rule-mismatch →
+  named review kinds — **changing a floor without moving the golden gate is now CI-blocking**)
+  + evidence-contract goldens (4: verify / fabricate-cap 0.98→0.5 / never-punish-missing).
+  `ci-doc-intel.yml` runs both gates and now watches `evalops/**` (path-dep re-prove rule).
+  EvalOps now has FOUR dogfood customers.
+
 ## Run it
 
 ```bash
