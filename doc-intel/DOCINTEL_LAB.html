@@ -45,12 +45,44 @@
   <p>dirty documents → evidence-first extraction → human review queue → analytics · GOAL ka aakhri project</p>
 </header>
 <nav>
+  <a href="#w173">walk 173 · P4 router</a>
   <a href="#w172">walk 172 · P3 extractor</a>
   <a href="#w171">walk 171 · P2 parse ladder</a>
   <a href="#w170">walk 170 · P1 trail store</a>
   <a href="#w169">walk 169 · P0 design freeze</a>
 </nav>
 <main>
+
+<article id="w173">
+<h2>Walk 173 — P4: router — floors + rules, ek queue (46/46, 11 new)</h2>
+<p><span class="tag">pure code, zero model</span><span class="tag">named failures</span><span class="tag">rules recompute</span></p>
+<p><b>Kya hua:</b> `router.py` — AUTO_APPROVED sirf tab jab har REQUIRED field value + floor-clearing
+confidence ke saath maujood ho, koi row FLAGGED na ho, aur har rule validator pass ho. Kuch bhi
+fail → IN_REVIEW with <b>EXACT named failure list</b> document pe stored (`review_reasons` JSON) —
+reviewer ko "low quality" nahi, `below_floor:total:0.6&lt;0.8` dikhta hai.</p>
+<table>
+<tr><th>Failure class (sab test-pinned)</th><th>Design beat</th></tr>
+<tr><td><code>missing:</code> (row hi nahi YA value null)</td><td>null = "not present" semantics router tak pahunchti hai</td></tr>
+<tr><td><code>no_confidence:</code></td><td>None kisi floor ko clear NAHI kar sakta — unjudgeable = review, free pass kabhi nahi</td></tr>
+<tr><td><code>below_floor:</code></td><td>floor config me hai aur P6 pe goldens se PROVE hoga — bina measurement ka floor vendor-default hi hai</td></tr>
+<tr><td><b><code>flagged:</code> — fabricated row floor-0.3 pe bhi review me</b></td><td>jhooth-pakda-gaya row number se nahi chhootta; extract ka cap + router ka flag = double lock</td></tr>
+<tr><td><code>rule:totals_mismatch</code></td><td>rules RECOMPUTE karte hain, trust nahi — arithmetic error 0.99 confidence ke saath aata hai kyunki model ne arithmetic kiya hi nahi</td></tr>
+<tr><td>non-required kabhi block nahi</td><td>nice-to-have pe block kiya to operators unhe maangna band kar denge (incentive design)</td></tr>
+</table>
+<div class="iq"><b>IQ1:</b> Rule validators confidence floors se alag kyun?<br>
+<i>Do alag error classes: floor pakadta hai "model unsure tha", rule pakadta hai "model sure
+tha par galat" — totals mismatch, impossible dates. Research consensus bhi yahi: confidence
+akela poore error classes miss karta hai. Dono EK queue me jaate hain taki reviewer ka surface
+ek rahe.</i></div>
+<div class="iq"><b>IQ2:</b> totals_rule unparseable values pe None (pass) kyun return karta hai?<br>
+<i>Separation of concerns: missing/garbage value floors-missing checks ka kaam hai; rule sirf
+arithmetic judge karta hai jab arithmetic possible ho. Dono jagah fail karwaya to ek hi galti
+do reasons banati hai aur reviewer ko noise milta hai.</i></div>
+<div class="iq"><b>IQ3:</b> Review reasons document row pe kyun, alag table me kyun nahi?<br>
+<i>Reasons routing-run ka snapshot hain, entity nahi — har re-route pe poora replace hota hai.
+Alag table tab earned hoti jab per-reason lifecycle (assign/resolve) chahiye hota; wo ≥2-reviewer
+trigger ke saath aayega (honesty ledger).</i></div>
+</article>
 
 <article id="w172">
 <h2>Walk 172 — P3: schema-first extractor + evidence lie-detector (35/35, 12 new)</h2>

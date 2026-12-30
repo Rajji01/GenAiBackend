@@ -38,6 +38,7 @@ project deposit. The four pillars, each its own file:
 | **GenAI roles** | [`GENAI.md`](GENAI.md) | RAG / agentic / eval / multi-model depth in interview-Q shape. Cross-links to `NARRATION_STUDY.html`'s per-day Qs |
 | **HLD + LLD** | [`HLD.md`](HLD.md) Â· [`LLD.md`](LLD.md) | System-design walkthroughs (per phase) + design-pattern catalog mapped to real code in this repo |
 | **DSA** | [`dsa/`](dsa/) | Algorithmic prep â€” pattern-wise, solved problems + notes. The one pillar that does NOT come from the project, so it runs as its own thread |
+| **Frontier signal (stay-current)** | [`FRONTIER_SIGNAL.md`](FRONTIER_SIGNAL.md) | **What Anthropic/OpenAI/DeepSeek/GDM engineers are publishing RIGHT NOW (snapshot 2026-12-31)** — 10 sourced items, the FDE-hiring signal distilled, and the gap map: frontier claim → already-shipped-here (walk/module named) / buildable / honestly out of scope + 5 rehearsable one-liners. Refresh on research walks |
 | **Master study (ALL pillars)** | [`MASTER_STUDY.html`](MASTER_STUDY.html) | **The cross-pillar revision companion (2026-12-30)** â€” 18 topic cards + rapid-fire: concept (easy Hinglish) + inline-SVG flow diagram + REAL repo code snippet + "interview mein bol" + cross-questions WITH answers. Read this first before any interview; deep dives stay in the four pillar files |
 
 **Rotation rule:** don't hammer one pillar. Across consecutive walks, touch all four so

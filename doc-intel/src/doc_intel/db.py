@@ -88,6 +88,8 @@ class Document(Base):
     parsed_text: Mapped[str | None] = mapped_column(Text, default=None)
     # named reason for *_FAILED states (class name / short cause, never raw provider bytes)
     failure_reason: Mapped[str | None] = mapped_column(String(256), default=None)
+    # JSON list of named routing failures when status hit IN_REVIEW (router.py)
+    review_reasons: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime, default=lambda: dt.datetime.now(dt.timezone.utc)
     )
