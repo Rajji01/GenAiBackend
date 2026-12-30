@@ -724,6 +724,40 @@ precisely, so the renewal claim survives their staff engineer reading it.
 **One-liner:** *"I don't promise it gets better — I hand them the queue it gets better FROM,
 and a month of dated evidence that the queue drains."*
 
+### S18 — "the customer wants AI to read their paperwork — what do you actually sell them?" (walks 169–176 — the review queue IS the product sense)
+
+The naive pitch is the extractor ("our model reads invoices at 95%!"). The FDE pitch is the
+**custody-and-review system around it** — because the enterprise's real question is never
+"how accurate is the model", it's *"what happens to the 5%, and how would we even know which
+5% it was?"* doc-intel is the whole answer, shipped:
+
+1. **Provenance before accuracy.** Every extracted field carries a verbatim quote the CODE
+   verified against the parsed text — a fabricated quote is dropped, capped and flagged
+   before anyone sees it. "How do you know?" is answered per field, not per deck.
+   And `parse_route` records how the text itself was obtained (text-layer vs OCR vs VLM) —
+   the first fork of every extraction post-mortem.
+2. **The 5% has an address.** Per-field floors + recomputed rule-validators route failures
+   into ONE review queue with NAMED reasons (`below_floor:total:0.6<0.8`, `rule:totals_mismatch`)
+   — the reviewer sees the quote in context and acts on one page. Confidence alone is not
+   trusted: it's not a calibrated probability, so the floors are PROVEN by eval goldens in CI
+   (changing a floor without re-proving it blocks the build).
+3. **Review labor compounds.** Every human correction both fixes the row AND mines a golden
+   (expected = the human's value) — the eval dataset the gates run on is built from THEIR
+   documents by THEIR reviewers during normal work. The auto-approve rate is the tracked
+   number: rising = the loop works; flat = it died (and the dashboard says so).
+4. **The honesty ledger closes the sale.** Said up front: scans need an OCR rung we name but
+   don't fake; no pixel bounding-boxes (text-span provenance only); the multi-reviewer web
+   app has a named trigger (≥2 concurrent reviewers). Objections pre-raised are trust earned
+   (S11's move).
+
+**The question behind the question:** "do you understand that document AI is a WORKFLOW
+product, not a model demo?" GOAL.md said it before the build: *nothing demos product sense
+better than a review queue.*
+
+**One-liner:** *"I don't sell the extraction — I sell the system that knows which extractions
+to doubt, routes them to a human in one page, and turns every human correction into the eval
+that gates the next release."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**
