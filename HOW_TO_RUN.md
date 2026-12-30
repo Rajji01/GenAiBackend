@@ -31,7 +31,7 @@ Test suites ko KOI key nahi chahiye — sab mocked/zero-network. Key sirf live d
 cd narration-enrichment && uv run pytest -q && cd ../evalops && uv run pytest -q \
   && cd ../deep-research && uv run pytest -q && cd ../lead-enrichment && uv run pytest -q
 ```
-Expected: **556 + 60 + 35 + 32 passed**, zero network, zero keys.
+Expected: **556 + 60 + 74 + 32 passed**, zero network, zero keys.
 
 ---
 
@@ -92,16 +92,50 @@ Gate ka fail-closed proof dekhna ho: gate config me threshold 1.0 kar do → exi
 ## 3. `deep-research/` — P-II multi-agent research worker (CURRENT GOAL FOCUS)
 
 **Kya hai:** context-isolated orchestrator-worker; trail-is-the-memory (SQLite), CAS budgets,
-role-scoped tools, deterministic fallback planner. P0–P3 shipped (walks 151–154).
+role-scoped tools, crash-safe executor (single-writer resume), earned-citations synthesizer,
+critic + conflict surfacing. **P0–P7 code-side COMPLETE** (walks 151–154, 157–160).
 Notes: `RESEARCH_LAB.html` (indigo). Design: `P-II_DESIGN.md`.
 
 ```bash
 cd deep-research
-uv run pytest -q          # 🟢 35 passed, zero network
-uv run research --help    # CLI stub (P7 me poora hoga)
+uv sync && uv run pytest -q        # 🟢 74 passed, zero network
+uv run research check-providers    # 🟢 FREE live drill (search+fetch, no LLM) → "PROVIDERS GREEN"
+uv run research list               # 🟢 recent runs
+uv run research show 1             # 🟢 poora trail + sources + cited report (crash markers dikhte hain)
+# EvalOps gates (customer #2) — report-trust arithmetic golden-gated, 🟢:
+uv run --project ../evalops evalops gate --config eval/evalops/gate_citations.json
+uv run --project ../evalops evalops gate --config eval/evalops/gate_conflicts.json
 ```
-**Abhi runnable kya hai:** sirf tests + CLI stub — executor (P4) ke baad end-to-end run aayega.
-**🔑 Rajat's legs (P7 pe):** live search API key + LLM quota + judge labels.
+
+**End-to-end live run (🔑 GEMINI_API_KEY — env / deep-research/.env / ../narration-enrichment/.env):**
+```bash
+uv run research ask "why did the 2024 CrowdStrike outage spread so fast?"
+uv run research resume 1 --steal   # crash ke baad uthao (explicit takeover, by design)
+```
+**🔑 Rajat's legs:** pehla live `ask` + judge-graded quality labels.
+
+---
+
+## 3b. mcp-hub — MCP Integration Hub (P-III)
+
+**Kya hai:** ek governed MCP door, N backends (ticketing/evalops/web) — per-key auth (hashed),
+per-key token buckets, per-call audit, structural tool-poisoning defense. Read-only v1.
+P0 design + P1 skeleton shipped (walks 162–163). Notes: `HUB_LAB.html`. Design: `P-III_DESIGN.md`.
+
+```bash
+cd mcp-hub
+uv sync && uv run pytest -q         # 🟢 33 passed, zero network (fixture backends)
+uv run hub menu                     # 🟢 FREE: registry-rendered tool menu (JSON schemas)
+uv run hub keys create --label me   # 🟢 mint a key (raw ONCE dikhta hai)
+uv run hub audit                    # 🟢 FREE: per-call audit tail
+MCP_HUB_KEY=<raw> uv run hub serve  # 🟢 stdio MCP server (Claude Desktop isko point karega)
+uv run hub check-backends           # 🟢 FREE: live Java stack ki actuator health (exit 1 = down)
+# 🐳 live ticketing ke saath (pehle HOW_TO_RUN §5 se stack chalao):
+HUB_BACKENDS=live MCP_HUB_KEY=<raw> uv run hub serve
+```
+**Default backends fixtures hain** (cold serve ko running services nahi chahiye);
+`HUB_BACKENDS=live` real ticketing stack wire karta hai — same Protocols, callers unchanged.
+**☁️ Rajat's legs (P7):** Claude-Desktop connect drill + live Java-stack drill.
 
 ---
 
@@ -180,7 +214,8 @@ rarely touched. `cd backend && ./mvnw test`.
 | `ci-narration.yml` | `narration-enrichment/**` | uv sync --locked + 556 tests + 3× EvalOps gates (ek `action.yml` ke through) |
 | `ci-ticketing.yml` | `ticketing-platform/**` | payment 41 + notification 5 + booking subset 16 + test-compile |
 | `ci-evalops.yml` | `evalops/**` | 60 tests + self-gate + report artifact + `uv build` |
-| `ci-deep-research.yml` | `deep-research/**` | locked sync + 35 tests |
+| `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 74 tests + 2 EvalOps gates (customer #2) |
+| `ci-mcp-hub.yml` | `mcp-hub/**` + `evalops/**` | locked sync + 33 tests + 2 EvalOps gates (customer #3) |
 | `ci-lead-enrichment.yml` | `lead-enrichment/**` | locked sync + 32 tests |
 
 **Rule (AGENTS §3-16a):** jo bhi walk naya runnable surface add kare, usi walk ye file update hogi.

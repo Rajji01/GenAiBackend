@@ -104,7 +104,59 @@ lite default + RSS ladder; Windows lazy intermediate-cert store broke stdlib TLS
 (zero secrets). Notes: `LEAD_LAB.html` (amber palette) + README. Rajat's leg: live LLM run
 (`uv run leads --csv sample_leads.csv --limit 1`, needs GEMINI_API_KEY).
 
-### Deep-Research Worker (GOAL P-II) — CURRENT FOCUS, BUILD STARTED 2026-12-04
+### MCP Integration Hub (GOAL P-III) — CURRENT FOCUS, BUILD STARTED 2026-12-30
+
+`mcp-hub/` — the production MCP gateway (GOAL P-III; opened once P-II went code-complete,
+walk 160). **Walk 162 = P0 design freeze:** `P-III_DESIGN.md` — 10 frozen decisions grounded
+in Dec-2026 research (2026-07-28 spec: stateless core/MRTR/header routing/SEP-2468 `iss`;
+Mar/Sep release cadence = protocol is a moving target by POLICY; tool poisoning = OWASP-named
+threat; thousands of exposed no-auth servers — the "left to the implementer" gap IS the
+product): real SDK (hand-rolled narration core stays as the under-the-SDK story);
+one-hub-N-backends gateway (`ticketing.*`/`evalops.*`/`web.*` behind Protocols + fixtures,
+zero-network CI); **read-only v1, write = designed-and-deferred rung**; structural
+tool-poisoning defense (static OUR descriptions, every backend byte framed); per-key auth +
+token-bucket budgets + per-call audit (P3/w8/P5 spine); stateless core + registry-rendered
+menus; class-name-only errors; EvalOps customer #3; agent skills shipped ON the hub.
+Phases P0–P7; [Rajat] = P7 (Claude-Desktop drill, live Java-stack drill, exposure decisions).
+Notes: `HUB_LAB.html` (cyan).
+**Walk 163 = P1 skeleton SHIPPED (15/15 + live boot):** governed core SDK-free — `registry.py`
+(one-door dispatch, cheapest-first ladder menu→args→budget→backend; static OUR descriptions;
+backend output JSON'd + framed), `db.py` (keys sha256-at-rest, audit row for EVERY outcome incl.
+refusals), `bucket.py` (per-key lazy-refill, exact retry-after), `framing.py` — + SDK layer
+`server.py` (lazy import; **live catch: mcp 2.x renamed FastMCP→MCPServer within one walk of
+adoption — tracked v2 instead of pinning, and the SDK-free core never felt the rename =
+decision #1 proving itself day one**; boot REFUSES without valid `MCP_HUB_KEY`) + CLI
+(serve/keys create/audit/menu, all FREE) + fixture backends + `ci-mcp-hub.yml` (zero secrets).
+Poisoned-RESULT escape + budget-never-reaches-backend + per-key isolation test-pinned.
+Live smoke: key mint → real MCPServer boot → list_tools = 6 tools.
+**Walk 164 = P2 live ticketing backend (20/20):** `live_backends.py` (HTTP to the real Java
+stack, env-override `HUB_*_URL`, injectable `get_json` seam, URLs pinned to real controller
+routes) + `HUB_BACKENDS=live` serve flip (default stays fixtures) + `hub check-backends`
+(FREE actuator drill; live-run → honestly DEGRADED, stack was down). **Honest catch:** P1's
+`ticketing_notifications(limit)` invented a "recent feed" the real service doesn't have —
+feed is booking-scoped; tool contract changed to match reality (never mint fake surface).
+**Walk 165 = P3 evalops + web live backends (25/25 + WEB LIVE):** `LiveEvalOps` via uv PATH
+DEPENDENCY (evalops's own library models — schema knowledge never hand-written in the hub;
+no HTTP wrapper because evalops has no server) + `LadderWebSearch` (third per-project copy of
+the keyless stack). `HUB_BACKENDS=live` wires all three; live drill: 5 hits, first =
+modelcontextprotocol.io. ci-mcp-hub now watches `evalops/**` too. Parallel (Rajat's ask):
+`interview-prep/MASTER_STUDY.html` shipped via fork-agent — cross-pillar study companion
+(18 topic cards + 22 rapid-fire, 16 real-code snippets, 9 theme-aware SVGs, per-card
+cross-questions with answers).
+**Walk 166 = P4 hardening barrage (30/30 first run):** hostile names all refused+audited with
+tables unchanged; unknown-name spray burns ZERO bucket tokens (ladder-order proof); SQL-shaped
+str arg = data, leaks only KeyError; poisoned RESULTS framed on all 6 tools; menu render
+byte-deterministic + description hygiene (drift on a cacheable list = confused-deputy gap).
+**Walk 167 = P5 EvalOps customer #3 (2× GATE: PASS live, CI-wired):** `eval/evalops/` bridge
+(fresh in-memory hub per case) + refusal-contract goldens (6 — refusal text is a
+machine-readable surface an AGENT parses; drift = CI-blocking) + framing-arithmetic goldens
+(3) — EvalOps now has THREE dogfood customers.
+**Walk 168 = P6 agent skills (33/33 + real-server resource drill):** `skills.py` — 3
+governed-path playbooks as `skill://` resources (triage-stuck-booking / verify-before-you-advise
+/ grounded-web-brief); static reviewed strings (instruction-channel hygiene); test pins skills
+reference only REAL registry tools. README ships the **Claude-Desktop runsheet** ([Rajat] P7).
+
+### Deep-Research Worker (GOAL P-II) — CODE-SIDE COMPLETE 🏁 (walks 151–160), BUILD STARTED 2026-12-04
 
 `deep-research/` — the multi-agent worker (GOAL.md P-II; picked as the next arc per GOAL §4's
 order of attack once P-IV closed code-side). **Walk 151** = Phase 0 design freeze:
@@ -145,8 +197,45 @@ boom-llm-proven); every failure class (junk JSON / schema violation / empty task
 explosion) → the SAME deterministic `fallback_plan()` (1 searcher task on the RAW question —
 no second LLM call inside a fallback); over-ambition clamps into rows (12→5 tasks, 99→6
 steps); re-planning on resume structurally impossible (would burn budget + orphan the old
-trail). **Suite 35/35 first-run green.** Next: P4 executor + crash-resume drill, P5 earned
-citations, P6 critic + EvalOps goldens, P7 CLI.
+trail). **Suite 35/35 first-run green.**
+**Walk 157 (2026-12-30) = P4 executor SHIPPED:** `executor.py` — crash-safe sub-agent loop
+built against the Dec-2026 durable-execution consensus ("checkpoints necessary but NOT
+sufficient"): typed `StepAction` with finish_task as the SAFE DEFAULT (garbled reply can
+never become a tool call), checkpoint-then-execute (NULL observation = crash marker; resume
+re-executes through the one door at ZERO new LLM spend — idempotent side effects make
+at-least-once safe), prompt rebuilt from PERSISTED steps (trail = the memory), and the
+research-named gap closed: **single-writer resume** — `claim_run` CAS on
+`research_runs.executor_token`, duplicate resumer refused at zero spend, takeover = explicit
+`steal=True` (operator decision, deliberately NOT a time-lease — no clock skew, no timeout
+guess), per-step ownership recheck (stolen executor stops within one step, test-pinned).
+Step budget forces an end; LLM-budget exhaustion finalizes gracefully; dead LLM finishes the
+task. **47/47 (12 new, first-run — crash-resume + duplicate-resume + steal drills).**
+**Walk 158 (2026-12-30) = P5 synthesizer SHIPPED:** `synthesizer.py` — the most
+injection-exposed stage: zero tools (no ROLE_TOOLS entry), double data-framing (hostile
+closing-tag escape pinned), **earned citations** — LLM proposes {source_id, quote}, CODE
+verifies id-exists-IN-THIS-RUN (cross-run = fabricated; provenance is the product) + quote
+VERBATIM in stored content; failures drop+log, zero-survivor claims ship `unverified: true`
+(walk-10 phantom-quote lie-detector, report edition). draft_json committed first (priced),
+verified_json second (pure code) → crash between them resumes at ZERO new LLM spend
+(boom-proven); no sources → deterministic no-evidence report, LLM untouched.
+**59/59 (12 new, first-run).**
+**Walk 159 (2026-12-30) = P6 critic + EvalOps customer #2 SHIPPED:** `critic.py` —
+supported/unsupported = CODE (citation arithmetic, no model vote); LLM's only unique job =
+conflict DETECTION, findings are proposals needing verbatim quotes from DIFFERENT in-run
+sources or dropped+logged; verified conflicts ship under "sources disagree" + both citations,
+never blended (frozen decision #8). Scan degrade (budget/dead LLM/garbage/<2 sources) records
+its reason while verdicts still ship; run closes (done + finished_at). **EvalOps customer #2
+LIVE (decision #9):** `eval/evalops/` bridge (PURE verify_claims + verify_conflict_findings,
+runs in the evalops venv) + 9 goldens + 2 fail-closed gates — both live-drilled GATE: PASS —
+wired into `ci-deep-research.yml`, which now watches `evalops/**` too. **66/66 (7 new).**
+**Walk 160 (2026-12-30) = P7 live providers + CLI — P-II CODE-SIDE COMPLETE 🏁:**
+`live_providers.py` (lead-enrichment's free stack as a deliberate per-project copy: DDG lite →
+GNews RSS ladder, urllib + stdlib HTML→text, certifi TLS everywhere) + `llm.py` (free Gemini,
+LAZY import — zero-network paths never pay the SDK) + real CLI: `ask` (priced,
+budget-clamped), `resume --steal` (crashed run's token stays claimed — takeover = operator
+decision), `show`/`list` (FREE; crash markers visible), `check-providers` (FREE live drill —
+**live-run PROVIDERS GREEN: 5 real hits + example.com fetch**). **74/74 (8 new).**
+Rajat's legs: first live `ask` with GEMINI_API_KEY (HOW_TO_RUN/README commands); judge labels.
 
 ### EvalOps (GOAL P-IV) — P0–P6 SHIPPED + P7 PREPPED (walks 140–150); publish = Rajat's boxes
 
