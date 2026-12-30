@@ -68,6 +68,11 @@ class ResearchRun(Base):
     fetch_budget: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # single-writer-per-run (walk 157): the executor that CAS-claims this token
+    # owns the run; a second resumer is refused unless it explicitly steals.
+    # Explicit takeover over a time-lease: no clock to skew, and the takeover
+    # is an audited operator DECISION, not a timeout guess.
+    executor_token: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class PlanTaskRow(Base):

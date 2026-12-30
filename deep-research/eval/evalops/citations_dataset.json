@@ -1,0 +1,47 @@
+{
+  "name": "deep-research-earned-citations",
+  "cases": [
+    {
+      "key": "verbatim-earns",
+      "input": {
+        "sources": {"1": "The outage was caused by a config push at 09:12."},
+        "draft": {"summary": "s", "claims": [{"text": "config push caused it", "citations": [{"source_id": 1, "quote": "config push at 09:12"}]}]}
+      },
+      "expected": {"unverified": [false], "dropped": 0}
+    },
+    {
+      "key": "phantom-quote-dropped",
+      "input": {
+        "sources": {"1": "The outage was caused by a config push at 09:12."},
+        "draft": {"summary": "s", "claims": [{"text": "it was DNS", "citations": [{"source_id": 1, "quote": "it was definitely DNS"}]}]}
+      },
+      "expected": {"unverified": [true], "dropped": 1},
+      "meta": {"note": "the fabricated-citation refusal - the P-II design's named golden property"}
+    },
+    {
+      "key": "unknown-source-dropped",
+      "input": {
+        "sources": {"1": "The outage was caused by a config push at 09:12."},
+        "draft": {"summary": "s", "claims": [{"text": "claim", "citations": [{"source_id": 99, "quote": "config push"}]}]}
+      },
+      "expected": {"unverified": [true], "dropped": 1}
+    },
+    {
+      "key": "mixed-keeps-the-earned-one",
+      "input": {
+        "sources": {"1": "The outage was caused by a config push at 09:12."},
+        "draft": {"summary": "s", "claims": [{"text": "claim", "citations": [{"source_id": 1, "quote": "config push"}, {"source_id": 1, "quote": "invented"}]}]}
+      },
+      "expected": {"unverified": [false], "dropped": 1}
+    },
+    {
+      "key": "no-citations-is-unverified",
+      "input": {
+        "sources": {"1": "content"},
+        "draft": {"summary": "s", "claims": [{"text": "uncited claim", "citations": []}]}
+      },
+      "expected": {"unverified": [true], "dropped": 0},
+      "meta": {"note": "uncited is visible, never silently real - but it is not a DROP (nothing was faked)"}
+    }
+  ]
+}

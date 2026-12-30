@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "deep-research/**"
+      - "evalops/**" # the gates below run ON evalops - an evalops change must re-prove customer #2
       - ".github/workflows/ci-deep-research.yml"
   pull_request:
     paths:
       - "deep-research/**"
+      - "evalops/**"
       - ".github/workflows/ci-deep-research.yml"
 
 jobs:
@@ -29,3 +31,15 @@ jobs:
 
       - name: Tests (zero network, zero keys by design)
         run: uv run pytest -q
+
+      # P-II is EvalOps customer #2 (P-II_DESIGN frozen decision #9): the
+      # report-trust arithmetic is golden-gated, fail-closed, zero secrets.
+      - name: EvalOps gate - earned citations (fabricated/phantom/mixed pinned)
+        run: uv run --project ../evalops evalops gate --config eval/evalops/gate_citations.json
+        env:
+          EVALOPS_DATABASE_URL: "sqlite:///:memory:"
+
+      - name: EvalOps gate - conflict verification (planted conflict must surface)
+        run: uv run --project ../evalops evalops gate --config eval/evalops/gate_conflicts.json
+        env:
+          EVALOPS_DATABASE_URL: "sqlite:///:memory:"

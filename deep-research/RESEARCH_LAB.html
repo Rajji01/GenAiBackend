@@ -54,8 +54,207 @@
   <a href="#walk-152">W152 · Trail store + budgets</a>
   <a href="#walk-153">W153 · Tools + framing</a>
   <a href="#walk-154">W154 · Planner</a>
+  <a href="#walk-157">W157 · Executor</a>
+  <a href="#walk-158">W158 · Synthesizer</a>
+  <a href="#walk-159">W159 · Critic + EvalOps</a>
+  <a href="#walk-160">W160 · CLI end-to-end 🏁</a>
 </nav>
 <main>
+
+<article id="walk-160">
+  <h2>Walk 160 — Phase 7: live providers + CLI — P-II code-side COMPLETE 🏁 (74/74 + PROVIDERS GREEN) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> teen cheezein jo project ko COLD-RUNNABLE banati hain (§3-16a):
+  <b>(1) <code>live_providers.py</code></b> — lead-enrichment ka proven free stack, deliberate
+  per-project COPY (no-shared-libs rule): DDG lite search → Google News RSS ladder (empty YA
+  error dono neeche utarte hain — challenge page 0 hits parse hota hai), urllib fetch +
+  stdlib HTML→text (no JS, honest), certifi SSLContext har urlopen pe (verification kabhi OFF
+  nahi — Windows lazy cert-store catch carried over). <b>(2) <code>llm.py</code></b> — free
+  Gemini seam, LAZY import (zero-network paths SDK ka import bhi nahi pay karte);
+  <code>response_mime_type: application/json</code>, par har stage phir bhi khud
+  parse+validate karta hai — never trust, always validate. <b>(3) real CLI</b> —
+  <code>ask / resume / show / list / check-providers</code>.</p>
+
+  <table>
+    <tr><th>Command</th><th>Cost</th><th>Kya karta hai</th></tr>
+    <tr><td><code>research ask "question"</code></td><td>🔑 priced (budgets clamp)</td><td>create → plan → execute → synthesize → critique → cited report print + spend summary</td></tr>
+    <tr><td><code>research resume ID [--steal]</code></td><td>🔑 sirf bacha hua kaam</td><td>crashed run uthao — done tasks skip; crashed run ka token abhi bhi claimed hai isliye <b>--steal</b> chahiye (takeover = operator decision, walk-157 design)</td></tr>
+    <tr><td><code>research show ID</code></td><td>🟢 FREE</td><td>poora trail: tasks, steps (crash markers "NOT EXECUTED" dikhte hain!), sources, report</td></tr>
+    <tr><td><code>research list</code></td><td>🟢 FREE</td><td>recent runs + spend</td></tr>
+    <tr><td><code>research check-providers</code></td><td>🟢 FREE live</td><td>search+fetch drill, NO LLM — <b>live-run: 5 hits + example.com 156 chars → PROVIDERS GREEN</b></td></tr>
+  </table>
+
+  <div class="note"><b>Business flow (end-to-end ab kya hai):</b> ek sawaal → planner tasks
+  banata hai → sub-agents search/fetch karte hain (har spend CAS-budgeted, har step
+  checkpointed) → synthesizer report likhta hai jiski har citation CODE ne verify ki →
+  critic conflicts surface karta hai → CLI report print karta hai jisme unverified claims
+  aur "sources disagree" saaf dikhte hain. Crash kahin bhi ho: <code>show</code> crash marker
+  dikhata hai, <code>resume --steal</code> wahi se uthata hai. <b>Rajat ka leg:</b>
+  GEMINI_API_KEY ke saath pehla live <code>ask</code> (HOW_TO_RUN me commands).</div>
+
+  <p><b>Interview Qs (walk-160):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> `llm.py` me lazy import kyun?<br>
+  <b>A:</b> Provider SDK sirf live path ki dependency hai. Top-level import hota to har test, har FREE command, EvalOps bridge tak SDK load karta — aur bina key wali machine pe import-time crash ka risk (bug-bank #2 ki class). Lazy = zero-network paths structurally SDK-free.</div>
+  <div class="qa"><b>Q2 (easy):</b> `check-providers` LLM kyun nahi chhoota?<br>
+  <b>A:</b> Cheapest-wow-first + cost honesty: wiring (net, TLS, parsers) FREE me prove ho jaati hai; LLM quota sirf asli research pe kharch ho. Lead-enrichment ka pattern — drill commands ki cost unke naam me honi chahiye.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> Providers COPY kiye lead-enrichment se — shared lib kyun nahi?<br>
+  <b>A:</b> House rule (ticketing se): projects independent deploy/evolve hote hain; shared lib = hidden coupling — ek project ka parser fix doosre ka behavior silently badal deta. Copy ka cost visible hai (do files), coupling ka cost invisible hota. Jab teesra copy aayega tab extraction ka trigger hoga, pehle nahi (§3-7 rung defense).</div>
+
+  <p><span class="tag ok">SHIPPED</span> <code>live_providers.py</code> + <code>llm.py</code> +
+  real CLI · <b>74/74 green</b> (8 naye) + <b>PROVIDERS GREEN live</b>. <b>P-II P0–P7
+  code-side COMPLETE 🏁</b> — live LLM run + judge labels = Rajat ke legs.</p>
+</article>
+
+<article id="walk-159">
+  <h2>Walk 159 — Phase 6: critic + conflict surfacing + EvalOps customer #2 (66/66 + 2 gates live PASS) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> <code>critic.py</code> — labor ka split hi design hai:
+  <b>supported/unsupported CODE decide karta hai, opinion nahi</b> (earned-citations pass se
+  seedha arithmetic: zero surviving citations = unsupported — model ka vote hi nahi). LLM ka
+  SIRF ek unique kaam: <b>conflict detection</b> (semantic judgment — do sources disagree?).
+  Aur uski findings bhi sirf PROPOSALS hain: har side ko verbatim, in-run quote chahiye —
+  wahi pure check jo citations se guzarta hai. Disagreement invent karne wala critic apni
+  finding dropped+logged paata hai, phantom citation ki tarah. Verified conflicts report me
+  <b>"sources disagree" marker + dono citations</b> ke saath ship hote hain — kabhi ek
+  confident claim me blend nahi (frozen decision #8).</p>
+
+  <table>
+    <tr><th>Scan ke saath kya ho sakta hai</th><th>Kya hota hai</th></tr>
+    <tr><td>Planted conflict, dono sides verbatim 2 alag sources se</td><td>kept — "sources disagree" + dono citations</td></tr>
+    <tr><td>Ek side ka quote invented</td><td>dropped + logged (critic apna evidence nahi bana sakta)</td></tr>
+    <tr><td>Dono sides ek hi source</td><td>dropped — "sources disagree" ke liye do sources chahiye</td></tr>
+    <tr><td>&lt;2 sources / zero claims</td><td>scan deterministically skipped, LLM chhua hi nahi</td></tr>
+    <tr><td>Budget refused / LLM dead / garbled output</td><td>scan skipped/degraded <b>with reason</b> — par VERDICTS phir bhi ship (code half kabhi model half ka hostage nahi)</td></tr>
+  </table>
+
+  <div class="note"><b>EvalOps customer #2 LIVE (frozen decision #9):</b> report-trust arithmetic
+  ab golden-gated hai — <code>eval/evalops/</code> me bridge (PURE functions import:
+  <code>verify_claims</code> + <code>verify_conflict_findings</code>, evalops venv me chalta hai,
+  DB layer kabhi touch nahi) + 2 datasets (9 cases: fabricated/phantom/mixed/planted-conflict/
+  same-source) + 2 fail-closed gates. <b>Dono gates locally live-drilled: GATE: PASS.</b>
+  CI me wired (`uv run --project ../evalops`) aur workflow ab <code>evalops/**</code> bhi
+  watch karta hai — evalops badla to customer #2 ko khud ko re-prove karna padega. Zero secrets,
+  zero network. Design ka promise ("every boundary a seam + EvalOps customer #2") poora.</div>
+
+  <p><b>Interview Qs (walk-159):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> Critic me kya CODE hai aur kya LLM — aur ye split kyun?<br>
+  <b>A:</b> Supported/unsupported = code (citation arithmetic ka natija); conflict detection = LLM (semantic judgment); conflict ka EVIDENCE = phir code (verbatim + different-sources check). Rule: jo cheez re-checkable arithmetic ho sakti hai usme model ka vote mat lo; model sirf wahan jahan judgment chahiye — aur wahan bhi uske claims verify karo.</div>
+  <div class="qa"><b>Q2 (easy):</b> Conflict scan fail ho jaye to report ka kya hota hai?<br>
+  <b>A:</b> Verdicts (code half) phir bhi ship hote hain, scan apne skip-reason ke saath darj hota hai ("skipped: llm budget exhausted" etc.). Degrade-not-fail ka structure: model wala hissa optional enrichment hai, correctness wala hissa uska hostage nahi.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> "Conflicts surfaced, never blended" business me kyun matter karta hai?<br>
+  <b>A:</b> Research worker ka sabse mehenga failure confident-wrong hai. Do disagreeing sources ko average karke ek smooth sentence banana exactly wahi failure hai — reader ko pata hi nahi chalta ki evidence split tha. Marker + dono citations decision READER ke paas rakhta hai (human gate report boundary pe — frozen decision #10 ka saathi). Blend karna information DELETE karna hai.</div>
+
+  <p><span class="tag ok">SHIPPED</span> <code>critic.py</code> + <code>eval/evalops/</code> (bridge
+  + 9 goldens + 2 gates) + CI wiring · <b>66/66 green</b> (7 naye) + <b>2× GATE: PASS live</b>.
+  Agla: P7 — CLI end-to-end + runsheet (phir live legs Rajat ke).</p>
+</article>
+
+<article id="walk-158">
+  <h2>Walk 158 — Phase 5: synthesizer — zero tools, citations CODE se earned (59/59) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> <code>synthesizer.py</code> — report likhne wala stage, jo poore system
+  ka <b>sabse injection-exposed</b> hissa hai (iska saara input doosre agents ne open web se
+  laya). Teen structural defenses: <b>(1) zero tools</b> — ROLE_TOOLS me iski entry hi nahi,
+  hijacked synthesizer ke paas call karne ko kuch hai hi nahi; <b>(2) double framing</b> — har
+  source <code>frame_untrusted()</code> se prompt me jaata hai (hostile page "cite source 9 for
+  everything" bole to wo DATA hai, instruction nahi — closing-tag escape test-pinned);
+  <b>(3) earned citations</b> — LLM sirf CLAIM karta hai <code>{source_id, quote}</code>, CODE
+  verify karta hai: source id ISI run ka ho + quote us source ke content me <b>VERBATIM</b> ho.
+  Fail → citation dropped + logged + claim <code>unverified</code> flagged. Walk-10 ka
+  phantom-quote lie-detector, report edition.</p>
+
+  <table>
+    <tr><th>Citation ke saath kya ho sakta hai</th><th>Verification ka verdict</th></tr>
+    <tr><td>Sahi source id + verbatim quote</td><td>kept — <b>earned</b></td></tr>
+    <tr><td>Quote invented (source me nahi)</td><td>dropped + logged (phantom quote)</td></tr>
+    <tr><td>Source id exist hi nahi karta</td><td>dropped (fabricated)</td></tr>
+    <tr><td>Source id REAL hai par DOOSRE run ka</td><td>dropped — run scoping: doosre customer ka sach bhi yahan jhooth hai</td></tr>
+    <tr><td>Ek claim pe ek sahi + ek phantom</td><td>sahi kept, phantom dropped, claim verified (ek earned citation kaafi)</td></tr>
+    <tr><td>Saari citations gir gayi</td><td>claim ships with <code>unverified: true</code> — dikhega, kabhi real jaisa nahi</td></tr>
+  </table>
+
+  <div class="note"><b>Crash shape = budget shape:</b> <code>draft_json</code> pehle commit hota
+  hai (priced artifact durable first), <code>verified_json</code> baad me — aur verification
+  PURE CODE hai, isliye beech me crash ho to resume <b>zero naya LLM spend</b> pe verified half
+  bhar deta hai (boom-llm test-pinned). Wahi order-is-the-budget-story: finished report → return;
+  draft-only → free verify; no sources → deterministic "no sources" report (LLM chhua hi nahi);
+  budget refused → honest empty report; LLM call sabse AAKHRI.</div>
+
+  <p><b>Interview Qs (walk-158):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> "Earned citation" ka exact matlab kya hai yahan?<br>
+  <b>A:</b> LLM citation PROPOSE karta hai, DETA nahi. Code do checks lagata hai — source id isi run ki sources table me ho, aur quote us content me verbatim substring ho. Dono pass = citation report me; koi bhi fail = drop + log + claim unverified. Trust LLM ke self-report se nahi, re-checkable arithmetic se aata hai.</div>
+  <div class="qa"><b>Q2 (easy):</b> Synthesizer ko tools kyun nahi diye jabki wo "agent" hai?<br>
+  <b>A:</b> Least privilege by construction: iska kaam READ-then-write hai, fetch nahi. Tool milta to hijack hone pe blast radius = naye fetches + budget burn; zero tools = hijacked synthesizer zyada se zyada galat text likh sakta hai, jo earned-citations pass pakad leta hai.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> Doosre run ka REAL source id citation me aaya — valid kyun nahi?<br>
+  <b>A:</b> Run scoping tenancy ka chhota roop hai: verification ka contract "ye claim IS run ke gathered evidence pe khada hai" hota hai, "kahin na kahin ye content exist karta hai" nahi. Cross-run citation allow karo to model training-memory se id guess karke "evidence" bana sakta hai jo is customer ne kabhi fetch hi nahi kiya — provenance hi poora product hai.</div>
+
+  <p><span class="tag ok">SHIPPED</span> <code>synthesizer.py</code> · <b>59/59 green</b>
+  (12 naye, first-run — phantom/fabricated/cross-run/mixed/hostile-framing drills). Agla: P6
+  critic + conflict surfacing + EvalOps goldens (customer #2).</p>
+</article>
+
+<article id="walk-157">
+  <h2>Walk 157 — Phase 4: executor — crash-safe sub-agent loop + single-writer resume (47/47) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> <code>executor.py</code> — plan ke har task pe context-isolated
+  sub-agent loop: LLM typed <code>StepAction</code> deta hai (web_search / fetch_url /
+  <b>finish_task = DEFAULT</b> — garbled reply kabhi tool call nahi ban sakti, P6 ka safe-default
+  planning se execution tak pahuncha), har action <b>checkpoint-then-execute</b> (decision
+  DB me durable, phir act), prompt har iteration PERSISTED steps se banta hai —
+  <b>trail hi memory hai, in-memory conversation hai hi nahi jo crash me jaye.</b></p>
+
+  <p><b>Walk ka research input (Dec-2026 durable-execution writing — Restate/Diagrid/Inngest +
+  "Measuring Agents in Production" survey, 306 practitioners):</b> industry ka naya consensus —
+  <em>"checkpoints are necessary but NOT sufficient."</em> Teen named gaps, teeno is walk me closed:</p>
+
+  <table>
+    <tr><th>Industry ka named gap</th><th>Humara jawab</th></tr>
+    <tr><td><b>Duplicate resume</b> — do process ek hi run resume kar lein (LangGraph-class checkpointers pe exact criticism)</td><td><code>claim_run</code> = ek CAS UPDATE se <b>single-writer token</b>; doosra resumer ZERO spend pe refused; takeover = explicit <code>steal=True</code> (operator decision, audited) — <b>time-lease nahi</b>: clock skew nahi, aur "run kiska hai" kabhi timeout ke guess pe nahi. Har step se pehle ownership recheck — stolen executor ek step ke andar ruk jaata hai (test-pinned: steal ke baad llm call count badhta hi nahi).</td></tr>
+    <tr><td><b>Re-execution duplicates side effects</b> — retry pe double charge/double row</td><td>Resume NULL-observation step ko USI one door se re-execute karta hai; source row checksum-idempotent (at-least-once + idempotent = safe); fetch budget worst-case ek baar extra pay karta hai — <b>safe direction</b> (unrecorded spend jhooth hota).</td></tr>
+    <tr><td><b>Free-form ReAct prod me drift karta hai</b> — survey: "production agents favor simplicity and control"</td><td>Loop free-form hai hi nahi: typed StepAction + hard per-task step budget + neeche run-lifetime CAS budgets. Budget pe forced finish; LLM phat jaye to task finish hota hai, run nahi girta.</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 760 180" width="100%" role="img" aria-label="executor loop flow">
+    <rect x="10" y="60" width="120" height="44" rx="8" fill="#e0e7ff" stroke="#6366f1"/>
+    <text x="70" y="78" text-anchor="middle" font-size="12">claim_run</text>
+    <text x="70" y="94" text-anchor="middle" font-size="10">CAS token (0 spend)</text>
+    <rect x="160" y="60" width="110" height="44" rx="8" fill="#e0e7ff" stroke="#6366f1"/>
+    <text x="215" y="78" text-anchor="middle" font-size="12">resume?</text>
+    <text x="215" y="94" text-anchor="middle" font-size="10">NULL obs → re-run</text>
+    <rect x="300" y="60" width="130" height="44" rx="8" fill="#fef3c7" stroke="#d97706"/>
+    <text x="365" y="78" text-anchor="middle" font-size="12">owner? + budget CAS</text>
+    <text x="365" y="94" text-anchor="middle" font-size="10">fail → stop/finish</text>
+    <rect x="460" y="60" width="110" height="44" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="515" y="78" text-anchor="middle" font-size="12">LLM step</text>
+    <text x="515" y="94" text-anchor="middle" font-size="10">typed, default=finish</text>
+    <rect x="600" y="60" width="150" height="44" rx="8" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="675" y="78" text-anchor="middle" font-size="12">checkpoint → execute</text>
+    <text x="675" y="94" text-anchor="middle" font-size="10">action row, phir tool</text>
+    <path d="M130 82 L160 82 M270 82 L300 82 M430 82 L460 82 M570 82 L600 82" stroke="#64748b" marker-end="url(#arr)"/>
+    <path d="M675 104 C675 150 365 150 365 104" stroke="#64748b" fill="none" marker-end="url(#arr)"/>
+    <text x="520" y="145" text-anchor="middle" font-size="10">agla step (trail se prompt)</text>
+    <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#64748b"/></marker></defs>
+  </svg>
+  <figcaption>Fig 3 — executor loop: har mehenga kadam se pehle ek sasta guard; checkpoint hamesha execute se pehle.</figcaption>
+  </figure>
+
+  <div class="note"><b>Business flow (ye kiske liye hai):</b> ek research run minutes-lambda,
+  priced kaam hai. Crash/deploy/restart pe customer ka sawal YA paisa — dono me se kuch nahi
+  jaana chahiye. Is walk ke baad: process maro kahin bhi, dobara <code>execute_run</code> bolo —
+  done tasks skip, adhura task apne trail se utha leta hai, aur agar koi doosra executor
+  pehle se laga hai to naya wala paisa kharch kiye BINA mana kar deta hai. Galat kya hota:
+  time-based lease (clock skew + "owner zinda hai ya nahi" ka guess) ya resume pe re-plan
+  (budget dobara + trail orphan). Sahi: explicit steal + plan idempotency.</div>
+
+  <p><b>Interview Qs (walk-157):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> Checkpoint-then-execute me crash window kya hai aur resume use kaise pehchanta hai?<br>
+  <b>A:</b> Window = action row commit hua, tool abhi chala nahi (ya chala, observation save nahi hui). Marker = <code>observation_json IS NULL</code>. Resume us recorded action ko usi <code>execute_tool</code> door se dobara chalata hai — naya LLM call ZERO (decision already durable thi).</div>
+  <div class="qa"><b>Q2 (easy):</b> StepAction ka default finish_task kyun hai, web_search kyun nahi?<br>
+  <b>A:</b> Default wahi hona chahiye jo GALAT hone pe sabse kam nuksaan kare. Garbled LLM output pe default tool call = unintended spend + unintended side effect; default finish = task gracefully band, jo mila usi se aage. P6 ka "a garbled step can never accidentally propose" — yahan "accidentally act".</div>
+  <div class="qa"><b>Q3 (conceptual):</b> Duplicate-resume ke liye time-lease (scheduler_locks jaisa) kyun NahI use kiya jabki wahi house pattern hai?<br>
+  <b>A:</b> Lease tab sahi hai jab kaam RECURRING hai aur takeover AUTOMATIC hona chahiye (janitor sweep — 55s baad koi bhi utha le). Research run one-shot, priced, minutes-long hai: yahan automatic takeover ka matlab slow-but-alive executor se chheen lena (double spend) ho sakta hai. Explicit steal = takeover ek operator DECISION hai, audit-visible — report-never-auto-fix posture. Pattern choose karna = failure semantics choose karna, mechanism nahi.</div>
+
+  <p><span class="tag ok">SHIPPED</span> <code>executor.py</code> + <code>schemas.StepAction</code> +
+  <code>research_runs.executor_token</code> · <b>47/47 green</b> (12 naye, first-run — crash-resume
+  drill + duplicate-resume drill + steal drill included). Agla: P5 synthesizer + earned citations.</p>
+</article>
 
 <article id="walk-154">
   <h2>Walk 154 — Phase 3: planner — ek LLM call, har failure ek hi fallback pe (35/35) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>

@@ -47,6 +47,19 @@ class Plan(BaseModel):
         return v[:MAX_TASKS]
 
 
+class StepAction(BaseModel):
+    """One executor-step decision from the sub-agent LLM. The DEFAULT action is
+    finish_task — the safe default lifted from P6 ('a garbled step can never
+    accidentally propose'): unparseable/empty LLM output degrades to finishing
+    the task with what exists, never to a tool call it didn't clearly ask for."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["web_search", "fetch_url", "finish_task"] = "finish_task"
+    args: dict = Field(default_factory=dict)
+    note: str = Field(default="", max_length=2000)
+
+
 def fallback_plan(question: str) -> Plan:
     """The safe default when the planner's output can't be validated: one
     searcher task on the raw question. A garbled plan degrades to the simplest

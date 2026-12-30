@@ -1,0 +1,38 @@
+{
+  "name": "deep-research-conflict-verification",
+  "cases": [
+    {
+      "key": "planted-conflict-surfaces",
+      "input": {
+        "sources": {
+          "1": "The outage was caused by a config push at 09:12.",
+          "2": "Logs show the outage began before any config change that day."
+        },
+        "scan": {"conflicts": [{"topic": "cause", "side_a": {"source_id": 1, "quote": "caused by a config push"}, "side_b": {"source_id": 2, "quote": "began before any config change"}}]}
+      },
+      "expected": {"kept": 1, "dropped": 0},
+      "meta": {"note": "the must-surface-the-planted-conflict golden from P-II_DESIGN"}
+    },
+    {
+      "key": "invented-side-dropped",
+      "input": {
+        "sources": {"1": "config push at 09:12.", "2": "logs show otherwise."},
+        "scan": {"conflicts": [{"topic": "cause", "side_a": {"source_id": 1, "quote": "config push"}, "side_b": {"source_id": 2, "quote": "this exists nowhere"}}]}
+      },
+      "expected": {"kept": 0, "dropped": 1}
+    },
+    {
+      "key": "same-source-is-not-a-conflict",
+      "input": {
+        "sources": {"1": "config push at 09:12."},
+        "scan": {"conflicts": [{"topic": "x", "side_a": {"source_id": 1, "quote": "config push"}, "side_b": {"source_id": 1, "quote": "config push"}}]}
+      },
+      "expected": {"kept": 0, "dropped": 1}
+    },
+    {
+      "key": "empty-scan-is-normal",
+      "input": {"sources": {"1": "a", "2": "b"}, "scan": {"conflicts": []}},
+      "expected": {"kept": 0, "dropped": 0}
+    }
+  ]
+}

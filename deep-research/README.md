@@ -65,3 +65,60 @@ uv run research      # CLI stub (real surface lands at P7)
   nothing invented, no second LLM call inside the fallback. Over-ambitious plans clamp into
   rows (12 tasks → 5, step_budget 99 → 6). Re-planning on resume deliberately impossible:
   it would burn budget AND orphan the old tasks' trail. **35/35 green (8 new, first-run).**
+- **Walk 157 (2026-12-30)** — Phase 4 executor SHIPPED: `executor.py` — the sub-agent loop,
+  built against the Dec-2026 durable-execution consensus ("checkpoints are necessary but not
+  sufficient"). Per task: typed `StepAction` with **finish_task as the safe DEFAULT** (garbled
+  LLM output can never become a tool call), **checkpoint-then-execute** (action row durable
+  before anything acts; `observation_json IS NULL` = the crash marker resume re-executes with
+  ZERO new LLM spend), prompt rebuilt from PERSISTED steps each iteration (the trail IS the
+  memory). **Single-writer resume (the research-named gap):** `claim_run` CAS-claims an
+  `executor_token`; a duplicate resumer is refused with zero spend; takeover is an explicit
+  `steal=True` (operator decision — deliberately NOT a time-lease: no clock skew, no timeout
+  guessing); every step rechecks ownership, so a stolen-from executor stops within one step
+  (test-pinned). Step budget forces an end; LLM-budget exhaustion finalizes gracefully.
+  **47/47 green (12 new, first-run — crash-resume, duplicate-resume and steal drills included).**
+- **Walk 158 (2026-12-30)** — Phase 5 synthesizer SHIPPED: `synthesizer.py` — the most
+  injection-exposed stage gets three structural defenses: **zero tools** (no ROLE_TOOLS entry —
+  a hijacked synthesizer has nothing to call), **double data-framing** (every source enters the
+  prompt via `frame_untrusted`; hostile closing-tag escape test-pinned), and **earned
+  citations** — the LLM proposes `{source_id, quote}`, CODE verifies: id exists IN THIS RUN
+  (cross-run = fabricated — provenance is the product) + quote VERBATIM in the stored content;
+  failures drop + log, a claim with no survivors ships `unverified: true` (walk-10's
+  phantom-quote lie-detector, report edition). Crash shape = budget shape: draft committed
+  first (priced), verification second (pure code) — a crash between them resumes at ZERO new
+  LLM spend. No sources → deterministic no-evidence report without touching the LLM.
+  **59/59 green (12 new, first-run).**
+- **Walk 159 (2026-12-30)** — Phase 6 critic + EvalOps customer #2 SHIPPED: `critic.py` —
+  the labor split IS the design: supported/unsupported is CODE (citation arithmetic — no model
+  vote), the LLM's only unique job is conflict DETECTION, and even its findings are proposals:
+  both sides need verbatim quotes from DIFFERENT in-run sources (same pure check citations go
+  through) or the finding drops + logs. Verified conflicts ship under a "sources disagree"
+  marker with both citations — never blended. Degrade shape: scan failures (budget/dead
+  LLM/garbage/<2 sources) record a reason while verdicts still ship — the code half is never
+  hostage to the model half; the run closes (`done` + finished_at). **EvalOps customer #2
+  live:** `eval/evalops/` bridge imports the PURE verify functions (runs in the evalops venv,
+  never touches the DB layer) + 9 goldens (fabricated/phantom/mixed/planted-conflict/
+  same-source) + 2 fail-closed gates — **both live-drilled locally: GATE: PASS** — wired into
+  CI, which now also watches `evalops/**`. **66/66 green (7 new, first-run).**
+- **Walk 160 (2026-12-30)** — Phase 7 live providers + CLI: **P-II code-side COMPLETE 🏁**.
+  `live_providers.py` (lead-enrichment's proven free stack, deliberate per-project copy: DDG
+  lite → Google News RSS ladder, urllib + stdlib HTML→text, certifi TLS everywhere) +
+  `llm.py` (free Gemini seam, LAZY import — zero-network paths never pay the SDK) + the real
+  CLI: `ask` (priced, budget-clamped end-to-end), `resume --steal` (crashed run's token is
+  still claimed — takeover is an operator decision), `show`/`list` (FREE trail/report reads;
+  crash markers visible as "NOT EXECUTED"), `check-providers` (FREE live drill, no LLM —
+  **live-run: 5 real hits + example.com fetch → PROVIDERS GREEN**). **74/74 green (8 new).**
+  Remaining legs = Rajat's: first live `ask` with GEMINI_API_KEY; judge-graded quality labels.
+
+## Run it
+
+```bash
+cd deep-research
+uv sync && uv run pytest -q        # 74 passed, zero network
+uv run research check-providers    # FREE live drill -> PROVIDERS GREEN
+uv run research ask "why did the 2024 CrowdStrike outage spread so fast?"   # needs GEMINI_API_KEY
+uv run research list               # FREE
+uv run research show 1             # FREE - trail, sources, cited report
+uv run research resume 1 --steal   # pick up a crashed run (explicit takeover)
+```
+Key sourcing: env `GEMINI_API_KEY`, or `deep-research/.env`, or `../narration-enrichment/.env`.
