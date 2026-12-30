@@ -45,9 +45,37 @@
   <p>dirty documents → evidence-first extraction → human review queue → analytics · GOAL ka aakhri project</p>
 </header>
 <nav>
+  <a href="#w170">walk 170 · P1 trail store</a>
   <a href="#w169">walk 169 · P0 design freeze</a>
 </nav>
 <main>
+
+<article id="w170">
+<h2>Walk 170 — P1: trail store + status machine (14/14 first-run)</h2>
+<p><span class="tag">own uv project</span><span class="tag">day-1 CI</span><span class="tag">zero network</span></p>
+<p><b>Kya hua:</b> `db.py` — 4 tables (`documents` / `document_blobs` / `extracted_fields` /
+`review_actions`) + checksum-idempotent ingest + <b>named-transition status machine</b> jisme
+`advance()` hi ekmatra darwaza hai. CLI stub (`docintel ingest/show/list`, sab FREE) +
+`ci-doc-intel.yml` day-1.</p>
+<table>
+<tr><th>Invariant (test-pinned)</th><th>Design kyun</th></tr>
+<tr><td>Same bytes = same row, naam kuch bhi ho</td><td>checksum = identity (evalops/P4 pattern); re-send safe = iteration safe</td></tr>
+<tr><td>Raw bytes ALAG table me</td><td>raw store = replay lever — re-parse/re-extract bina re-upload ke</td></tr>
+<tr><td>Illegal transition raises <b>naming legal targets</b></td><td>refusal text bhi API hai (hub ka menu-correction pattern); RECEIVED→APPROVED jump structurally impossible</td></tr>
+<tr><td>PARSE_FAILED ka ekmatra exit = PARSED</td><td>failure ek STATE hai with reason; recovery pe stale reason clear — purana reason kabhi jhooth nahi bolta</td></tr>
+<tr><td>Terminal sticky + DB CHECK constraint</td><td>enforcement ladder ka aakhri rung DB me (LLD Card 10)</td></tr>
+<tr><td>Field upsert replaces, never duplicates</td><td>UNIQUE(doc,name); re-extraction = replace + verified flag RESET</td></tr>
+</table>
+<div class="iq"><b>IQ1:</b> Ingest idempotency filename pe kyun nahi?<br><i>Customer wahi statement
+do baar alag naam se bhejta hai — content checksum identity hai, naam metadata. Same-bytes test
+dono naam pe EK row pin karta hai.</i></div>
+<div class="iq"><b>IQ2:</b> Status machine code me hai to DB CHECK kyun?<br><i>Defense layers alag
+cheez prove karte hain: advance() legal MOVES enforce karta hai, CHECK legal VALUES — koi raw
+SQL/future bug bhi GARBAGE status nahi likh sakta (test raw INSERT se IntegrityError pin karta hai).</i></div>
+<div class="iq"><b>IQ3:</b> failure_reason recovery pe NULL kyun hota hai?<br><i>PARSE_FAILED→PARSED
+ke baad purana "NoTextLayer" reason table me rahe to operator ko healthy doc bimar dikhta hai —
+stale reason = jhooth bolta audit. Reason failed STATE ki property hai, row ki nahi.</i></div>
+</article>
 
 <article id="w169">
 <h2>Walk 169 — P0: design freeze (the last GOAL project opens)</h2>

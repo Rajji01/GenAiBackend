@@ -29,9 +29,10 @@ Test suites ko KOI key nahi chahiye — sab mocked/zero-network. Key sirf live d
 **Fastest confidence check (sab kuch ek saath, ~2 min, 🟢):**
 ```bash
 cd narration-enrichment && uv run pytest -q && cd ../evalops && uv run pytest -q \
-  && cd ../deep-research && uv run pytest -q && cd ../lead-enrichment && uv run pytest -q
+  && cd ../deep-research && uv run pytest -q && cd ../lead-enrichment && uv run pytest -q \
+  && cd ../mcp-hub && uv run pytest -q && cd ../doc-intel && uv run pytest -q
 ```
-Expected: **556 + 60 + 74 + 32 passed**, zero network, zero keys.
+Expected: **556 + 60 + 74 + 32 + 33 + 14 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
 
 ---
 
@@ -139,6 +140,23 @@ HUB_BACKENDS=live MCP_HUB_KEY=<raw> uv run hub serve
 
 ---
 
+## 3c. `doc-intel/` — Document Intelligence Pipeline (P-V, walks 169–170)
+
+```bash
+cd doc-intel
+uv sync                                    # 🟢 one-time
+uv run pytest -q                           # 🟢 14 tests, zero network — sab green hone chahiye
+uv run docintel ingest sample.pdf          # 🟢 FREE: checksum-idempotent; same file dobara = DUP same id
+uv run docintel list                       # 🟢 FREE: newest first
+uv run docintel show 1                     # 🟢 FREE: status + parse_route + fields
+```
+
+- DB: `docintel.db` (gitignored) ya `--db sqlite:///path.db` ya `DOCINTEL_DATABASE_URL`.
+- Abhi P1 tak: ingest ke baad row `RECEIVED` pe rehti hai — parse (P2) / extract (P3) /
+  review (P5) aane pe ye section usi walk update hoga.
+- Notes: `doc-intel/DOCINTEL_LAB.html` + design `doc-intel/P-V_DESIGN.md`.
+- ☁️ Priced legs abhi ZERO — Gemini extraction P7 pe aayegi ([Rajat]).
+
 ## 4. `lead-enrichment/` — sales-lead enrichment (YT project ka free rebuild, walk 155)
 
 **Kya hai:** CSV leads → keyless search ladder (DDG lite → Google News RSS) → urllib fetch →
@@ -216,6 +234,7 @@ rarely touched. `cd backend && ./mvnw test`.
 | `ci-evalops.yml` | `evalops/**` | 60 tests + self-gate + report artifact + `uv build` |
 | `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 74 tests + 2 EvalOps gates (customer #2) |
 | `ci-mcp-hub.yml` | `mcp-hub/**` + `evalops/**` | locked sync + 33 tests + 2 EvalOps gates (customer #3) |
+| `ci-doc-intel.yml` | `doc-intel/**` | locked sync + 14 tests (P-V; EvalOps gates P6 pe judenge) |
 | `ci-lead-enrichment.yml` | `lead-enrichment/**` | locked sync + 32 tests |
 
 **Rule (AGENTS §3-16a):** jo bhi walk naya runnable surface add kare, usi walk ye file update hogi.

@@ -1,0 +1,25 @@
+[project]
+name = "doc-intel"
+version = "0.1.0"
+description = "Document intelligence pipeline: parse ladder -> evidence-first extraction -> human review queue (GOAL P-V)"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Rajat Agrawal", email = "rajatagrawal2702@gmail.com" }]
+dependencies = [
+    "sqlalchemy>=2.0",
+    "pydantic>=2.0",
+    "pypdf>=4.0",
+]
+
+[project.scripts]
+docintel = "doc_intel.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/doc_intel"]

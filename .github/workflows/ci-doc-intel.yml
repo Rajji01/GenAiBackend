@@ -1,0 +1,27 @@
+name: doc-intel-ci
+
+on:
+  push:
+    paths:
+      - "doc-intel/**"
+      - ".github/workflows/ci-doc-intel.yml"
+  pull_request:
+    paths:
+      - "doc-intel/**"
+      - ".github/workflows/ci-doc-intel.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: doc-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Sync (locked)
+        run: uv sync --locked
+      - name: Tests (zero network, zero secrets)
+        run: uv run pytest -q

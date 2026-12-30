@@ -124,6 +124,14 @@ review surface = static HTML + CLI, escaped (walk-149); zero-network suite via P
 seams + tiny generated fixture PDFs; read-only v1. Honesty ledger: no paid OCR, no bounding
 boxes (text-span provenance), no multi-reviewer web app (trigger ≥2 concurrent reviewers).
 Notes: `DOCINTEL_LAB.html` (rose). [Rajat] = P7 live Gemini drill on a real statement.
+**Walk 170 = P1 trail store SHIPPED (14/14 first-run):** own uv project + day-1
+`ci-doc-intel.yml`; `db.py` 4 tables — raw bytes in their own table (`document_blobs` = the
+replay lever), checksum-idempotent ingest (same bytes = same row, filename is metadata),
+`extracted_fields` UNIQUE(doc,name) upsert-replaces with verified-flag reset,
+`review_actions` audit + CHECK; **named-transition status machine** (`advance()` the only
+door; illegal moves raise naming legal targets; *_FAILED states have a single retry-only
+exit and recovery CLEARS failure_reason; terminal sticky + DB CHECK pinned via raw-SQL
+IntegrityError test). CLI `docintel ingest/show/list` (all FREE). HOW_TO_RUN §3c added.
 
 ### MCP Integration Hub (GOAL P-III) — BUILD STARTED 2026-12-30, P0–P6 CODE-SIDE DONE
 

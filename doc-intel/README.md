@@ -25,7 +25,25 @@ implementer." That gap is this project.
   mining loop + tracked auto-approve rate, static-HTML+CLI review surface (escaped), read-only
   v1. Honesty ledger: no paid OCR, no bounding boxes, no multi-reviewer web app (trigger named).
 
+- **Walk 170 (2026-12-31) — P1 trail store + status machine (14/14 first-run).** Own uv
+  project. `db.py`: documents / document_blobs (raw bytes = the replay lever) /
+  extracted_fields (UNIQUE per doc+name, upsert replaces) / review_actions (audit:
+  who/when/before/after). Checksum-idempotent ingest (same bytes = same row whatever the
+  filename). Named-transition status machine — `advance()` is the only door; illegal moves
+  raise naming the legal targets; PARSE_FAILED/EXTRACT_FAILED each have exactly one exit
+  (back through their stage); terminal states sticky + DB CHECK constraints. CLI stub
+  (`docintel ingest/show/list`). Day-1 CI `ci-doc-intel.yml` (zero secrets, zero network).
+
 ## Run it
 
-Nothing runnable yet — P1 ships the uv project + tables + CI. This section and
-`HOW_TO_RUN.md` update the same walk that lands a runnable surface (§3-16).
+```bash
+cd doc-intel
+uv sync
+uv run pytest -q            # 14 tests, zero network
+uv run docintel ingest path/to/file.pdf   # FREE: checksum-idempotent, row = RECEIVED
+uv run docintel list                      # FREE
+uv run docintel show 1                    # FREE: status + route + fields
+```
+
+DB = `docintel.db` (sqlite) or `DOCINTEL_DATABASE_URL` / `--db`. Parse/extract stages land
+in P2–P3; nothing priced exists yet.
