@@ -1,0 +1,40 @@
+# MCP Hub (P-III) CI - zero secrets, zero network (fixture backends).
+name: mcp-hub-ci
+
+on:
+  push:
+    paths:
+      - "mcp-hub/**"
+      # path dependency: an evalops change must re-prove the hub's LiveEvalOps leg
+      - "evalops/**"
+      - ".github/workflows/ci-mcp-hub.yml"
+  pull_request:
+    paths:
+      - "mcp-hub/**"
+      - "evalops/**"
+      - ".github/workflows/ci-mcp-hub.yml"
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-hub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Locked sync (fresh-clone proof)
+        run: uv sync --locked
+      - name: Tests (zero network, fixture backends)
+        run: uv run pytest -q
+      # EvalOps customer #3: refusal + framing contracts golden-gated, fail-closed
+      - name: EvalOps gate - refusal contract
+        run: uv run --project ../evalops evalops gate --config eval/evalops/gate_refusals.json
+        env:
+          EVALOPS_DATABASE_URL: "sqlite:///:memory:"
+      - name: EvalOps gate - framing arithmetic
+        run: uv run --project ../evalops evalops gate --config eval/evalops/gate_framing.json
+        env:
+          EVALOPS_DATABASE_URL: "sqlite:///:memory:"

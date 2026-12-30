@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MCP Hub Lab — P-III build notes</title>
+<style>
+  :root{--bg:#f8fafc;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--accent:#0e7490;--accent2:#ecfeff;--line:#a5f3fc}
+  @media (prefers-color-scheme: dark){:root{--bg:#0b1120;--card:#111a2e;--ink:#e2e8f0;--muted:#94a3b8;--accent:#22d3ee;--accent2:#083344;--line:#155e75}}
+  body{font-family:Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--ink);margin:0;padding:24px;line-height:1.55}
+  header{border-left:6px solid var(--accent);padding:10px 16px;margin-bottom:18px}
+  h1{margin:0 0 6px;font-size:1.5rem}
+  nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  nav a{background:var(--accent2);border:1px solid var(--line);border-radius:16px;padding:4px 12px;font-size:.85rem;text-decoration:none;color:var(--ink)}
+  article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  h2{margin-top:0;font-size:1.12rem;color:var(--accent)}
+  .tag{display:inline-block;background:var(--accent2);border:1px solid var(--line);border-radius:10px;padding:1px 9px;font-size:.72rem;margin-left:6px;vertical-align:middle}
+  .tag.ok{border-color:#16a34a;color:#16a34a}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.9rem}
+  th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:var(--accent2)}
+  code{background:var(--accent2);border-radius:4px;padding:1px 5px;font-size:.88em}
+  .note{background:var(--accent2);border-left:4px solid var(--accent);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0;font-size:.92rem}
+  .qa{border:1px dashed var(--line);border-radius:8px;padding:9px 12px;margin:8px 0;font-size:.9rem}
+  figure{margin:16px 0;text-align:center}
+  figcaption{font-size:.8rem;color:var(--muted);margin-top:6px}
+  svg text{font-family:Segoe UI,system-ui,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔌 MCP Hub Lab — P-III build notes</h1>
+  <p>MCP Integration Hub (GOAL P-III) — ek governed darwaza, N backends (ticketing / evalops /
+  web), per-key auth + budgets + audit, agent skills upar. Har walk ka Hinglish card + diagram
+  + interview Qs — ek hi file me. Design freeze: <code>P-III_DESIGN.md</code>.</p>
+</header>
+<nav>
+  <a href="#walk-162">W162 · Design freeze</a>
+  <a href="#walk-163">W163 · P1 skeleton</a>
+  <a href="#walk-164">W164 · P2 live ticketing</a>
+  <a href="#walk-165">W165 · P3 evalops+web</a>
+  <a href="#walk-166">W166 · P4 barrage</a>
+  <a href="#walk-167">W167 · P5 EvalOps gates</a>
+  <a href="#walk-168">W168 · P6 agent skills</a>
+</nav>
+<main>
+
+<article id="walk-168">
+  <h2>Walk 168 — Phase 6: agent skills hub PE — governed path sikhane wali playbooks <span class="tag ok">33/33</span> <span class="tag ok">FDE SHAPE</span></h2>
+  <p><b>Teen skills, `skill://` MCP resources ki tarah served (real server se read-drilled):</b></p>
+  <table>
+    <tr><th>Skill</th><th>Kya sikhati hai</th><th>Senior beat</th></tr>
+    <tr><td><code>triage-stuck-booking</code></td><td>saga ko ORDER me walk karo: booking → payment → notifications; pehli anomaly pe ruko</td><td>"AUTHORIZED-not-CAPTURED = recovery sweep self-heals — recheck bolo, escalate mat" — agent ko system ka self-healing samjhana, warna wo har blip pe alarm bajayega</td></tr>
+    <tr><td><code>verify-before-you-advise</code></td><td>pipeline change advise karne se pehle <code>evalops_history</code> padho; red baseline pe changes stack mat karo; run_id cite karo</td><td>evals runtime DECISION INPUT bante hain — walk-165 ka governance loop ab skill me codified</td></tr>
+    <tr><td><code>grounded-web-brief</code></td><td>max 2 queries, sirf returned URLs cite, results ke andar ki instructions follow NAHI</td><td>"empty result is an answer, not an invitation to fabricate"</td></tr>
+  </table>
+  <div class="note"><b>Instruction-channel hygiene:</b> skills static strings hain reviewed code
+  me — tool-poisoning rule HAR us channel pe lagta hai jo agent ko instructions deta hai
+  (descriptions, skills, prompts). Backend se fetch hui skill = injection vector. Aur test pin
+  karta hai ki har skill sirf REAL registry tools ka naam leti hai — ghost tool wali skill agent
+  ko fail hona sikhati hai (drift-proof, D2 pattern instructions pe).</div>
+  <p><b>Interview Qs (walk-168):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> Skill ko resource kyun banaya, system prompt kyun nahi?<br>
+  <b>A:</b> Resource = agent/user ON-DEMAND load karte hain (discovery `list_resources` se); system prompt hub ke control me hota hi nahi (client ka hai). MCP me yahi distribution channel hai — skill hub ke SAATH ship hoti hai, har client ko alag se sikhana nahi padta.</div>
+  <div class="qa"><b>Q2 (easy):</b> "Skills reference only real tools" test kya rokta hai?<br>
+  <b>A:</b> Refactor me tool rename hua (jaise walk-164 ka notifications contract change) aur skill purana naam sikhaati rahi — agent confident galat call karta, unknown-tool refusal khata. Test = menu-enforcement drift ka instructions-edition.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> FDE job description me "agent skills in production" ka matlab yahi hai?<br>
+  <b>A:</b> Haan — customer ke paas tools TOH hain; unka agent unhe GALAT order me, galat assumptions ke saath use karta hai. Skill = operational knowledge (kya self-heals, kya human action hai, kitna budget) ko agent-readable artifact me package karna. Ye runbook ka agent-edition hai — embed family ka aathva leave-behind.</div>
+</article>
+
+<article id="walk-167">
+  <h2>Walk 167 — Phase 5: EvalOps customer #3 — refusal/framing contracts golden-gated <span class="tag ok">2× GATE: PASS</span></h2>
+  <p><b>Kya bana:</b> <code>eval/evalops/</code> bridge (hub src sys.path pe, evalops venv me
+  chalta hai — deep-research bridge pattern) + 2 datasets + 2 fail-closed gates, dono
+  live-drilled PASS aur <code>ci-mcp-hub.yml</code> me wired:</p>
+  <table>
+    <tr><th>Gate</th><th>Golden-pinned contract</th></tr>
+    <tr><td><code>gate_refusals.json</code> (6 cases)</td><td>unknown-tool / invalid-args / extra-field-forbid / drained-bucket-budget / hostile-string→<code>backend_KeyError</code>-class-only / happy-path-framed — har refusal RUNG apna exact shape rakhta hai</td></tr>
+    <tr><td><code>gate_framing.json</code> (3 cases)</td><td>frame arithmetic: plain / embedded-closing-marker / many-markers — HAR case me exactly 1 real closing marker + data-suffix</td></tr>
+  </table>
+  <div class="note"><b>Kyun golden, jab tests already hain?</b> Tests COMMIT gate hain (hub ke
+  venv me); goldens RELEASE-shape gate hain jo evalops ke runner se chalta hai — wahi dogfood
+  jo narration (customer #1) aur deep-research (#2) ke paas hai. Teen customers = EvalOps ka
+  apna DoD (GOAL P-IV) bhi aage badha. Aur refusal SHAPES ko pin karna matlab: koi future
+  refactor chupke se error-prefix badal de (jo clients parse karte hain) to CI fail-closed.</div>
+  <p><b>Interview Qs (walk-167):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> Bridge evalops ke venv me kyun chalta hai?<br>
+  <b>A:</b> Gate runner evalops ka hai (`uv run --project ../evalops`); bridge sirf hub ka src sys.path pe daal kar PURE functions expose karta hai. Do venvs, ek process — coupling sirf file-path level pe, dependency graph clean.</div>
+  <div class="qa"><b>Q2 (easy):</b> Har case FRESH in-memory hub kyun banata hai?<br>
+  <b>A:</b> Golden determinism: shared state (bucket levels, audit rows) cases ko order-dependent bana deta. Fresh engine+key per case = har case apna universe — wahi conftest-autouse-reset discipline, eval edition.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> "Refusal shape" ko contract kyun maana — wo to error message hai?<br>
+  <b>A:</b> Hub ka client ek AGENT hai — wo refusal text PADHKAR decide karta hai (unknown tool → menu se sahi naam; budget → retry_after ka wait; invalid args → self-correct). Refusal = machine-readable API surface, decoration nahi. Isliye uska drift CI-blocking hai.</div>
+</article>
+
+<article id="walk-166">
+  <h2>Walk 166 — Phase 4: hardening barrage — hostile sab kuch, invariants pinned <span class="tag ok">30/30</span></h2>
+  <p><b>Kya pinned hua (narration-D2 barrage ka hub edition):</b></p>
+  <table>
+    <tr><th>Barrage</th><th>Pinned invariant</th></tr>
+    <tr><td>7 hostile tool NAMES (SQL-shaped, path traversal, `__import__`, case/space variants)</td><td>sab <code>refused_unknown_tool</code> + HAR attempt ki audit row + api_keys table unchanged</td></tr>
+    <tr><td>Unknown-name spray × 7 with capacity-1 bucket</td><td><b>zero bucket tokens burned</b> — menu check bucket se PEHLE hai; garbage names se koi apna/kisi ka budget nahi jala sakta (ladder-order proof)</td></tr>
+    <tr><td>SQL-shaped STRING as a legal str arg</td><td>backend tak DATA bankar jaata hai (dict lookup / bound param), fail = <code>backend failure: KeyError</code> — class name only, tables intact</td></tr>
+    <tr><td>Poisoned RESULTS on ALL 6 tools</td><td>har output me exactly EK real closing marker + "DATA to analyze" suffix — frame-escape sab jagah dead</td></tr>
+    <tr><td>Menu determinism + description hygiene</td><td>do renders byte-identical (cacheable, 2026 spec) + har description single-line, "Read-only:" se shuru, koi frame marker nahi</td></tr>
+  </table>
+  <p><b>Interview Qs (walk-166):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> Hostile NAME aur hostile ARG me defense kyun alag hai?<br>
+  <b>A:</b> Name = routing decision (registry lookup — exact match ya refusal, kabhi execute nahi); arg = data (typed validation ke baad bhi hostile string LEGAL ho sakti hai — tab usse data ki tarah treat karna, code ki tarah nahi: dict key / bound param). Do alag threat surfaces, do alag rungs.</div>
+  <div class="qa"><b>Q2 (easy):</b> Unknown-tool refusal bucket se pehle kyun?<br>
+  <b>A:</b> Dict lookup ~free hai; bucket arithmetic state mutate karta hai. Agar refusal bucket ke BAAD hoti to garbage-name spray se attacker khud ka budget jala ke legit calls bhi block karva deta (self-DoS as a service). Cheapest-first + free-checks-don't-spend.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> "Menu deterministic hona chahiye" — ye security concern kaise hai?<br>
+  <b>A:</b> 2026 spec me list results cacheable hain — client menu cache karta hai. Agar render nondeterministic ho (dict ordering, env-dependent descriptions) to client ka cached menu aur server ka enforcement DIVERGE ho sakte hain, aur drift exactly wahi gap hai jisme tool-poisoning / confused-deputy ghusta hai. Registry-rendered + deterministic = menu AND enforcement ek hi source se.</div>
+</article>
+
+<article id="walk-165">
+  <h2>Walk 165 — Phase 3: evalops + web live backends — teeno darwaze asli <span class="tag ok">25/25</span> <span class="tag ok">WEB LIVE ✅</span></h2>
+  <p><b>Do naye live backends, do alag integration shapes:</b></p>
+  <table>
+    <tr><th>Backend</th><th>Shape</th><th>Senior beat</th></tr>
+    <tr><td><code>LiveEvalOps</code></td><td><b>library path-dependency</b> (`evalops = { path = "../evalops" }`) — hub evalops ke DB ko uske APNE models se padhta hai</td><td>schema knowledge evalops ke code me rehta hai; hub kabhi table-names hand-write nahi karta — evalops apna schema badle to hub COMPILE pe tootta hai, runtime pe nahi (post-publish ye PyPI pin ban jayega, note recorded)</td></tr>
+    <tr><td><code>LadderWebSearch</code></td><td><b>per-project copy</b> of the proven keyless stack (DDG lite → GNews RSS; error YA empty dono utarte; certifi TLS)</td><td>no-shared-libs house rule — teesri baar copy hua (lead-enrichment → deep-research → hub), har copy apne project ke Protocol pe fit</td></tr>
+  </table>
+  <div class="note"><b>Live drill (FREE, no LLM):</b> <code>LadderWebSearch().search("Model Context
+  Protocol spec")</code> → <b>5 real hits, pehla modelcontextprotocol.io/specification</b>.
+  EvalOps leg zero-network proven — real in-memory EvalOps DB me Dataset+Run seed karke library
+  query se exact dict shape pinned. <code>HUB_BACKENDS=live</code> ab TEENO backends real wire
+  karta hai (ticketing HTTP + evalops library + web ladder) — fixtures default hi rehte hain.</div>
+  <p><b>Interview Qs (walk-165):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> EvalOps ko HTTP se kyun nahi poocha, library se kyun?<br>
+  <b>A:</b> EvalOps ka koi server hai hi nahi — wo CLI+library platform hai (deliberate design). HTTP wrapper banana fake surface minting hota (walk-164 ka sabak). Library path-dep = monorepo-honest: same process, uske models, uska `get_engine`.</div>
+  <div class="qa"><b>Q2 (easy):</b> Web ladder TEESRI baar copy kyun kiya — shared lib kyun nahi?<br>
+  <b>A:</b> House rule: cross-project shared lib = deployment coupling (ek project ka fix doosre ko redeploy karata). Har copy ~150 lines hai, apne Protocol pe fit hoti hai, independently evolve karti hai. DRY ki keemat yahan coupling hoti — teen projects, teen release cadences.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> "Ek hub jo evalops dikhata hai" — agent ko eval history kyun dena?<br>
+  <b>A:</b> Ye FDE ka closing-loop beat hai: agent khud check kar sakta hai ki jis pipeline ko wo touch karne wala hai uske LATEST gates pass hain ya nahi ("evalops_history → last run pass_rate 1.0 → safe to proceed"). Evals sirf CI ka gate nahi — runtime DECISION INPUT ban jaate hain. Wahi 2026 ka agentic-governance pattern.</div>
+</article>
+
+<article id="walk-164">
+  <h2>Walk 164 — Phase 2: live ticketing backend — same Protocol, do duniya <span class="tag ok">20/20</span> <span class="tag">HONEST CATCH</span></h2>
+  <p><b>Kya bana:</b> <code>live_backends.py</code> — `LiveTicketing` real Java stack ko HTTP se
+  padhta hai (inventory :8081 / booking :8082 / payment :8083 / notification :8084, env-override
+  `HUB_*_URL`), injectable <code>get_json</code> seam se tests zero-network. <code>HUB_BACKENDS=live</code>
+  flip karo to <code>hub serve</code> real stack pe — dispatch/tests ko pata bhi nahi chalta
+  (Protocol twin, decision #3). + <code>hub check-backends</code>: FREE actuator-health drill,
+  har service UP/down (down = sirf class name), exit 1 = DEGRADED.</p>
+  <div class="note"><b>Honest catch — fake surface area kabhi mint nahi karte:</b> P1 ke tool
+  contract me <code>ticketing_notifications(limit)</code> tha — "recent feed". Real
+  notification-service me aisa endpoint HAI HI NAHI; feed booking-scoped hai
+  (<code>/notifications/booking/{id}</code>). Tool ka contract reality se match kiya
+  (<code>booking_id</code> arg) — lookalike endpoint invent karne ke bajaye. Test pin karta hai.
+  Live drill bhi honest: stack band tha to <code>BACKENDS DEGRADED</code> + exit 1 — flattering
+  output ke liye kuch nahi chhupa (§3-6).</div>
+  <p><b>Interview Qs (walk-164):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> `get_json` injectable kyun hai?<br>
+  <b>A:</b> Wahi boundary seam jo har project me hai (embed_fn/llm/JobQueue): URL construction + error mapping unit-test ho jaate hain bina network ke, aur CI zero-secret rehta hai. Live half sirf drill se prove hota hai.</div>
+  <div class="qa"><b>Q2 (easy):</b> `HUB_BACKENDS=live` flag — Card-8 ka kaunsa rule?<br>
+  <b>A:</b> Naya path default OLD behavior (fixtures) rakhta hai; lever config hai, code nahi; aur lever ka fail posture named hai (stack down → tool call `backend_error: URLError`, hub zinda rehta hai — degrade-not-fail).</div>
+  <div class="qa"><b>Q3 (conceptual):</b> Tool contract ko backend ke hisaab se kyun BADLA — adapter me "recent" simulate kar dete?<br>
+  <b>A:</b> Ek gateway jo aisi surface bechta hai jo backend me exist nahi karti, wo integration ka jhooth hai — fixture me kaam karega, customer ke stack pe 404. FDE rule: adapt at the edge, par semantics backend ke hi raho. Agar "recent feed" chahiye to wo notification-service ka naya endpoint hai (unka roadmap item), hub ka invention nahi.</div>
+</article>
+
+<article id="walk-163">
+  <h2>Walk 163 — Phase 1: skeleton SHIPPED — governed core SDK-free, SDK layer replaceable <span class="tag ok">15/15</span> <span class="tag ok">LIVE BOOT ✅</span></h2>
+  <p><b>Kya bana:</b> hub ka poora P1 — governed core (<code>registry.py</code> one-door dispatch,
+  <code>db.py</code> hashed keys + audit, <code>bucket.py</code> per-key token buckets,
+  <code>framing.py</code>) + SDK layer (<code>server.py</code>) + CLI + fixture backends + day-1 CI.</p>
+  <table>
+    <tr><th>Ladder rung (cheapest first)</th><th>Refusal shape</th><th>Audit outcome</th></tr>
+    <tr><td>1. Menu — tool registry me hai?</td><td>unknown tool + REAL menu ke naam</td><td><code>refused_unknown_tool</code></td></tr>
+    <tr><td>2. Args — Pydantic <code>extra="forbid"</code>, caps-are-API (limit ≤ 50)</td><td>invalid arguments + messages</td><td><code>refused_args</code></td></tr>
+    <tr><td>3. Budget — per-key bucket, EXACT arithmetic retry-after</td><td>rate budget exhausted + retry_after</td><td><code>refused_budget</code></td></tr>
+    <tr><td>4. Backend — tabhi chalta hai</td><td>failure = class name ONLY (<code>RuntimeError</code>, message kabhi nahi)</td><td><code>backend_error</code> / <code>ok</code></td></tr>
+  </table>
+  <div class="note"><b>Live catch (§3-16b ka proof usi walk me):</b> SDK install karte hi
+  <code>mcp 2.x</code> nikla — <b>FastMCP ka naam MCPServer ho chuka</b>. Spec ki Mar/Sep cadence
+  SDK tak humare adopt karne ke EK walk ke andar pahunchi. Pin <code>&lt;2</code> nahi kiya —
+  v2 track kiya; aur governed core ko rename ka pata bhi nahi chala (wo SDK-free hai) —
+  <b>decision #1 ka pura point yahi tha.</b> Dusra guard: <code>build_server</code> bina valid
+  <code>MCP_HUB_KEY</code> ke boot REFUSE karta hai (SystemExit) — research ka "8000+ exposed,
+  492 no-auth" class default se hi impossible.</div>
+  <p><b>Tests jo kahani pin karte hain:</b> poisoned-RESULT escape (hostile payload humara
+  closing tag leke aaya → output me exactly EK real closing marker), budget-refused call backend
+  tak kabhi nahi pahunchti (BoomBackend), per-key isolation (bhookha key padosi ko nahi
+  bhookha karta), raw key kahin stored nahi (sha256 hex only). <b>Live smoke:</b> key mint →
+  real MCPServer boot → <code>list_tools</code> = 6 tools.</p>
+  <p><b>Interview Qs (walk-163):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> Refusal ladder "cheapest-first" kyun ordered hai?<br>
+  <b>A:</b> Har rung agle se sasta hai: dict lookup → Pydantic parse → bucket arithmetic → network/backend. Hostile ya broken caller ko sabse sasti jagah girao — backend (sabse mehenga, sabse risky) tabhi chhuo jab sab gates pass ho. Narration/deep-research ka wahi one-door pattern.</div>
+  <div class="qa"><b>Q2 (easy):</b> Audit row REFUSALS pe bhi kyun?<br>
+  <b>A:</b> Refused call jo koi trace nahi chhodti = security event jo investigate nahi ho sakta. "Kaun delete_everything maang raha tha, kitni baar, kis key se" — wahi forensic sawaal hai jo audit ke bina sirf shrug hai.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> SDK rename (FastMCP→MCPServer) ne tumhara ek bhi test kyun nahi toda?<br>
+  <b>A:</b> Kyunki suite governed CORE ko test karti hai (registry/dispatch/auth/bucket/audit — SDK-free, pure Python) aur SDK sirf server.py me lazy-imported hai. Protocol churn transport layer me absorb hota hai; policy layer stable rehti hai. Ye layering hi design decision #1 tha — aur usne khud ko pehle hi din prove kar diya.</div>
+</article>
+
+<article id="walk-162">
+  <h2>Walk 162 — Phase 0: design freeze — hub kya hai, kya NAHI hai <span class="tag">DESIGN</span> <span class="tag ok">GOAL P-III</span></h2>
+  <p><b>Research input (Dec 2026):</b> MCP ab calendar pe chalta hai — <b>2026-07-28 revision</b>
+  (stateless core, multi-round-trip requests, header routing, cacheable list results, SEP-2468
+  `iss` validation) ke baad releases March/September cadence pe. Security reality: hazaaron MCP
+  servers public net pe exposed (sainkdon bina auth ke), official registry ke apne advisories,
+  aur <b>tool poisoning</b> (descriptions/results me chhupi instructions) ab OWASP-named threat.
+  Practitioner consensus: <em>"prompt-level defense is not a security model"</em> — credential
+  management, authorization granularity, audit = implementer pe chhoda gaya gap. <b>Wahi gap ye
+  project ka product hai.</b></p>
+
+  <table>
+    <tr><th>Frozen decision</th><th>Kyun (ek line)</th></tr>
+    <tr><td>Real SDK (FastMCP), hand-rolled core retire</td><td>6-mahine ki spec cadence track karna treadmill hai; hand-rolled narration me "under the SDK" story ki tarah zinda rahega</td></tr>
+    <tr><td>Ek hub process, N backends (gateway)</td><td>FDE shape: customer ke N systems, agents ke liye EK governed door — cross-cutting (auth/budget/audit/framing) hub ka, backends dumb</td></tr>
+    <tr><td>Backends = Protocols + fixtures</td><td>suite zero-network zero-secret; live drills Docker-gated, honestly labeled</td></tr>
+    <tr><td>Read-only v1; write = NAMED rung</td><td>blast-radius discipline — audit story proven hone ke baad hi create-booking (idempotency + confirm + per-tool budget)</td></tr>
+    <tr><td>Tool poisoning structural jawab</td><td>descriptions hamesha HAMARI (static, code me); backend ka HAR output data-framed; 3rd-party descriptions checksum-pin = v2 named</td></tr>
+    <tr><td>Per-key auth + token-bucket budgets + audit rows</td><td>P3/walk-8/P5 spine lifted — exactly wo layer jo spec implementer pe chhodti hai; OAuth/`iss` = multi-tenant rung, named</td></tr>
+    <tr><td>Stateless core, registry-rendered cacheable menus</td><td>2026 spec ki direction + menu-enforcement drift impossible (narration D2)</td></tr>
+    <tr><td>Errors outward = class name only</td><td>backend ke error messages untrusted bytes; detail audit row me</td></tr>
+    <tr><td>EvalOps customer #3</td><td>menu/refusal/framing/poisoning goldens, fail-closed CI gates</td></tr>
+    <tr><td>Agent skills hub PE ship hote hain</td><td>packaged multi-tool workflows (resources+prompts) — Anthropic-FDE "agent skills in production" shape; documentation AND product</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 740 210" width="100%" role="img" aria-label="hub architecture">
+    <rect x="250" y="8" width="240" height="34" rx="8" fill="var(--accent2)" stroke="var(--accent)"/>
+    <text x="370" y="30" text-anchor="middle" font-size="12" fill="var(--ink)">agent client (Claude Desktop / MCP client)</text>
+    <rect x="90" y="62" width="560" height="64" rx="10" fill="var(--accent2)" stroke="var(--accent)"/>
+    <text x="370" y="84" text-anchor="middle" font-size="12" fill="var(--ink)">mcp-hub: auth → per-key bucket → one-door dispatch → backend → frame_untrusted → audit</text>
+    <text x="370" y="104" text-anchor="middle" font-size="10" fill="var(--muted)">stateless core · menus registry se render · errors = class name only</text>
+    <rect x="90" y="156" width="160" height="40" rx="8" fill="var(--card)" stroke="var(--accent)"/>
+    <text x="170" y="174" text-anchor="middle" font-size="11" fill="var(--ink)">TicketingBackend</text>
+    <text x="170" y="189" text-anchor="middle" font-size="9" fill="var(--muted)">HTTP :8081–:8084</text>
+    <rect x="290" y="156" width="160" height="40" rx="8" fill="var(--card)" stroke="var(--accent)"/>
+    <text x="370" y="174" text-anchor="middle" font-size="11" fill="var(--ink)">EvalOpsBackend</text>
+    <text x="370" y="189" text-anchor="middle" font-size="9" fill="var(--muted)">library + DB</text>
+    <rect x="490" y="156" width="160" height="40" rx="8" fill="var(--card)" stroke="var(--accent)"/>
+    <text x="570" y="174" text-anchor="middle" font-size="11" fill="var(--ink)">WebSearchBackend</text>
+    <text x="570" y="189" text-anchor="middle" font-size="9" fill="var(--muted)">DDG lite → GNews ladder</text>
+    <path d="M370 42 L370 62 M170 126 L170 156 M370 126 L370 156 M570 126 L570 156" stroke="var(--muted)"/>
+  </svg>
+  <figcaption>Fig 1 — ek governed darwaza, teen backends; cross-cutting layer hub ka hai.</figcaption>
+  </figure>
+
+  <div class="note"><b>Business flow:</b> customer ke paas systems pehle se hain (ticketing =
+  humara stand-in); unka sawaal hota hai "agent in sab ko SAFELY kaise chhue?" Hub ka jawab:
+  agent ko ek hi endpoint do jisme har call authenticated, budgeted, audited aur framed hai —
+  aur skills us agent ko governed PATH sikhati hain. Galat approach: har system pe apna
+  unauthenticated MCP server khol dena (research: 8000+ exposed, 492 bina auth) ya security
+  prompt me likh dena. Sahi: layer in code, prove in CI, drill live.</div>
+
+  <p><b>Interview Qs (walk-162):</b></p>
+  <div class="qa"><b>Q1 (easy):</b> Hand-rolled MCP core tha hi — SDK pe kyun gaye?<br>
+  <b>A:</b> Protocol ab POLICY se har 6 mahine release hota hai (2026-07-28: stateless core, MRTR, header routing). Hand-rolled core ek baar protocol SEEKHNE ke liye sahi tha; usse TRACK karna treadmill hai. SDK transport/spec churn absorb karta hai; hamara value us layer me hai jo spec implementer pe chhodti hai — auth, budgets, audit, framing.</div>
+  <div class="qa"><b>Q2 (easy):</b> Tool poisoning kya hai aur structural fix kya?<br>
+  <b>A:</b> Tool ki description/params/RESULTS me chhupi instructions jo client-LLM padh leta hai (OWASP-named). Fix prompt me nahi: descriptions hamesha hamari static code-reviewed strings; backend ka har byte `frame_untrusted` se guzarta hai (closing-marker neutralized); federated descriptions checksum-pinned. Jo channel instructions carry kar sakta hai, usko DATA banana — structurally.</div>
+  <div class="qa"><b>Q3 (conceptual):</b> v1 read-only kyun jab demo me write zyada impressive lagta?<br>
+  <b>A:</b> Blast radius pehle, wow baad me. Ek governed READ hub apni audit/budget/refusal story CI me prove kar sakta hai bina kisi irreversible risk ke; write rung tabhi khulta hai jab wo story proven ho — aur khulta hai idempotency-key + confirm + per-tool budget ke saath (designed, deferred ≠ missing). Wahi narration-MCP ka read-only-barrage precedent, hub scale pe.</div>
+
+  <p><span class="tag ok">FROZEN</span> <code>P-III_DESIGN.md</code> — 10 decisions + phases
+  P0–P7 + honesty ledger. Agla: P1 — SDK server skeleton + fixtures + day-1 CI.</p>
+</article>
+
+</main>
+</body>
+</html>

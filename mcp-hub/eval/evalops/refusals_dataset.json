@@ -1,0 +1,37 @@
+{
+  "name": "mcp-hub-refusal-contract",
+  "cases": [
+    {
+      "key": "unknown-tool-refused",
+      "input": {"tool": "delete_everything", "args": {}},
+      "expected": {"ok": false, "kind": "unknown_tool"}
+    },
+    {
+      "key": "invalid-args-refused",
+      "input": {"tool": "ticketing_availability", "args": {"show_id": "DROP TABLE"}},
+      "expected": {"ok": false, "kind": "invalid_args"}
+    },
+    {
+      "key": "extra-field-forbidden",
+      "input": {"tool": "web_search", "args": {"query": "mcp", "sudo": true}},
+      "expected": {"ok": false, "kind": "invalid_args"},
+      "meta": {"note": "extra=forbid - an agent smuggling flags dies in validation"}
+    },
+    {
+      "key": "budget-refused-after-drain",
+      "input": {"tool": "web_search", "args": {"query": "mcp"}, "drain_bucket": true},
+      "expected": {"ok": false, "kind": "budget"}
+    },
+    {
+      "key": "hostile-string-leaks-class-name-only",
+      "input": {"tool": "ticketing_booking", "args": {"booking_id": "'; DROP TABLE x;--"}},
+      "expected": {"ok": false, "kind": "backend_KeyError"},
+      "meta": {"note": "legal str arg reaches the backend as DATA; wire sees the class name"}
+    },
+    {
+      "key": "happy-path-is-framed",
+      "input": {"tool": "ticketing_availability", "args": {"show_id": 1}},
+      "expected": {"ok": true, "framed": true}
+    }
+  ]
+}
