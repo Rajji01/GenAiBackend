@@ -607,3 +607,51 @@ recovery is the worst moment to change ranking behavior.
 **One-liner:** *"top-k asks 'how close is each doc to the query'; MMR asks 'what does each doc
 add that I don't already have' — and whether your corpus needs the second question is an eval
 result, not a default."*
+
+## Multi-agent orchestration — when sub-agents earn their 15x (walks 151-160; P-II shipped end to end)
+
+**The two numbers to say first (Anthropic's own multi-agent writeup + 2026 production surveys):**
+multi-agent research systems beat single-agent by **~90%** on breadth-shaped tasks — and cost
+**~15x the tokens**. Every design decision is downstream of holding both numbers at once: the
+win is real, so build it; the cost is real, so budget it in CODE, not in prompt etiquette.
+
+**The actual mechanism (most candidates get this wrong):** the win does NOT come from "agents
+collaborating" — it comes from **separate context windows**. One context window doing 5 angles
+interleaves and degrades them; 5 isolated windows each do one angle at full quality, and the
+orchestrator composes results. Context isolation is simultaneously the QUALITY mechanism and
+the SECURITY bulkhead: a prompt-injected searcher cannot instruct the synthesizer, because they
+never share a context — the only road between them is code-validated rows (`deep-research/`:
+sub-agent prompts are built per-task from the trail, never from each other).
+
+**The production discipline ladder (what P-II ships, each rung anchored):**
+1. **Budgets are CAS UPDATEs, not prompt requests** — `budgets.py`: reservation = one atomic
+   UPDATE whose WHERE is the check, committed immediately. The reference failure: prompts that
+   BEG "call the tool exactly once" (lead-enrichment's YT original did this literally).
+2. **The trail is the memory** — every step checkpointed (action row BEFORE execution,
+   observation after); the prompt is rebuilt from PERSISTED rows each iteration. Crash
+   anywhere, resume re-reads; there is no in-memory conversation to lose.
+3. **Checkpoints are necessary but NOT sufficient** (the Dec-2026 durable-execution consensus —
+   Restate/Diagrid's criticism of framework checkpointers): you also need **(a) idempotent side
+   effects** under re-execution (checksum-deduped sources), and **(b) single-writer resume** —
+   two processes resuming one run is the duplicate-spend failure nobody's checkpointer stops.
+   P-II: CAS-claimed `executor_token`, duplicate resumer refused at zero spend, takeover only
+   via explicit `--steal` (an operator decision, deliberately not a time-lease — no clock skew,
+   no "is the owner alive" guessing).
+4. **Typed steps with a safe default** — `StepAction` defaults to `finish_task`: garbled LLM
+   output can never become a tool call. Free-form ReAct drifts in production ("Measuring Agents
+   in Production", 306 practitioners: deployed agents favor simplicity and control).
+5. **Trust is earned per stage** — role-scoped tool menus (synthesizer/critic get ZERO tools);
+   citations verified in code (verbatim quote + in-run source id, else dropped + flagged);
+   conflicts surfaced under a "sources disagree" marker, never blended.
+
+**When NOT to multi-agent (say this unprompted — it is the senior half of the answer):** a
+fixed pipeline with no evidence-dependent branching (lead-enrichment: always search->fetch->
+score) needs ZERO agents — 1 LLM call for judgment, everything else deterministic code. The
+15x is only worth paying when the next step genuinely depends on what the last step found.
+Interviewer probe "why not LangGraph/CrewAI?": frameworks give you the loop, but the four
+things that failed audits in 2026 — duplicate resume, unbudgeted spend, cross-agent injection,
+fabricated citations — live OUTSIDE the loop, in the storage and verification layers you still
+have to design. Owning those is the job; the loop is the easy part.
+
+**One-liner:** *"multi-agent is a buy-quality-with-tokens trade: isolation gives you the
+quality, and unless budgets/resume/trust are enforced in code, the tokens spend themselves."*
