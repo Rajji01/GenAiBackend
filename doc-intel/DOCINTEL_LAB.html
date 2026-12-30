@@ -45,11 +45,41 @@
   <p>dirty documents → evidence-first extraction → human review queue → analytics · GOAL ka aakhri project</p>
 </header>
 <nav>
+  <a href="#w172">walk 172 · P3 extractor</a>
   <a href="#w171">walk 171 · P2 parse ladder</a>
   <a href="#w170">walk 170 · P1 trail store</a>
   <a href="#w169">walk 169 · P0 design freeze</a>
 </nav>
 <main>
+
+<article id="w172">
+<h2>Walk 172 — P3: schema-first extractor + evidence lie-detector (35/35, 12 new)</h2>
+<p><span class="tag">LLM proposes, CODE decides</span><span class="tag">asymmetric punishment</span><span class="tag">zero SDK</span></p>
+<p><b>Kya hua:</b> `extract.py` — extractor ek seam hai (`(parsed_text, field_names) → raw JSON`),
+provider SDK is module me kabhi import nahi hota. Model sirf <b>PROPOSE</b> karta hai
+`{name, value, evidence, confidence}`; survive kya karega ye CODE tay karta hai.</p>
+<table>
+<tr><th>Model ne bheja</th><th>Code ka faisla (test-pinned)</th></tr>
+<tr><td>Evidence verbatim text me (case-insensitive)</td><td><code>evidence_verified=True</code></td></tr>
+<tr><td><b>Evidence text me NAHI (fabricated)</b></td><td>quote DROP (fake quote kabhi real dikhke ship nahi hota) + confidence cap 0.5 + flag — 0.98 → 0.5 pinned</td></tr>
+<tr><td>Evidence diya hi nahi</td><td>log-only, confidence UNTOUCHED — absence punish kiya to model hamesha kuch-na-kuch quote karega (ulta incentive, walk-136)</td></tr>
+<tr><td>Field jo manga hi nahi ("iban")</td><td>DROP — model surface area mint nahi kar sakta</td></tr>
+<tr><td>Confidence 1.7</td><td>clamp 1.0 + flag — self-reported number untrusted INPUT hai, arithmetic nahi</td></tr>
+<tr><td>Junk JSON / extra key / extractor crash</td><td>EXTRACT_FAILED + sirf class name (SECRET-HOST leak test-pinned); zero rows stored; retry lane khula</td></tr>
+</table>
+<div class="iq"><b>IQ1:</b> "LLM proposes, code decides" extraction me concretely kya hai?<br>
+<i>Model ka har output untrusted proposal hai: quote code containment-check se verify karta hai,
+confidence code clamp karta hai, field-name code whitelist se filter karta hai. Model ke paas
+DB tak koi direct raasta nahi — upsert sirf verified-processed rows ke liye code karta hai.</i></div>
+<div class="iq"><b>IQ2:</b> Fabricated evidence pe confidence 0.5 CAP hai, 0 kyun nahi?<br>
+<i>Value sahi ho sakti hai bhale quote galat ho (model ne paraphrase kiya). Zero karna value ko
+bhi maar deta; cap use "auto-approve se neeche, review me" zone me bhejta hai — exactly jahan
+ek jhooth-bola-hua row belong karta hai. Router (P4) floors se ye apne aap review queue me aayega.</i></div>
+<div class="iq"><b>IQ3:</b> Junk-JSON pe partial fields kyun store nahi karte?<br>
+<i>Schema-fail ka matlab POORA reply unparseable/contract-breaking hai — usme se kuch nikaalna
+guesswork hai. EXTRACT_FAILED state + zero rows deterministic hai: operator ko pata hai dobara
+chalana hai, aur aadha-stored document kabhi aadha-approved nahi ho sakta.</i></div>
+</article>
 
 <article id="w171">
 <h2>Walk 171 — P2: parse ladder rung 1 (23/23, 9 new first-run)</h2>
