@@ -45,6 +45,7 @@
   <p>dirty documents → evidence-first extraction → human review queue → analytics · GOAL ka aakhri project</p>
 </header>
 <nav>
+  <a href="#w176">walk 176 · P7 live extractor 🏁</a>
   <a href="#w175">walk 175 · P6 EvalOps gates</a>
   <a href="#w174">walk 174 · P5 review loop</a>
   <a href="#w173">walk 173 · P4 router</a>
@@ -54,6 +55,33 @@
   <a href="#w169">walk 169 · P0 design freeze</a>
 </nav>
 <main>
+
+<article id="w176">
+<h2>Walk 176 — P7: live Gemini extractor + runsheet — P-V CODE-SIDE COMPLETE 🏁 (63/63)</h2>
+<p><span class="tag">lazy SDK</span><span class="tag">framed document</span><span class="tag">transport, not trust</span></p>
+<p><b>Kya hua:</b> `live_extractor.py` — priced leg ka transport: lazy `google.genai` import
+(zero-network paths SDK ka import tak nahi dete — test-pinned via `sys.modules`), parsed
+document <b>data-frame me</b> jata hai (hostile closing-marker neutralized — document apne hi
+extractor ko instruct nahi kar sakta), prompt me hi "Prefer null over guessing" (sanctioned
+escape hatch) + verbatim-evidence rule. <b>Model ka reply yahan bhi sirf PROPOSAL hai</b> —
+wahi `extract_document()` lie-detector isko process karta hai jo fixtures ko karta hai; ye
+module trust nahi, sirf transport add karta hai. CLI: `extract` (PRICED, marked) + `route` (FREE).</p>
+<p><b>Is milestone ka matlab:</b> P-V ke saath <b>paanchon GOAL projects code-side complete</b> —
+P-I narration (556) / P-II deep-research (74) / P-III mcp-hub (33) / P-IV evalops (60, 4 dogfood
+customers) / P-V doc-intel (63). Bache sirf [Rajat] ke live/publish legs.</p>
+<div class="iq"><b>IQ1:</b> Live extractor me alag validation kyun nahi likha?<br>
+<i>Deliberately nahi — fixture aur live dono EK hi door (`extract_document`) se guzarte hain.
+Live path pe alag validation likhte hi "tested path" aur "prod path" alag ho jaate; transport
+aur policy ka separation hi design hai.</i></div>
+<div class="iq"><b>IQ2:</b> Prompt me null allow karna kyun zaroori hai jab schema me bhi nullable hai?<br>
+<i>Dono layer alag kaam karte hain: nullable schema null ko LEGAL banata hai, prompt ki line
+null ko LEGITIMATE banati hai. Required-field pressure fabrication ka order hai — dono jagah
+escape hatch khula rakhna measured ~100% fabrication wale case ka jawab hai (walk-136 research).</i></div>
+<div class="iq"><b>IQ3:</b> SDK lazy-import ka CI payoff kya hai?<br>
+<i>CI zero-secret hai — wahan GEMINI_API_KEY nahi hai aur google.genai ka import bhi nahi hota
+(test pin karta hai). Matlab provider SDK ka version-break/network-call CI ko kabhi nahi chhoo
+sakta; priced surface sirf wahi machine pay karti hai jo usse chalati hai.</i></div>
+</article>
 
 <article id="w175">
 <h2>Walk 175 — P6: EvalOps customer #4 — 2× GATE: PASS live, CI-wired</h2>

@@ -80,6 +80,30 @@ implementer." That gap is this project.
   `ci-doc-intel.yml` runs both gates and now watches `evalops/**` (path-dep re-prove rule).
   EvalOps now has FOUR dogfood customers.
 
+- **Walk 176 (2026-12-31) — P7 live Gemini extractor + runsheet — P-V CODE-SIDE COMPLETE 🏁
+  (63/63).** `live_extractor.py`: lazy `google.genai` import (zero-network paths never touch
+  the SDK — pinned via `sys.modules`), parsed document data-framed with closing-marker
+  neutralization (a hostile document can't instruct its own extractor), "prefer null over
+  guessing" in the prompt AND the schema. The live reply goes through the SAME
+  `extract_document()` lie-detector as fixtures — this module adds transport, not trust.
+  CLI: `extract` (PRICED) + `route` (FREE). With this, ALL FIVE GOAL projects are code-side
+  complete.
+
+## [Rajat] P7 live drill (the one priced leg)
+
+```bash
+cd doc-intel
+# GEMINI_API_KEY env me set karo (ya narration-enrichment/.env se nikal ke)
+uv run docintel ingest path/to/real-statement.pdf
+uv run docintel parse 1                   # scan ho to PARSE_FAILED (honest) - born-digital lo
+uv run docintel extract 1 --fields vendor,total,date   # ☁️ PRICED: 1 LLM call
+uv run docintel route 1 --spec vendor:0.7 --spec total:0.8
+uv run docintel report -o review.html     # browser me kholo
+# low-confidence/flagged fields dikhe to:
+uv run docintel review correct 1 total <sahi value>    # golden candidate mine hota hai
+uv run docintel candidates
+```
+
 ## Run it
 
 ```bash

@@ -32,7 +32,7 @@ cd narration-enrichment && uv run pytest -q && cd ../evalops && uv run pytest -q
   && cd ../deep-research && uv run pytest -q && cd ../lead-enrichment && uv run pytest -q \
   && cd ../mcp-hub && uv run pytest -q && cd ../doc-intel && uv run pytest -q
 ```
-Expected: **556 + 60 + 74 + 32 + 33 + 57 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
+Expected: **556 + 60 + 74 + 32 + 33 + 63 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
 
 ---
 
@@ -145,7 +145,7 @@ HUB_BACKENDS=live MCP_HUB_KEY=<raw> uv run hub serve
 ```bash
 cd doc-intel
 uv sync                                    # 🟢 one-time
-uv run pytest -q                           # 🟢 57 tests, zero network — sab green hone chahiye
+uv run pytest -q                           # 🟢 63 tests, zero network — sab green hone chahiye
 uv run docintel ingest sample.pdf          # 🟢 FREE: checksum-idempotent; same file dobara = DUP same id
 uv run docintel parse 1                    # 🟢 FREE: pypdf text-layer ladder; scan = PARSE_FAILED (exit 1, honest)
 uv run docintel list                       # 🟢 FREE: newest first
@@ -159,7 +159,8 @@ uv run docintel candidates                 # 🟢 FREE: corrections se mined gol
 - DB: `docintel.db` (gitignored) ya `--db sqlite:///path.db` ya `DOCINTEL_DATABASE_URL`.
 - P5 tak code-side done: extract/route library se chalte hain (live Gemini extractor = P7 [Rajat]); review/report CLI upar hai.
 - Notes: `doc-intel/DOCINTEL_LAB.html` + design `doc-intel/P-V_DESIGN.md`.
-- ☁️ Priced legs abhi ZERO — Gemini extraction P7 pe aayegi ([Rajat]).
+- ☁️ **Priced leg (ekmatra):** `uv run docintel extract <id> --fields vendor,total,date` — 1 LLM call, GEMINI_API_KEY chahiye ([Rajat] ka P7 drill; poori runsheet doc-intel/README me).
+- `uv run docintel route <id> --spec total:0.8` 🟢 FREE — extract ke baad floors+rules.
 
 ## 4. `lead-enrichment/` — sales-lead enrichment (YT project ka free rebuild, walk 155)
 
@@ -238,7 +239,7 @@ rarely touched. `cd backend && ./mvnw test`.
 | `ci-evalops.yml` | `evalops/**` | 60 tests + self-gate + report artifact + `uv build` |
 | `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 74 tests + 2 EvalOps gates (customer #2) |
 | `ci-mcp-hub.yml` | `mcp-hub/**` + `evalops/**` | locked sync + 33 tests + 2 EvalOps gates (customer #3) |
-| `ci-doc-intel.yml` | `doc-intel/**` + `evalops/**` | locked sync + 57 tests + 2 EvalOps gates (customer #4) |
+| `ci-doc-intel.yml` | `doc-intel/**` + `evalops/**` | locked sync + 63 tests + 2 EvalOps gates (customer #4) |
 | `ci-lead-enrichment.yml` | `lead-enrichment/**` | locked sync + 32 tests |
 
 **Rule (AGENTS §3-16a):** jo bhi walk naya runnable surface add kare, usi walk ye file update hogi.

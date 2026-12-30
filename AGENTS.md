@@ -104,7 +104,7 @@ lite default + RSS ladder; Windows lazy intermediate-cert store broke stdlib TLS
 (zero secrets). Notes: `LEAD_LAB.html` (amber palette) + README. Rajat's leg: live LLM run
 (`uv run leads --csv sample_leads.csv --limit 1`, needs GEMINI_API_KEY).
 
-### Document Intelligence (GOAL P-V) — CURRENT FOCUS, BUILD STARTED 2026-12-31
+### Document Intelligence (GOAL P-V) — CODE-SIDE COMPLETE 🏁 (walks 169–176, 63/63) — ALL FIVE GOAL PROJECTS NOW CODE-SIDE DONE
 
 `doc-intel/` — the last of the five GOAL projects (opened once P-III went code-side complete,
 walk 168). **Walk 169 = P0 design freeze:** `P-V_DESIGN.md` — 10 frozen decisions grounded in
@@ -132,6 +132,18 @@ replay lever), checksum-idempotent ingest (same bytes = same row, filename is me
 door; illegal moves raise naming legal targets; *_FAILED states have a single retry-only
 exit and recovery CLEARS failure_reason; terminal sticky + DB CHECK pinned via raw-SQL
 IntegrityError test). CLI `docintel ingest/show/list` (all FREE). HOW_TO_RUN §3c added.
+**Walks 171–176 (same day) = P2→P7 shipped, 63/63:** P2 parse ladder (route recorded;
+scan-twin → NoTextLayer never silent-empty; strict decode; visible truncation; generated PDF
+fixtures). P3 evidence lie-detector (model proposes, code decides: fabricated quote dropped +
+capped 0.5 + flagged, missing never punished, invented fields dropped, confidence clamped,
+failures = EXTRACT_FAILED class-name-only). P4 router (named failure list in
+`documents.review_reasons`; None-confidence clears nothing; flag beats number; totals rule
+RECOMPUTES; non-required never blocks). P5 review loop (verbs audit before/after;
+correction → golden candidate, latest-human-word-wins; escaped static report with evidence
+in context + auto-approve rate with honest empty state). P6 **EvalOps customer #4** —
+routing + evidence contract goldens, 2× GATE: PASS live, CI-wired (watches `evalops/**`).
+P7 live Gemini extractor (lazy SDK — sys.modules-pinned; framed document; same one-door
+lie-detector; CLI `extract` ☁️ PRICED / `route` FREE) + [Rajat] runsheet in README.
 
 ### MCP Integration Hub (GOAL P-III) — BUILD STARTED 2026-12-30, P0–P6 CODE-SIDE DONE
 

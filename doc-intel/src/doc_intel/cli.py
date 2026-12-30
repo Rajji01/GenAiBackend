@@ -28,6 +28,18 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("list", help="all documents, newest first")
 
+    p_ext = sub.add_parser(
+        "extract", help="PRICED: live Gemini extraction (needs GEMINI_API_KEY)"
+    )
+    p_ext.add_argument("id", type=int)
+    p_ext.add_argument("--fields", default="vendor,total,date",
+                       help="comma-separated field names")
+
+    p_route = sub.add_parser("route", help="FREE: floors+rules router on an EXTRACTED doc")
+    p_route.add_argument("id", type=int)
+    p_route.add_argument("--spec", action="append", default=[],
+                         help="name:floor (repeatable); default vendor:0.7,total:0.8")
+
     p_rev = sub.add_parser("review", help="human review verbs (IN_REVIEW docs only)")
     rev_sub = p_rev.add_subparsers(dest="verb", required=True)
     for verb in ("approve", "reject"):
@@ -70,6 +82,34 @@ def main(argv: list[str] | None = None) -> int:
             print(f"doc {doc.id} [{doc.status}] route={doc.parse_route} "
                   f"reason={doc.failure_reason}")
             return 0 if doc.status == db.PARSED else 1
+
+        if args.cmd == "extract":
+            from . import extract as extract_mod
+            from . import live_extractor
+
+            doc = session.get(db.Document, args.id)
+            if doc is None:
+                print(f"no document {args.id}")
+                return 1
+            names = tuple(n.strip() for n in args.fields.split(",") if n.strip())
+            extract_mod.extract_document(session, doc, live_extractor.gemini_extractor, names)
+            print(f"doc {doc.id} [{doc.status}] reason={doc.failure_reason}")
+            return 0 if doc.status == db.EXTRACTED else 1
+
+        if args.cmd == "route":
+            from . import router as router_mod
+
+            doc = session.get(db.Document, args.id)
+            if doc is None:
+                print(f"no document {args.id}")
+                return 1
+            specs = []
+            for s in (args.spec or ["vendor:0.7", "total:0.8"]):
+                name, _, floor = s.partition(":")
+                specs.append(router_mod.FieldSpec(name, floor=float(floor or 0.7)))
+            router_mod.route_document(session, doc, tuple(specs))
+            print(f"doc {doc.id} [{doc.status}] reasons={router_mod.review_reasons(doc)}")
+            return 0
 
         if args.cmd == "review":
             from . import review
