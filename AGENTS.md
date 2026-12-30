@@ -104,7 +104,28 @@ lite default + RSS ladder; Windows lazy intermediate-cert store broke stdlib TLS
 (zero secrets). Notes: `LEAD_LAB.html` (amber palette) + README. Rajat's leg: live LLM run
 (`uv run leads --csv sample_leads.csv --limit 1`, needs GEMINI_API_KEY).
 
-### MCP Integration Hub (GOAL P-III) — CURRENT FOCUS, BUILD STARTED 2026-12-30
+### Document Intelligence (GOAL P-V) — CURRENT FOCUS, BUILD STARTED 2026-12-31
+
+`doc-intel/` — the last of the five GOAL projects (opened once P-III went code-side complete,
+walk 168). **Walk 169 = P0 design freeze:** `P-V_DESIGN.md` — 10 frozen decisions grounded in
+Dec-2026 research (parse stage dominates latency and the right path is document-dependent;
+HITL routing is per-FIELD with rule-validators beside confidence; confidence is NOT a
+calibrated probability — thresholds are proven on your own corpus): own uv project; document
+row = truth on P4's custody ladder (checksum-idempotent ingest, named-transition status
+machine, raw-vs-derived store split); **parse LADDER with `parse_route` recorded** (pypdf
+text-layer free default / OCR honest seam, named-not-built / VLM = priced [Rajat] leg;
+no-text = PARSE_FAILED named state, never silent empty); **per-field
+`{value, evidence, confidence}` with CODE-verified verbatim evidence** (merchant_evidence at
+document scale; fake quote = cap+flag, missing = log-only); router = golden-proven per-field
+floors + recomputed rule-validators into ONE review queue; **EvalOps customer #4** (floors
+pinned by fail-closed gates; floor change without gate change = CI block);
+correction→candidate-golden mining loop + tracked auto-approve rate (flat = dead loop);
+review surface = static HTML + CLI, escaped (walk-149); zero-network suite via Protocol
+seams + tiny generated fixture PDFs; read-only v1. Honesty ledger: no paid OCR, no bounding
+boxes (text-span provenance), no multi-reviewer web app (trigger ≥2 concurrent reviewers).
+Notes: `DOCINTEL_LAB.html` (rose). [Rajat] = P7 live Gemini drill on a real statement.
+
+### MCP Integration Hub (GOAL P-III) — BUILD STARTED 2026-12-30, P0–P6 CODE-SIDE DONE
 
 `mcp-hub/` — the production MCP gateway (GOAL P-III; opened once P-II went code-complete,
 walk 160). **Walk 162 = P0 design freeze:** `P-III_DESIGN.md` — 10 frozen decisions grounded

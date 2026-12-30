@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocIntel Lab — P-V build notes</title>
+<style>
+  :root{
+    --bg:#fdf5f6; --card:#ffffff; --ink:#3d2228; --muted:#8a6570;
+    --accent:#c2185b; --accent-soft:#fce4ec; --line:#f0d4dc;
+    --good:#2e7d32; --warn:#b26a00; --code-bg:#faeef1;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1d1216; --card:#271a1f; --ink:#f3dde4; --muted:#b58a97;
+      --accent:#f06292; --accent-soft:#3d2430; --line:#4a2d38;
+      --good:#81c784; --warn:#ffb74d; --code-bg:#321f28;
+    }
+  }
+  body{font-family:Georgia,'Noto Serif',serif;background:var(--bg);color:var(--ink);margin:0;line-height:1.65}
+  header{background:linear-gradient(135deg,var(--accent),#7b1fa2);color:#fff;padding:28px 24px}
+  header h1{margin:0;font-size:1.5rem} header p{margin:6px 0 0;opacity:.9}
+  nav{background:var(--card);border-bottom:2px solid var(--line);padding:10px 24px;font-size:.9rem}
+  nav a{color:var(--accent);margin-right:14px;text-decoration:none}
+  main{max-width:900px;margin:0 auto;padding:24px}
+  article{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:20px 22px;margin-bottom:26px}
+  article h2{margin-top:0;color:var(--accent);font-size:1.15rem}
+  .tag{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:12px;padding:2px 10px;font-size:.75rem;margin-right:6px}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.88rem}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:var(--accent-soft)}
+  code,pre{font-family:Consolas,monospace;background:var(--code-bg);border-radius:4px}
+  code{padding:1px 5px;font-size:.85em} pre{padding:12px;overflow-x:auto;font-size:.82rem}
+  .iq{background:var(--accent-soft);border-radius:8px;padding:12px 14px;margin:10px 0}
+  .iq b{color:var(--accent)}
+  .note{border-left:4px solid var(--warn);padding:8px 12px;background:var(--code-bg);border-radius:0 6px 6px 0;margin:10px 0;font-size:.9rem}
+  svg text{fill:var(--ink);font-family:Consolas,monospace;font-size:11px}
+  svg .box{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5;rx:6}
+  svg .arrow{stroke:var(--muted);stroke-width:1.5;marker-end:url(#arr)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🩺 DocIntel Lab — P-V Document Intelligence</h1>
+  <p>dirty documents → evidence-first extraction → human review queue → analytics · GOAL ka aakhri project</p>
+</header>
+<nav>
+  <a href="#w169">walk 169 · P0 design freeze</a>
+</nav>
+<main>
+
+<article id="w169">
+<h2>Walk 169 — P0: design freeze (the last GOAL project opens)</h2>
+<p><span class="tag">design paper</span><span class="tag">research-grounded</span><span class="tag">EvalOps customer #4</span></p>
+
+<p><b>Kya hua:</b> `P-V_DESIGN.md` — 10 frozen decisions, Dec-2026 research pe grounded.
+Teen findings design ki reedh bane: <b>(1)</b> parse stage hi latency/cost hog hai aur
+parse-path document-type se match hota hai (born-digital text-layer vs OCR vs VLM — NVIDIA/arXiv
+production papers), isliye humara parse ek <b>cheapest-first LADDER</b> hai jisme route document
+pe RECORD hota hai; <b>(2)</b> HITL routing <b>per-FIELD</b> hota hai aur confidence akela kaafi
+nahi — rule-validators (totals ka arithmetic, date sanity) usi queue me jaate hain;
+<b>(3)</b> confidence calibrated probability NAHI hai — threshold apne data pe prove hota hai,
+jo seedha EvalOps customer #4 ka slot hai (goldens + fail-closed gate CI me).</p>
+
+<svg viewBox="0 0 840 180" role="img" aria-label="DocIntel pipeline">
+  <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="currentColor"/></marker></defs>
+  <rect class="box" x="10" y="60" width="110" height="44"/><text x="22" y="78">ingest (CLI)</text><text x="22" y="93">checksum-idem</text>
+  <line class="arrow" x1="120" y1="82" x2="160" y2="82"/>
+  <rect class="box" x="162" y="60" width="130" height="44"/><text x="172" y="78">parse LADDER</text><text x="172" y="93">route recorded</text>
+  <line class="arrow" x1="292" y1="82" x2="332" y2="82"/>
+  <rect class="box" x="334" y="60" width="140" height="44"/><text x="344" y="78">extract: value+</text><text x="344" y="93">evidence+conf</text>
+  <line class="arrow" x1="474" y1="82" x2="514" y2="82"/>
+  <rect class="box" x="516" y="60" width="120" height="44"/><text x="526" y="78">router (CODE)</text><text x="526" y="93">floors + rules</text>
+  <line class="arrow" x1="636" y1="70" x2="700" y2="36"/>
+  <rect class="box" x="702" y="14" width="124" height="38"/><text x="712" y="37">AUTO_APPROVED</text>
+  <line class="arrow" x1="636" y1="95" x2="700" y2="130"/>
+  <rect class="box" x="702" y="112" width="124" height="52"/><text x="712" y="130">IN_REVIEW →</text><text x="712" y="145">correct → golden</text><text x="712" y="158">(EvalOps #4)</text>
+</svg>
+
+<table>
+<tr><th>Decision</th><th>Kyun (research → design)</th></tr>
+<tr><td>Parse ladder + <code>parse_route</code> recorded</td><td>"text kahan se aaya" = pehla post-mortem sawal; no-text-layer + no-OCR = <b>PARSE_FAILED named state</b>, kabhi silent empty extraction nahi</td></tr>
+<tr><td>Per-field <code>{value, evidence, confidence}</code></td><td>merchant_evidence (walk-136) document scale pe: evidence verbatim CODE-verify; fake quote = confidence CAP + flag; missing = log-only (asymmetric punishment)</td></tr>
+<tr><td>Router = floors + rule-validators, ek queue</td><td>confidence poore error-classes miss karta hai; totals code me RECOMPUTE hote hain</td></tr>
+<tr><td>Floors EvalOps-proven</td><td>confidence ≠ probability; floor badla aur golden gate nahi hila = CI-block</td></tr>
+<tr><td>Correction → candidate golden</td><td>evalops mining ka document-edition; auto-approve-rate tracked (flat rate = dead loop)</td></tr>
+<tr><td>Review = static HTML + CLI</td><td>evalops report posture; hostile doc content escaped (walk-149 stored-XSS)</td></tr>
+</table>
+
+<div class="note"><b>Honesty ledger upfront:</b> paid OCR nahi (Tesseract = seam + install note);
+bounding boxes nahi (text-span provenance, pixel nahi); multi-reviewer web app named with
+trigger (≥2 concurrent reviewers); model ka confidence UNTRUSTED — bharosa sirf golden-proven
+floors pe.</div>
+
+<div class="iq"><b>IQ1:</b> Document pipeline me confidence threshold kaise set karoge?<br>
+<i>Vendor default kabhi nahi — confidence calibrated probability nahi hoti. Labeled goldens pe
+auto-approve-vs-error trade measure karo, floor ko eval gate se pin karo; floor badalna = gate
+ke saath badalna, warna CI block. Rule-validators alag rakhna kyunki arithmetic errors high
+confidence pe bhi aate hain.</i></div>
+<div class="iq"><b>IQ2:</b> Extraction me hallucination kaise pakdoge jab har field required ho?<br>
+<i>Pehle schema hi theek karo — required field fabrication ka ORDER hai; nullable-with-semantics.
+Phir har value ke saath verbatim evidence maango aur CODE se verify karo: quote parsed text me
+nahi = model ne apna evidence gadha — value flag + confidence cap. Missing evidence punish mat
+karo warna model hamesha kuch-na-kuch quote karega (incentive design).</i></div>
+<div class="iq"><b>IQ3:</b> OCR/parse stage ko ek box kyun nahi banate?<br>
+<i>Kyunki parse hi latency+cost hog hai aur har document ka sahi path alag hai: born-digital PDF
+ka text layer free+exact hai, scan ko OCR chahiye, layout-heavy ko VLM. Ladder cheapest-first
+chalao aur route RECORD karo — provenance ke bina "extraction galat kyun thi" debug hi nahi hota.</i></div>
+</article>
+
+</main>
+</body>
+</html>
