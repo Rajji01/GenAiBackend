@@ -64,6 +64,12 @@ exactly that left-to-the-implementer layer.
   strings in reviewed code — the tool-poisoning rule applied to every instruction channel.
   Test pins that skills reference only REAL registry tools (a skill naming a ghost tool teaches
   the agent to fail). **33/33; real server list_resources/read_resource drilled.**
+- **Walk 180 (2026-12-31)** — **`RUNBOOK.md`**: the 3am one-pager (GOAL §6 DoD item-5 gap
+  closed). 10 symptom→check→action rows, every check a shipped CLI verb (verified against
+  `cli.py` before writing). Step 1 = read the audit table (every outcome is a row, refusals
+  included), not restart the server; "are we under attack?" answered by row 6 (refused+audited,
+  tables unchanged, zero bucket burn on sprays); will-NOT-do list kills the ghost hunts
+  (read-only v1 = "the agent changed data" is structurally false).
 
 ## Run it
 

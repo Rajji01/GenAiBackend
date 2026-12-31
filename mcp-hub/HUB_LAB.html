@@ -41,8 +41,29 @@
   <a href="#walk-166">W166 · P4 barrage</a>
   <a href="#walk-167">W167 · P5 EvalOps gates</a>
   <a href="#walk-168">W168 · P6 agent skills</a>
+  <a href="#walk-180">W180 · RUNBOOK</a>
 </nav>
 <main>
+
+<article id="walk-180">
+  <h2>Walk 180 — RUNBOOK.md: the 3am one-pager (DoD item-5 gap closed) <span class="tag">DOCS</span> <span class="tag ok">GOAL P-III</span></h2>
+  <p><b>Kya banaya:</b> <code>mcp-hub/RUNBOOK.md</code> — on-call symptom→check→action table
+  (10 rows), <b>har check shipped command</b> (<code>audit --limit</code> / <code>menu</code> /
+  <code>check-backends</code> / <code>keys create --label</code> — CLI se verify karke likha,
+  fake command zero). Core beat: hub <b>har outcome audit karta hai, refusals samet</b> —
+  isliye step 1 audit table padhna hai, server restart nahi. "Attack ho raha hai?" ka jawab
+  row 6: hostile names/SQL-args/unknown-sprays sab refused+audited with tables unchanged,
+  aur spray <b>zero bucket tokens</b> burn karta hai (ladder order proof).</p>
+  <table>
+    <tr><th>Runbook beat</th><th>Kis design decision pe khada hai</th></tr>
+    <tr><td>Row 7: poisoned result ≠ hub problem</td><td>Static OUR descriptions + har backend byte framed — agent ka apna prompt hi bacha suspect</td></tr>
+    <tr><td>Row 8: refusal-text drift = CI block</td><td>Refusal ek machine-readable surface hai jo AGENT parse karta hai (EvalOps customer #3 goldens)</td></tr>
+    <tr><td>Will-NOT-do: read-only v1</td><td>"Agent ne hub se data badla" structurally jhooth — write rung designed-and-deferred</td></tr>
+  </table>
+  <p><b>Interview Qs:</b> (1) Gateway ke audit log me REFUSALS kyun zaroori hain — sirf
+  successes kyun kaafi nahi? (2) Unknown-name spray pe budget burn zero kaise proof karte ho?
+  (3) "Menu do clients me alag dikhta hai" — isme confused-deputy risk kya hai?</p>
+</article>
 
 <article id="walk-168">
   <h2>Walk 168 — Phase 6: agent skills hub PE — governed path sikhane wali playbooks <span class="tag ok">33/33</span> <span class="tag ok">FDE SHAPE</span></h2>
