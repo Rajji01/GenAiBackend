@@ -197,7 +197,7 @@ governed-path playbooks as `skill://` resources (triage-stuck-booking / verify-b
 / grounded-web-brief); static reviewed strings (instruction-channel hygiene); test pins skills
 reference only REAL registry tools. README ships the **Claude-Desktop runsheet** ([Rajat] P7).
 
-### Deep-Research Worker (GOAL P-II) — CODE-SIDE COMPLETE 🏁 (walks 151–160; polish w179 RUNBOOK + w183 tool-result clearing — 77/77)
+### Deep-Research Worker (GOAL P-II) — CODE-SIDE COMPLETE 🏁 (walks 151–160; polish w179 RUNBOOK + w183 clearing + w193 trajectory eval — 81/81)
 
 `deep-research/` — the multi-agent worker (GOAL.md P-II; picked as the next arc per GOAL §4's
 order of attack once P-IV closed code-side). **Walk 151** = Phase 0 design freeze:

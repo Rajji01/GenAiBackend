@@ -185,6 +185,49 @@ def _cmd_check_providers(args) -> int:
     return 0 if ok else 1
 
 
+def _cmd_grade(args) -> int:
+    """FREE trajectory eval: code-grade stored trails (walk 193).
+
+    Regression checks GATE (budgets/checkpoints/finish — a FAIL means the cage
+    broke); capability metrics (citation yield, source utilization) are REPORTED,
+    not gated — they need a baseline before a threshold would be honest.
+    """
+    import json as _json
+
+    from .trajectory import FAIL, aggregate, grade_run
+
+    engine = get_engine(args.db)
+    with Session(engine) as session:
+        if args.run_id is not None:
+            run_ids = [args.run_id]
+        else:
+            run_ids = [
+                r.id
+                for r in session.execute(
+                    select(ResearchRun).where(ResearchRun.status == "done")
+                ).scalars()
+            ]
+        graded = []
+        for rid in run_ids:
+            g = grade_run(session, rid)
+            if g is None:
+                print(f"run {rid}: not found")
+                return 1
+            graded.append(g)
+            print(_json.dumps(g, indent=2))
+        if not graded:
+            print("no finished runs to grade - run: research ask \"...\" first")
+            return 0
+        summary = aggregate(graded)
+        print(_json.dumps({"aggregate": summary}, indent=2))
+        if args.gate and summary["gate"] == FAIL:
+            print("TRAJECTORY GATE: FAIL")
+            return 1
+        if args.gate:
+            print("TRAJECTORY GATE: PASS")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="research", description="Deep-Research Multi-Agent Worker (P-II)")
     parser.add_argument("--db", default=None, help="database URL (default: sqlite:///research.db or RESEARCH_DATABASE_URL)")
@@ -213,6 +256,11 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("check-providers", help="FREE live drill: search + fetch, no LLM")
     p.set_defaults(fn=_cmd_check_providers)
+
+    p = sub.add_parser("grade", help="FREE trajectory eval: code-grade stored run trails")
+    p.add_argument("run_id", type=int, nargs="?", default=None, help="one run (default: all finished runs)")
+    p.add_argument("--gate", action="store_true", help="exit 1 if any structural check fails")
+    p.set_defaults(fn=_cmd_grade)
 
     args = parser.parse_args(argv)
     return args.fn(args)

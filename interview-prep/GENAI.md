@@ -381,7 +381,29 @@ rungs; rung 4 is deliberately un-climbed (§3-7).*
 instance-per-customer → retrieval-level isolation; no tuning data a customer has approved);
 `model_router.py` means a tuned model, when earned, is a config change (S10's seam).
 
-## The "tell me about a hard bug" bank (real, live-caught — gold in GenAI interviews)
+## Agent evals — grade the TRAJECTORY, not just the answer (walk 193; Anthropic "Demystifying evals for AI agents")
+
+**The framing interviewers now use:** an agent eval harness = run the task + **record every
+step** + grade + aggregate, with three grader types — **code** (cheap, objective, always-on),
+**model** (judgment calls, priced, calibration-gated), **human** (ground truth, scarcest). And
+two jobs that must not be confused: **regression evals** ("did the invariants hold") vs
+**capability evals** ("how well did it do").
+
+**Shipped shape (P-II `trajectory.py` + `research grade --gate`):** the trail IS the recording
+(trail-is-memory means the eval reads the same rows resume reads — nothing re-asks the model),
+so grading is pure code, zero LLM, zero network → every stored run gets graded, not a sample.
+Regression checks GATE (budgets respected, checkpoint discipline — a NULL observation on a
+DONE run = decided-but-never-executed, per-task step budgets, clean finish); capability
+metrics REPORT (citation yield, unverified rate, source utilization, step efficiency) because
+a threshold without a baseline is a faked verdict — P-IV's INSUFFICIENT-never-faked rule at
+the trajectory level. None-never-fake-0.0 holds: no report → yield is `None`, not 0.
+
+**Interview beats:** (1) *"a passing result can come from durable capability, a flawed test,
+or luck"* — which is why structural checks and quality numbers are separated; (2) code-graders
+first because they're free and unbiased — the model-graded rubric is a named next rung
+(faithfulness-judge pattern: decompose + verbatim quotes + calibration before power);
+(3) the trap-Q "why not gate on citation yield ≥ 0.8?" → where did 0.8 come from? Baseline it
+first, then gate — eval-gated adoption applies to eval thresholds too.
 1. **`InstructorRetryException` masked an exhausted 503 as a 422** — fix inspects `exc.__cause__`. (P1-W3)
    **Full STAR (walk 83):**
    - **Situation:** P1 week 3, live testing against real Gemini on the free tier. Under load the

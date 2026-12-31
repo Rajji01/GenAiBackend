@@ -60,8 +60,34 @@
   <a href="#walk-160">W160 · CLI end-to-end 🏁</a>
   <a href="#walk-179">W179 · RUNBOOK</a>
   <a href="#walk-183">W183 · Tool-result clearing</a>
+  <a href="#walk-193">W193 · Trajectory eval</a>
 </nav>
 <main>
+
+<article id="walk-193">
+  <h2>Walk 193 — trajectory eval: trail ko CODE se grade karo (81/81) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> Anthropic ka "Demystifying evals for AI agents" framing — agent eval
+  ka harness = run + <b>record every step</b> + grade + aggregate, aur graders teen tarah ke
+  (code / model / human). Humara record pehle se THA (trail-is-memory) — missing tha grader.
+  <code>trajectory.py</code> + CLI verb <code>research grade [run_id] [--gate]</code>:
+  stored trail pe <b>pure code-graders, zero LLM, zero network</b> — isliye HAR run grade ho
+  sakta hai, sampled nahi. Split wahi jo research kehti hai: <b>REGRESSION checks GATE karte
+  hain</b> (budgets respected, checkpoint discipline — DONE run pe NULL observation = decided-
+  but-never-executed, per-task step budgets, clean finish; koi bhi FAIL = cage toota, exit 1),
+  <b>CAPABILITY metrics sirf REPORT hote hain</b> (citation yield, unverified rate, source
+  utilization = fetch kiye pages me se kitne verified citation me aaye, step efficiency) —
+  baseline ke bina threshold lagana jhooth hota, /ops/shadow wala posture.</p>
+  <table>
+    <tr><th>Design line</th><th>Kyun</th></tr>
+    <tr><td><b>Trail grade hota hai, transcript nahi</b></td><td>Trail code-verified rows hai (checkpoints, verified_json) — eval wahi padhta hai jo resume padhta; model se dubara kuch nahi poocha jaata</td></tr>
+    <tr><td>Gate sirf structural pe</td><td>Capability number (yield 0.6?) ka pass/fail baseline maangta hai — faked threshold = faked verdict; INSUFFICIENT-never-faked ka P-IV rule yahan bhi</td></tr>
+    <tr><td>None, never fake 0.0</td><td>Report hi nahi bana to citation_yield None hai — "unjudgeable" aur "judged zero" alag facts hain (W123/W133)</td></tr>
+    <tr><td>Model-graded rubric deliberately NAHI</td><td>Wo faithfulness-judge territory hai — priced + calibration-gated (narration walk 10 ka pattern); §3-7</td></tr>
+  </table>
+  <p><b>Interview Qs:</b> (1) Agent eval me code-grader vs model-grader vs human — kaun kya
+  grade kar sakta hai? (2) Capability metric ko gate kyun nahi banaya pehle din se?
+  (3) "Trail grade karo, transcript nahi" — kya farq hai aur kyun matter karta hai?</p>
+</article>
 
 <article id="walk-183">
   <h2>Walk 183 — tool-result clearing: context rot ka structural jawab (77/77) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>

@@ -11,9 +11,9 @@
 
 ## Status
 
-**CODE-SIDE COMPLETE 🏁** — P0–P7 shipped (walks 151–160), **77/77 tests zero-network,
+**CODE-SIDE COMPLETE 🏁** — P0–P7 shipped (walks 151–160), **81/81 tests zero-network,
 zero keys**; EvalOps customer #2 (2 fail-closed gates in CI); live drill
-`check-providers` → PROVIDERS GREEN. On-call page: **`RUNBOOK.md`** (walk 179 — every
+`check-providers` → PROVIDERS GREEN. Trajectory eval: `uv run research grade --gate` (walk 193 — FREE, grades every stored trail). On-call page: **`RUNBOOK.md`** (walk 179 — every
 check is a shipped command). [Rajat]'s leg: first live `ask` with GEMINI_API_KEY.
 
 ## Quickstart
@@ -21,7 +21,7 @@ check is a shipped command). [Rajat]'s leg: first live `ask` with GEMINI_API_KEY
 ```bash
 cd deep-research
 uv sync
-uv run pytest -q                   # 77 passed, zero network
+uv run pytest -q                   # 81 passed, zero network
 uv run research check-providers    # FREE live drill -> PROVIDERS GREEN
 ```
 
@@ -125,15 +125,27 @@ uv run research check-providers    # FREE live drill -> PROVIDERS GREEN
   cleared-from-prompt + stored-in-full in the same assertion), so resume/replay semantics
   are untouched. The agent's own `note` field remains the running summary.
 
+- **Walk 193 (2027-01-01)** — **trajectory eval** (`trajectory.py` + `research grade`;
+  81/81, 4 new first-run). The Anthropic agent-eval framing (run + record every step +
+  grade + aggregate; code/model/human graders) applied to the trail we already keep:
+  pure code-graders, zero LLM/network, so EVERY stored run is graded. **Regression
+  checks GATE** (`--gate` exits 1): budgets respected, checkpoint discipline (NULL
+  observation on a DONE run = decided-but-never-executed), per-task step budgets, clean
+  finish. **Capability metrics REPORT only** (citation yield, unverified rate, source
+  utilization, step efficiency) — no baseline, no threshold; None-never-fake-0.0 when a
+  run has no report. Model-graded rubric deliberately not built (faithfulness-judge
+  territory, priced + calibration-gated).
+
 ## Run it
 
 ```bash
 cd deep-research
-uv sync && uv run pytest -q        # 77 passed, zero network
+uv sync && uv run pytest -q        # 81 passed, zero network
 uv run research check-providers    # FREE live drill -> PROVIDERS GREEN
 uv run research ask "why did the 2024 CrowdStrike outage spread so fast?"   # needs GEMINI_API_KEY
 uv run research list               # FREE
 uv run research show 1             # FREE - trail, sources, cited report
+uv run research grade --gate       # FREE - trajectory eval over every stored trail
 uv run research resume 1 --steal   # pick up a crashed run (explicit takeover)
 ```
 Key sourcing: env `GEMINI_API_KEY`, or `deep-research/.env`, or `../narration-enrichment/.env`.
