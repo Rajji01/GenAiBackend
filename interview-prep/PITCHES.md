@@ -141,3 +141,57 @@ not calibrated; that's WHY the floors are eval-gated (EvalOps customer #4).
 research worker, an MCP gateway, an eval platform, and a document-intelligence pipeline —
 824 tests, every CI green, each one gated by the eval platform I built alongside them, and
 every 'the model is untrusted' claim enforced in code with a test you can read."*
+
+---
+
+## Drill mode — flashcards (walk 192)
+
+**How to use:** cover the answer column, say it OUT LOUD, then check. The answer is the
+one-liner you open with; the follow-up detail lives where the pointer says. Pass = you said
+the bolded idea without reading. Do a full pass before any interview; re-drill the misses.
+
+### Round 1 — trust & safety (the differentiator round)
+
+| # | Q (interviewer) | Say this (then expand if asked) |
+|---|---|---|
+| 1 | "LLM hallucinated a citation — how do you stop it?" | **Code, not prompt:** model proposes {source_id, quote}; code checks in-THIS-run id + verbatim quote, else drop + `unverified` flag. Shipped 3× (P-I policy/chat, P-II report). |
+| 2 | "Your agent gets prompt-injected — worst case?" | **Blast radius is the design:** read-only whitelist behind one door, budgets by CAS, every move audited. Injected model can only walk its own read-only menu, visibly. |
+| 3 | "How can an agent never approve its own dispute?" | **3 layers, 3 failure modes:** schema Literal can't construct approve; invented tool = audited noop; AST tripwire on the loop source. State = structural permission. |
+| 4 | "Model's confidence is 0.95 — ship it?" | Self-reported confidence is **untrusted input, not a probability** — flag beats number; floors are golden-proven on OUR corpus (P-V), not assumed. |
+| 5 | "Tool poisoning — what is it, your defense?" | Hostile server hides instructions in tool descriptions the client LLM reads. Defense is structural: **our descriptions are static code-reviewed strings**; every backend byte framed. |
+| 6 | "PII — when is it redacted?" | **Before everything:** LLM, embedding, cache key, persisted row, logs all see redacted text. And honestly: regex best-effort, Presidio-class DLP is the named next rung. |
+
+### Round 2 — reliability & ops (the 3am round)
+
+| # | Q | Say this |
+|---|---|---|
+| 7 | "Crash mid-agent-run — what happens?" | **Checkpoint-then-execute:** intention row commits BEFORE the action; NULL observation = crash marker; resume replays the trail at ZERO new LLM spend. |
+| 8 | "Two people resume the same crashed run?" | **CAS claim on an executor token** — loser refused at zero spend; takeover is explicit `--steal`, an operator decision, deliberately not a time-lease. |
+| 9 | "Gemini is down — what do users see?" | **Degrade, not fail:** breaker opens (microsecond 503 + Retry-After), BM25 resurrects retrieval without embeddings, async jobs park as FAILED/DEAD with a retry lever. |
+| 10 | "How do you know a deploy is actually live?" | `/ops/version` — git sha + uptime; "deployed the fix, nothing changed" = fix the ROLLOUT (stale pod), don't debug code that isn't running. |
+| 11 | "Retry storm hits — cost?" | **Absorbed before the provider:** idempotent replay serves stored bytes before limiter/breaker; chaos test pins exactly-threshold provider calls. |
+| 12 | "A gateway can look healthy while failing everyone — how do you see it?" | **Refusals ≠ errors, counted apart:** `audit --summary` per-key refusal rate (P-III); dashboards split guard-429s from failures (H14) — one mixed line hides every incident. |
+
+### Round 3 — evals (the hiring-differentiator round)
+
+| # | Q | Say this |
+|---|---|---|
+| 13 | "CI me model mocked hai — CI proves what?" | **The cage, not the animal:** budgets, refusals, framing, state machines. The animal is judged at release by priced evals — two gates, different jobs. |
+| 14 | "LLM-as-judge — the risk and your control?" | Judge must **calibrate before it gates**: ≥30 human labels, ≥0.85 agreement, else CANNOT GATE (exit 1, zero spend). Plus divergence logging — the judge's judge. |
+| 15 | "Where do eval cases come from after launch?" | **Mining loop:** prod failures → candidate queue → HUMAN decides expected → new checksum version. Prod output is context, never the expected — else you golden your bugs. |
+| 16 | "A/B shows 25% drop on 12 cases — rollback?" | Paired bootstrap first: on 12 cases that was honestly **borderline (CI touched 0)**; <10 pairs = INSUFFICIENT, never a faked verdict. Read the movers by name. |
+| 17 | "How do you detect quality decay with no labels?" | **The pyramid, free layers always-on:** telemetry → (model, prompt_sha) versions → PSI output-drift + centroid input-drift → shadow → sampled judges. Drift says "moved", eval says direction. |
+
+### Round 4 — architecture judgment (the senior round)
+
+| # | Q | Say this |
+|---|---|---|
+| 18 | "Why multi-agent at 15× token cost?" | Isolation **buys quality** (separate contexts don't interleave-degrade) AND is the injection bulkhead. Where it's not worth it, I didn't: P4 ingestion is a deliberate non-agent. |
+| 19 | "Why is your MCP core SDK-free?" | Moving-target dependency (Mar/Sep spec cadence) earns an **anti-corruption layer** — proven day one: mcp 2.x renamed FastMCP, one file changed, core never felt it. |
+| 20 | "Semantic cache — the hard part?" | **Invalidation:** TTL + policy-version bust + prompt-sha bust + ops kill-switch. A false hit is a silently wrong answer; over-invalidation is the cheap side. |
+| 21 | "Agent drifts after 30 steps — why?" | **Context rot.** Tool-result clearing: newest observation full, old = excerpt + trail-pointer marker. Window = cache; the trail (DB) = disk. |
+| 22 | "Scanned PDF, no text layer?" | **Named failure (NoTextLayer), never silent-empty** — silent empty poisons downstream and looks like a model problem. OCR is a designed seam with a trigger, not built. |
+| 23 | "What would you build differently?" | Honesty ledgers exist per project — e.g. P-II sequential-by-choice, P-V no bounding boxes, in-process limiter state — each with its **named trigger** to upgrade, so it's a decision, not debt. |
+
+**Scoring note (self-audit):** a miss = you read the answer OR said the mechanism without the
+why. 23/23 twice in a row = drill retired to weekly. Misses feed the next study session.
