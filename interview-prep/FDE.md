@@ -758,6 +758,40 @@ better than a review queue.*
 to doubt, routes them to a human in one page, and turns every human correction into the eval
 that gates the next release."*
 
+### S19 — "what's your latency? can you handle our volume?" (walk 194 — the performance conversation without hand-waving)
+
+The trap is answering with one number. The FDE move is to **decompose the question into the
+three latencies that have different owners** — and show measured evidence for the ones you own:
+
+1. **The provider's tail is the provider's.** On the priced path (/enrich with a live model)
+   p99 belongs to Gemini/whichever vendor — promising their tail as yours is signing an SLA
+   on someone else's infrastructure (the S6 rule: your SLA ≤ your supplier's). What you DO
+   promise there: bounded timeouts, a retry budget, and a breaker so their bad day costs the
+   customer microseconds, not threads.
+2. **The platform's own overhead is measured, not estimated.** `eval/run_loadtest.py` is in
+   the repo and runs in minutes on THEIR hardware: framework floor, DB reads, readiness probe
+   (this machine: p50 21ms / p99 42ms at 673 rps, single worker). The number in the room is
+   whatever the harness prints on THEIR box — which is the point: hand them the harness, not
+   a benchmark slide.
+3. **Refusal latency is a first-class metric.** The drill hits an auth-gated route WITHOUT a
+   key and measures how fast "no" is (p50 30ms here) — because under incident load the guards
+   answer most requests, and a slow guard is an outage amplifier (H16). Nobody else measures
+   this in the room; it reads as operational scar tissue, because it is.
+
+**The volume half:** don't claim a capacity — show the knee. At 4× concurrency the measured
+RPS stayed flat while latency went 4× (Little's law live): that's the demonstration of WHY
+the shed cap exists ("past saturation, admitting more makes everyone slower, so we refuse
+fast and tell you via Retry-After"). Then the honest sizing path: run the same harness on
+prod-shaped hardware with their data volume, set the cap from the measured knee, and wire
+the SLO (S6) to the surfaces measured — refusals budgeted separately from failures.
+
+**The question behind the question:** "will you promise us a number you can't control?" The
+answer that wins the room is a harness and a decomposition, not a number.
+
+**One-liner:** *"I give you three latencies with three owners — the vendor's tail I bound
+with a breaker, my overhead I measure on your hardware, and my refusal speed I'm proudest
+of, because that's what you feel during an incident."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**
