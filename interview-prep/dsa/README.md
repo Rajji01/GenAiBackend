@@ -40,7 +40,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 9 | Backtracking | choose/recurse/unchoose = the saga's do/compensate discipline; enumerate-vs-count = the /insights digest-vs-rows split | 1 | started (#20 Combination Sum) |
 | 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 3 | started (#18 Coin Change I+II, #22 House Robber I+II, #24 Word Break) |
 | 11 | Intervals | seat-hold windows; load-shed cap = peak concurrency | 3 | started (#6 Merge Intervals + Meeting Rooms II, #25 Non-overlapping) |
-| 12 | Greedy | retry budget / load-shed = greedy with an exchange argument; lease claim = monotone reachability | 2 | started (#21 Jump Game I+II, #25 activity selection) — **ALL 12 PATTERNS NOW OPEN** |
+| 12 | Greedy | retry budget / load-shed = greedy with an exchange argument; lease claim = monotone reachability | 3 | started (#21 Jump Game I+II, #25 activity selection, #26 Task Scheduler) — **ALL 12 PATTERNS NOW OPEN** |
 
 **Suggested order:** 1 → 2 → 3 → 5 → 4 → 6 → 7 → 8 → 11 → 12 → 9 → 10
 (high-frequency + foundational first; DP/backtracking last).
@@ -433,3 +433,20 @@ have a run-verified entry**)
 - **Repo echo:** seat-hold windows are intervals; "which holds to reject to keep the calendar
   conflict-free" is this problem — and the walk-16 lease design dodges the whole class by
   refusing overlaps at INSERT time, so no one computes a minimal eviction set at 3am.
+
+**#26 · [2026-12-31] Task Scheduler (LC621, greedy + heap)** — [`greedy/TaskScheduler.java`](greedy/TaskScheduler.java)
+(compiled + self-asserting `main` run green first try — greedy row → 3 entries)
+- **Two solutions that must agree:** the O(n) frame FORMULA `(maxFreq−1)·(n+1) + tiesAtMax`
+  vs the honest heap+cooldown-queue SIMULATION — cross-checked on every case including a
+  10k skewed input (the #25 discipline: luck is not an argument; a clever closed form earns
+  trust by agreeing with the simulation it replaces).
+- **THE trap asserted:** forgetting `max(formula, tasks.length)` — on dense inputs (8 task
+  types × 3, n=2) the frames all fill, no idle is ever needed, and the formula alone
+  under-reports (6 vs 24). Dense-case = the classic wrong submission.
+- **Simulation beats:** max-heap = "spend the heaviest hitter while you can" (same exchange
+  argument as #11's min-heap eviction); the cooldown deque is FIFO by park-time so one
+  `peekFirst` per tick suffices; `readyAt = tick + n + 1` off-by-one pinned by the A×4/n=3
+  → 13 case.
+- **Repo bridge:** the cooldown queue IS a per-task-type rate limiter — `readyAt` is the
+  token-refill instant (`token_bucket.py` / the Redis Lua bucket); "scheduler with cooldown"
+  questions are rate-limiter questions wearing a CPU hat.

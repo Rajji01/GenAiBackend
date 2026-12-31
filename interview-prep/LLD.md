@@ -1004,6 +1004,42 @@ make the data look complete.**
 
 ---
 
+### Card 25 — "Design a crash-safe agent executor" (walks 157/183 — the 2026 agent-loop staple)
+
+The question behind it: *"an LLM loop that calls tools — now make it survive a kill -9 at any
+line."* Five decisions, each one a probe interviewers run:
+
+1. **Checkpoint-then-execute.** The decided action is PERSISTED before it runs; the
+   observation lands after. A row with a NULL observation is therefore a precise crash
+   marker: "decided, may not have acted." Resume re-executes through the same one door —
+   safe because tool side effects are idempotent (at-least-once + idempotency = the outbox
+   lesson wearing an agent hat). Anchor: `deep-research/executor.py`.
+2. **The trail IS the memory.** The prompt is REBUILT from persisted steps every call —
+   no in-process conversation state, so a resumed executor and a never-crashed one are
+   indistinguishable. Corollary (walk 183): what the model RE-READS is a view — old
+   observations clear to an excerpt + honest marker; the DB keeps every byte. Clearing the
+   prompt ≠ clearing the memory.
+3. **Safe default under garbage.** The reply schema's default action is `finish_task` —
+   a garbled/truncated/hostile reply can terminate a task but can never BECOME a tool call.
+   (Probe: "what if the model returns half a JSON?" — nothing executes, by construction.)
+4. **Single-writer resume.** Two resumers racing = duplicate spend + an interleaved trail.
+   CAS-claim an `executor_token`; the loser is refused at zero spend. Takeover is an explicit
+   `steal` — deliberately NOT a time-lease (no clock skew, no "how long is dead?" guess);
+   a stolen executor stops within one step via a per-step ownership recheck against the DB,
+   not the identity map. (Probe: "why not a lease like your scheduler locks?" — the janitor
+   tick is retried work; an agent run is EXPENSIVE work where a false takeover double-spends.)
+5. **Budgets are code, not prompt text.** Every LLM call / fetch passes a CAS reserve BEFORE
+   the provider is touched; exhaustion finalizes gracefully. "Call the tool at most N times"
+   in a prompt is a request; a WHERE clause is a law.
+
+**Trap-Q:** *"Why not just make the whole loop a DB transaction?"* — the loop contains
+network I/O (LLM, tools); a transaction held across network calls is the lock-timeout storm
+from walk 16's lesson. Commit small (one step), resume precise (the NULL marker) — the
+checkpoint cadence IS the transaction boundary design.
+
+**One-liner:** *"Kill it anywhere; it resumes at zero re-spend, refuses a second resumer,
+and a garbage reply can end a task but never fire a tool."*
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
