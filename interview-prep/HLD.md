@@ -1065,3 +1065,55 @@ before any human looks). And the inverse trap: *"abstain rate is dropping, are w
 not necessarily; check the sufficiency gate didn't get laxer and the denominator didn't shift
 (a flood of easy questions lowers the rate without closing one gap). Rates need their
 denominators interrogated — same discipline as the refusals-vs-failures split (H14).
+
+## H28 — "Design a document-processing / intelligence pipeline" (drafted — walks 169–176, the P-V arc)
+
+The enterprise FDE workload: invoices/statements/contracts in, trusted structured data out.
+The trap is designing the EXTRACTOR; the design is the CUSTODY SYSTEM around it. Walk the
+boxes in pipeline order, and at each one say what the naive design gets wrong.
+
+**1. Ingest = identity + replay.** Identity is the content CHECKSUM, not the filename (same
+bytes re-sent = same row; "invoice_final_v2 (3).pdf" is metadata). Keep the RAW bytes in
+their own store — that's the replay lever: when the parser improves, you re-derive without
+re-asking the customer. (Repo: `doc-intel/db.py` ingest + DocumentBlob; same shape as LLD
+Card 16.)
+
+**2. Parse is a LADDER, and the route is RECORDED.** Born-digital text-layer (free) → OCR
+(named seam) → VLM (priced). The right rung is document-dependent, and parse dominates
+latency+cost — so `parse_route` lands on the document row, because "which parser produced
+this text?" is the first question of every extraction post-mortem. A scan with no text layer
+fails NAMED (`NoTextLayer`), never as silent empty text — silent empty poisons everything
+downstream and looks like a model problem.
+
+**3. Extraction = proposal, verification = code.** Per field: `{value, evidence, confidence}`
+where evidence is a VERBATIM quote the CODE verifies by containment. Fabricated quote →
+dropped + confidence capped + flagged; missing quote → logged, never punished (asymmetric on
+purpose — punish absence and the model learns to always invent). Confidence is clamped as
+untrusted input. The schema is incentive design (LLD Card 24): a required field is an order
+to fabricate.
+
+**4. Routing: confidence is NOT a probability.** Per-field floors (tuned on YOUR corpus via
+golden gates — floor changes without golden changes block CI) PLUS rule-validators that
+RECOMPUTE checkable facts (totals arithmetic — confidence misses whole error classes). All
+failures into ONE queue with NAMED reasons (`below_floor:total:0.6<0.8`), because a reviewer
+triages reasons, not scores.
+
+**5. The review loop is the product.** One page: value + quote-in-context + reasons + act.
+Every correction does double duty — fixes the row AND mines a golden candidate (expected =
+the human's value, latest-human-word-wins). The eval dataset is built from THEIR documents
+during normal work. Track the auto-approve rate: rising = the loop works; flat = it died.
+
+**6. Scale evolution (say the triggers, don't build day 1):** volume → parse workers behind
+a queue (the P4 outbox/job shape — parse is the slow stage, status machine already has the
+states); reviewers ≥2 concurrent → the review web app (named trigger in the honesty ledger);
+multi-tenant → tenant_id at ingest + per-tenant floors (different corpora = different
+calibration); OCR/VLM rungs → priced decisions with per-document route economics.
+
+**Trap-Q:** *"Why not just send the PDF to a multimodal model and ask for JSON?"* — Works in
+the demo, fails as a system: no parse route (post-mortems blind), no evidence to verify (trust
+by vibes), no replay lever (model upgrade = re-upload everything), and the 5% error has no
+address. The pipeline isn't overhead — it's where "which extractions do we doubt?" gets an
+answer. (FDE S18 is this answer in sales clothes.)
+
+**One-liner:** *"The extractor is 10% of the design; custody, provenance and the review loop
+are the other 90% — and they're what the customer is actually buying."*
