@@ -476,7 +476,67 @@ instance-per-customer → retrieval-level isolation; no tuning data a customer h
      answer: it's exactly why prompt-injection filters built on keyword blocklists fail, and why
      the platform's real defenses are structural (schemas, one tool door, data-framing) instead.
 
-**→ The bank is COMPLETE: 4 bugs, 4 rehearsable STARs.** Rotation habit stays: any future
+5. **The search provider that "succeeded" with nothing** — DDG challenge page = 0 hits, zero errors. (lead-enrichment, walk 155)
+   **Full STAR (walk 191):**
+   - **Situation:** lead-enrichment's free search stack, first live drill. The pipeline ran
+     end-to-end, every status was 200, every test was green — and every lead came back with
+     **zero search hits**. No exception, no non-2xx, nothing to retry on.
+   - **Task:** figure out why a "working" provider returns nothing, without a single error to
+     start from — the worst debugging entry point: success-shaped failure.
+   - **Action:** fetched the raw response instead of trusting the parse. `html.duckduckgo.com`
+     was serving a **bot-challenge page** — valid HTML, HTTP 200, just no results in it. The
+     parser correctly found zero result nodes in a page that contained none. Fix at two layers:
+     (1) default to the `lite` endpoint (plainer HTML, not challenge-gated that day), and
+     (2) restructure the providers as a **ladder that walks down on empty OR error** — an empty
+     result set is now a degrade trigger exactly like an exception, falling through to Google
+     News RSS. The row's `sources` column makes which rung answered observable.
+   - **Result:** live drill went from silently-empty to PROVIDERS GREEN with real hits, and the
+     ladder pattern got copied into deep-research and mcp-hub as the house web stack. **The
+     transferable one-liner:** *"a provider that fails silently is worse than one that throws —
+     treat EMPTY as a first-class failure signal, and make which fallback answered observable."*
+     GenAI clause: RAG retrieval has the same shape — zero retrieved chunks is a verdict
+     (`retrieval_confidence: empty`), never just an empty list the model papers over.
+6. **Windows' lazy certificate store broke stdlib TLS** — and the wrong fix was one flag away. (lead-enrichment, walk 155)
+   **Full STAR (walk 191):**
+   - **Situation:** same live drill, second catch: every `urllib` fetch died with
+     `CERTIFICATE_VERIFY_FAILED` — on a machine where the same URLs opened fine in a browser.
+     The tempting "fix" was one flag away: disable verification.
+   - **Task:** make TLS work WITHOUT weakening it — and explain why the browser worked while
+     stdlib didn't, because "works in Chrome" was the misleading clue.
+   - **Action:** the root cause is Windows-specific: the OS populates its certificate store
+     **lazily** — browsers fetch missing intermediate certificates on demand and backfill the
+     store; a fresh Python process using the system store gets whatever happens to be cached.
+     So TLS worked exactly on the sites someone had browsed recently — a heisenbug by
+     construction. Fix: a **certifi-backed `SSLContext`** passed to every fetch (one helper, used
+     by all providers) — a pinned, complete, OS-independent trust bundle. Verification stayed ON
+     everywhere; the helper exists so nobody ever has a reason to flip it off "temporarily".
+   - **Result:** fetches green on this machine and portable to any other; the helper was copied
+     with the ladder into deep-research and mcp-hub. **The transferable one-liner:** *"when TLS
+     breaks, the lazy fix is `verify=False` and the right fix is a pinned trust store — security
+     posture is not a debugging variable."* Bonus beat: the browser-works-stdlib-fails shape is
+     worth naming in interviews — the ambient state a browser maintains is a hidden dependency.
+7. **The SDK renamed its entry class within one walk of adoption** — and the core never felt it. (mcp-hub, walk 163)
+   **Full STAR (walk 191):**
+   - **Situation:** mcp-hub P1. Frozen design decision #1 was "governed core stays SDK-free;
+     the official `mcp` SDK is a thin transport layer on top." Days after adopting it, `mcp` 2.x
+     **renamed `FastMCP` to `MCPServer`** — a breaking rename in the package's main entry class,
+     landing between one walk and the next.
+   - **Task:** absorb a breaking upstream change without destabilizing a freshly shipped
+     project — and decide: pin the old version or track the new one?
+   - **Action:** the blast radius told the story: the rename touched exactly ONE file
+     (`server.py`, the transport shim) because the registry/db/bucket/framing core never imports
+     the SDK — tools, auth, budgets, audit all run and test without it. Updated the one import,
+     tracked v2 instead of pinning (the MCP spec revs on a published Mar/Sep cadence — the
+     protocol is a moving target by POLICY, so pinning just defers the same work with interest).
+     The zero-network test suite needed zero changes.
+   - **Result:** the layering decision proved itself on day one, cheaply — and it became the
+     rehearsable evidence for WHY the core is SDK-free, better than any argument from principle.
+     **The transferable one-liner:** *"a moving-target dependency earns an anti-corruption
+     layer — let the SDK touch one file, and the domain never learns its names."* GenAI clause:
+     provider SDKs (Gemini/Anthropic/OpenAI) get the same treatment — the model router and
+     telemetry own the seam, so a provider rename is a one-file event, not a migration.
+
+**→ The bank now holds 7 bugs, 7 rehearsable STARs.** Rotation habit stays: any future
 live-caught bug gets a bank entry the walk it happens (walk-29's three catches and walk-47's
 @property miss are candidates if more STARs are ever wanted).
 
