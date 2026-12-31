@@ -14,6 +14,13 @@ fail-closed, exit 1 in CI.
 | `EVALOPS_LAB.html` | **Build notes per walk** — easy cards, flow diagrams, tables, interview Qs |
 | `PUBLISH.md` | Phase 7 runsheet — the PyPI publish checklist ([Rajat]'s boxes) |
 
+## Operating it — the runbook (walk 196)
+
+CI red on a gate? Judge said CANNOT GATE? **`RUNBOOK.md`** is the one-pager: 10
+symptom→check→action rows where every check is a shipped command — and the headline
+rule: most “incidents” here are the fail-closed contract firing correctly. Read it
+before lowering any floor.
+
 ## Quickstart (zero LLM calls, zero credentials)
 
 ```bash

@@ -105,7 +105,7 @@ Code-side complete ≠ §2-done. The honest grid (✅ verified / 🟡 partial, g
 | 2 CI green | ✅ first-run green | ✅ | ✅ | ✅ self-gating | ✅ |
 | 3 Eval harness | ✅ EvalOps customer #1 ×3 gates + 4 eval runners + calibrated judge | ✅ customer #2, 2 gates | ✅ customer #3, 2 gates | ✅ it IS the harness, self-gated | ✅ customer #4, 2 gates |
 | 4 Degrade-not-fail | ✅ breaker/shed/cache/BM25-resurrection | ✅ fallback_plan, dead-LLM finalize | ✅ DEGRADED-honest drill, class-name errors | ✅ fail-closed everywhere, error=result | ✅ named *_FAILED states, retry-only exits |
-| 5 Embed family | ✅ all seven (DEMO/RUNBOOK/SECURITY/SLO/cost/PILOT/postman) | ✅ RUNBOOK (w179) + README+LAB+design | ✅ RUNBOOK (w180) + Claude-Desktop runsheet | 🟡 BLUEPRINT+PUBLISH runsheet; (tool-shaped — DEMO = the dogfood CIs) | ✅ RUNBOOK (w181) + README runsheet+LAB |
+| 5 Embed family | ✅ all seven (DEMO/RUNBOOK/SECURITY/SLO/cost/PILOT/postman) | ✅ RUNBOOK (w179) + README+LAB+design | ✅ RUNBOOK (w180) + Claude-Desktop runsheet | ✅ RUNBOOK (w196) + BLUEPRINT + PUBLISH runsheet (tool-shaped — DEMO = the dogfood CIs) | ✅ RUNBOOK (w181) + README runsheet+LAB |
 | 6 Observability | ✅ /metrics + 9 ops endpoints + drift×2 + shadow + gaps | 🟡 trail/show/list crash-markers (CLI-shaped; no metrics) | 🟡 audit-every-outcome + CLI audit (no metrics) | ✅ report UI + judge audit trail | 🟡 report HTML + review_reasons (CLI-shaped) |
 | 7 Honesty ledger | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 8 The story | ✅ P8 capstone narrative | ✅ durable-execution arc | ✅ under-the-SDK arc | ✅ closed-loop arc | ✅ workflow-product arc (FDE S18) |

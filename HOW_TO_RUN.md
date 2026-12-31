@@ -73,7 +73,7 @@ me FREE/paid marked); `RUNBOOK.md` = 3am triage. Eval runners (🔑 quota — Ra
 ## 2. `evalops/` — P-IV eval platform (standalone product)
 
 **Kya hai:** datasets → scorers → fail-closed `gate` → calibrated judges → candidate mining →
-`compare` stats → static HTML report. Notes: `EVALOPS_LAB.html`. Publish runsheet: `PUBLISH.md`.
+`compare` stats → static HTML report. Notes: `EVALOPS_LAB.html`. Publish runsheet: `PUBLISH.md`. Gate-red triage: `RUNBOOK.md` (walk 196).
 
 ```bash
 cd evalops

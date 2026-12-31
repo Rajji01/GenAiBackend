@@ -109,6 +109,7 @@
   <a href="#w148">Walk 148 · P5: pairwise + bootstrap CI</a>
   <a href="#w149">Walk 149 · P6: static report (thin UI)</a>
   <a href="#w150">Walk 150 · P7 prep: publish-ready</a>
+  <a href="#w196">Walk 196 · RUNBOOK (gate-red triage)</a>
 </nav>
 
 <!-- ============ BIG PICTURE ============ -->
@@ -554,6 +555,28 @@ uv run evalops history</pre>
   <div class="qa"><p class="q">Q1. Package ka naam taken nikla — dist-name alag, import-name same rakhna kab theek hai?</p><p>Jab import-name ecosystem me zyada phaila ho ya documentation uska use karti ho (beautifulsoup4 installs bs4). Risk ek hi hai: same import-name wala DOOSRA dist same venv me aa jaye to file collision. Yahan wo doosra package (TGSC ka evalops) obscure hai — risk accept, caveat documented. Jab risk real ho (common import name), import bhi rename karo.</p></div>
   <div class="qa"><p class="q">Q2. CI me `uv build` har push pe kyun, jab publish manual hai?</p><p>Packageability REGRESS hoti hai — ek naya data file jo wheel me include nahi hua, ek import jo sdist me toot gaya. Build sasta hai (seconds) aur deterministic; usse commit gate me rakhna = publish-day pe koi surprise nahi. Two-gate rule ka hi shape: jo free aur deterministic hai wo har push pe chale.</p></div>
   <div class="qa"><p class="q">Q3. `--version` me try/except kyun — itna defensive?</p><p><code>importlib.metadata.version("evalops")</code> tabhi kaam karta hai jab package INSTALLED ho. Koi src/ ko vendored copy karke chalaye to metadata nahi milta aur PackageNotFoundError poora CLI maar deta — ek cosmetic string ke liye. "unknown" print karna walk-79 (/ops/version) ka hi rule: missing stamp VISIBLE rahe, guess ya crash na ho.</p></div>
+</div>
+
+<div class="card" id="w196">
+  <h2>Walk 196 — RUNBOOK.md: "the gate failed at 2am" one-pager <span class="pill ship">SHIPPED</span></h2>
+  <p class="meta">2027-01-01 · <code>evalops/RUNBOOK.md</code> · doc walk, suite untouched 60/60 · GOAL §6 ka last 🟡 DoD item (embed family) P-IV pe bhi ✅</p>
+
+  <p><strong>Easy way:</strong> P-IV tool-shaped hai, par uske operators bhi hain — chaaron dogfood
+  customers ke CI pipelines. Unka 3am sawal alag shape ka hai: "gate red ho gaya, ab kya?"
+  RUNBOOK ka core message hi ulta hai baaki runbooks se: <strong>yahan zyada-tar 'incidents'
+  product ka SAHI chalna hai</strong> — fail-closed gate exit 1 dega jab regression hai, judge
+  CANNOT GATE bolega jab labels kam hain, compare INSUFFICIENT bolega jab pairs kam hain.
+  10-row symptom table (har check ek shipped command: <code>history</code> / <code>report</code> /
+  <code>judge list</code> / <code>candidates list</code>), highlights: floor-change-needs-its-golden
+  (row 1), checksum-versioning se "nothing changed" ka jhooth pakadna (row 2), BOM'd JSON ka
+  walk-146 scar (row 5), aur row 10 — <strong>gate green par prod regressed = coverage gap =
+  mining loop ka exact use-case</strong>. "Will NOT do" list: never fails open, never invents a
+  verdict, never auto-promotes, never calls a model itself (quota bill task/judge ka hai).</p>
+
+  <h3>Interview Qs (3)</h3>
+  <div class="qa"><p class="q">Q1. Eval platform ka runbook baaki services se ulta kyun padhta hai?</p><p>Kyunki iske failure modes me se zyada-tar DESIGNED refusals hain — fail-closed gate, CANNOT GATE, INSUFFICIENT. Runbook ka kaam operator ko ye sikhana hai ki kaunsa red "fix the code" hai aur kaunsa "the contract fired correctly" — warna har honest refusal pe koi floor neecha kar dega.</p></div>
+  <div class="qa"><p class="q">Q2. "Gate green but prod regressed" — runbook isko bug kyun nahi maanta?</p><p>Golden set ka coverage gap hai, gate ka defect nahi — gate sirf wahi pakadta hai jo goldens me hai. Isliye action mining loop hai: failure → candidate → HUMAN expected decide kare → new version → gate ab isko bhi pakdega. Loop hi jawab hai, hotfix nahi.</p></div>
+  <div class="qa"><p class="q">Q3. Judge calibration DB-move pe "lost" kyun ho jaati hai, aur ye feature kyun hai?</p><p>Latest-wins calibration DB me rehti hai; naye DB me koi calibration nahi = judge gates nothing (fail-closed). Ye feature hai: calibration EVIDENCE hai, config nahi — evidence copy-paste se transfer nahi hota, re-earn hota hai. Wrong-DB pointing row 9 me isi liye hai.</p></div>
 </div>
 
 <p class="meta" style="text-align:center">EvalOps Lab · P-IV · GOAL.md ka differentiator project · har walk ka card yahan aayega</p>
