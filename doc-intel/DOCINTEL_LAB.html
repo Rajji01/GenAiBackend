@@ -45,6 +45,7 @@
   <p>dirty documents → evidence-first extraction → human review queue → analytics · GOAL ka aakhri project</p>
 </header>
 <nav>
+  <a href="#w181">walk 181 · RUNBOOK</a>
   <a href="#w176">walk 176 · P7 live extractor 🏁</a>
   <a href="#w175">walk 175 · P6 EvalOps gates</a>
   <a href="#w174">walk 174 · P5 review loop</a>
@@ -55,6 +56,27 @@
   <a href="#w169">walk 169 · P0 design freeze</a>
 </nav>
 <main>
+
+<article id="w181">
+<h2>Walk 181 — RUNBOOK.md: the 3am one-pager (DoD item-5 gap closed)</h2>
+<p><span class="tag">docs</span><span class="tag">custody record</span><span class="tag">ghost-hunting killer</span></p>
+<p><b>Kya hua:</b> <code>doc-intel/RUNBOOK.md</code> — 10 symptom→check→action rows, har check
+ek shipped CLI verb (cli.py se verify karke). Core beat: <b>har document apna custody record
+khud carry karta hai</b> — named status + parse_route + per-field evidence + review audit —
+isliye step 1 <code>show &lt;id&gt;</code> hai, pipeline re-run nahi. Row 5 ka senior beat:
+"sab IN_REVIEW ja raha hai" ka jawab floor GHATANA nahi — floors golden-proven hain, floor +
+golden SAATH badalte hain warna CI block (that's the point). Row 6: auto-approve rate flat +
+candidates empty = loop HUMAN step pe mara hai, code me nahi.</p>
+<table>
+<tr><th>Ghost hunt</th><th>Runbook kaise maarta hai</th></tr>
+<tr><td>"0.9 confidence = 90% sahi"</td><td>Will-NOT-do #1: confidence calibrated probability NAHI hai — floors corpus-goldens pe tuned</td></tr>
+<tr><td>"Scan silently kha gaya"</td><td>Row 2: NoTextLayer NAMED failure, OCR rung honestly not-built</td></tr>
+<tr><td>"Model ne evidence diya tha!"</td><td>Row 4: fabricated quote CODE ne drop kiya, cap 0.5, flag — blast radius pehle se contained</td></tr>
+</table>
+<p><b>Interview Qs:</b> (1) Review queue overflow pe floor kyun nahi ghatate seedha — kya
+process hai? (2) Missing evidence punish kyun NahI hota, sirf fabricated kyun (incentive
+design)? (3) "Can I trust this value?" ka one-screen jawab kaise dikhta hai?</p>
+</article>
 
 <article id="w176">
 <h2>Walk 176 — P7: live Gemini extractor + runsheet — P-V CODE-SIDE COMPLETE 🏁 (63/63)</h2>

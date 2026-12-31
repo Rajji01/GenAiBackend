@@ -88,6 +88,12 @@ implementer." That gap is this project.
   `extract_document()` lie-detector as fixtures — this module adds transport, not trust.
   CLI: `extract` (PRICED) + `route` (FREE). With this, ALL FIVE GOAL projects are code-side
   complete.
+- **Walk 181 (2026-12-31) — `RUNBOOK.md`: the 3am one-pager** (GOAL §6 DoD item-5 gap closed).
+  10 symptom→check→action rows, every check a CLI-verified shipped verb. Step 1 = `show <id>`
+  (each document carries its own custody record: status + parse_route + evidence + audit) —
+  not a pipeline re-run. Review-queue overflow answered without floor-lowering (floors are
+  golden-proven; floor + golden change together or CI blocks); will-NOT-do list kills the
+  ghost hunts ("confidence ≠ probability", NAMED scan failures, asymmetric evidence rule).
 
 ## [Rajat] P7 live drill (the one priced leg)
 
