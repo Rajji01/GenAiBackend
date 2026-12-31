@@ -35,7 +35,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
 | 6 | Trees / BST / traversal | recovery decision tree (shape only); "local checks pass, global invariant broken" = the walk-12 guard-order bug class | 3 | started (#17 Validate BST, #19 LCA ×2, #23 Trie) |
-| 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock | 3 | started (#12 Islands, #13 topo, #14 multi-source BFS) |
+| 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock; merchant canonical-merge = DSU | 4 | started (#12 Islands, #13 topo, #14 multi-source BFS, #27 Union-Find) |
 | 8 | Heap / priority queue | bounded leaderboards (H14 worst-offenders panels); top-k alerts | 2 | started (#11 Kth Largest + stream variant) |
 | 9 | Backtracking | choose/recurse/unchoose = the saga's do/compensate discipline; enumerate-vs-count = the /insights digest-vs-rows split | 1 | started (#20 Combination Sum) |
 | 10 | Dynamic programming | retry budget = min-cost-to-terminal shape; sentinel discipline = null-not-fake-0 (`/stats`) | 3 | started (#18 Coin Change I+II, #22 House Robber I+II, #24 Word Break) |
@@ -450,3 +450,21 @@ have a run-verified entry**)
 - **Repo bridge:** the cooldown queue IS a per-task-type rate limiter — `readyAt` is the
   token-refill instant (`token_bucket.py` / the Redis Lua bucket); "scheduler with cooldown"
   questions are rate-limiter questions wearing a CPU hat.
+
+**#27 · [2027-01-01] Union-Find / DSU (LC323 components + LC684 redundant connection)** —
+[`graphs/UnionFind.java`](graphs/UnionFind.java) (compiled + self-asserting `main` ALL GREEN
+first run — graphs row → 4 entries; the pattern's union-find half finally opened)
+- **Name BOTH optimizations:** path compression (two-pass iterative find — asserted that a
+  hand-built 10-deep chain's leaf points DIRECTLY at the root after one find) + union by
+  size (smaller root hangs under bigger — asserted via the size table). Together = inverse-
+  Ackermann ≈ O(1) amortized; 200k-node chain + a find on every node finishes instantly.
+- **T1 asserted:** component count decrements ONLY on a successful union — duplicate and
+  same-component edges must not shrink it (`{0,1}` thrice + a closing edge still = 1, not
+  negative nonsense). `union()` returning boolean IS the contract.
+- **T2 asserted:** LC684 returns the FIRST edge whose endpoints already share a root (the
+  cycle-CLOSER in input order), not "any cycle edge" — `{1,4}` case pinned.
+- **DSU vs BFS/DFS said out loud:** static one-shot reachability → BFS/DFS simpler; edges
+  STREAMING in or queries interleaved with merges → DSU is the online answer.
+- **Repo bridge:** `merchant_norm`'s canonical-key merge is union-find in disguise (Accounts
+  Merge LC721: emails = nodes, accounts = edges); walk-9's bug ("Swiggy"(2) + "SWIGGY Ltd"(2)
+  both dying under `HAVING >= 4` before uniting) = aggregating BEFORE the union step.
