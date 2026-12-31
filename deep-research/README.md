@@ -11,18 +11,18 @@
 
 ## Status
 
-P0 (design freeze) + P1 (trail store + budgets) + P2 (role-scoped tools + data-framing) +
-P3 (planner) shipped — walks 151–154, 2026-12-04.
-The suite is **zero network, zero keys** by design (every LLM/search/fetch boundary is an
-injectable seam); live legs are [Rajat]'s, collected in a runsheet at P7.
+**CODE-SIDE COMPLETE 🏁** — P0–P7 shipped (walks 151–160), **74/74 tests zero-network,
+zero keys**; EvalOps customer #2 (2 fail-closed gates in CI); live drill
+`check-providers` → PROVIDERS GREEN. On-call page: **`RUNBOOK.md`** (walk 179 — every
+check is a shipped command). [Rajat]'s leg: first live `ask` with GEMINI_API_KEY.
 
 ## Quickstart
 
 ```bash
 cd deep-research
 uv sync
-uv run pytest -q     # 35 passed, zero network
-uv run research      # CLI stub (real surface lands at P7)
+uv run pytest -q                   # 74 passed, zero network
+uv run research check-providers    # FREE live drill -> PROVIDERS GREEN
 ```
 
 ## Build log
@@ -109,6 +109,13 @@ uv run research      # CLI stub (real surface lands at P7)
   crash markers visible as "NOT EXECUTED"), `check-providers` (FREE live drill, no LLM —
   **live-run: 5 real hits + example.com fetch → PROVIDERS GREEN**). **74/74 green (8 new).**
   Remaining legs = Rajat's: first live `ask` with GEMINI_API_KEY; judge-graded quality labels.
+- **Walk 179 (2026-12-31)** — **`RUNBOOK.md`**: the 3am one-pager (GOAL §6 DoD item-5 gap
+  closed). 10 symptom→check→action rows where every check is a shipped command; grounded in
+  Dec-2026 agent-ops research: session-trace-first (the trail IS the record — `show` is step
+  1), silent-runaway triage (row 7: CAS budgets make the undetected-loop class structurally
+  impossible), break-glass takeover (`resume --steal` = the operator lever, no time-lease by
+  design), plus the "will NOT do" ghost-hunting killer. README status block un-staled same
+  walk (was frozen at P3/35 tests).
 
 ## Run it
 

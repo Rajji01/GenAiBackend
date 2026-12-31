@@ -58,8 +58,30 @@
   <a href="#walk-158">W158 · Synthesizer</a>
   <a href="#walk-159">W159 · Critic + EvalOps</a>
   <a href="#walk-160">W160 · CLI end-to-end 🏁</a>
+  <a href="#walk-179">W179 · RUNBOOK</a>
 </nav>
 <main>
+
+<article id="walk-179">
+  <h2>Walk 179 — RUNBOOK.md: the 3am one-pager (DoD item-5 gap closed) <span class="tag">DOCS</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> <code>deep-research/RUNBOOK.md</code> — on-call ke liye
+  symptom→check→action table (10 rows) jisme <b>har check ek shipped command hai</b>
+  (<code>show</code>/<code>list</code>/<code>check-providers</code>), plus the
+  "what this system will NOT do" list (ghost-hunting killer). Dec-2026 agent-ops research ne
+  design validate kiya: incident ka step 1 = <b>poora session record kheencho</b> — yahan wo
+  record pehle se exist karta hai (trail-is-memory), isliye runbook ka step 1
+  <code>show &lt;id&gt;</code> hai, log-grepping nahi.</p>
+  <table>
+    <tr><th>Research finding (Dec 2026)</th><th>Is runbook me kahan</th></tr>
+    <tr><td>Session trace first, alert baad me</td><td>First-3-minutes = list → show → check-providers; NULL observation = crash marker</td></tr>
+    <tr><td>Silent runaway loops (11 din undetected case)</td><td>Row 7: CAS budget reserves = runaway structurally impossible; budget code hai, prompt instruction nahi</td></tr>
+    <tr><td>Break-glass manual takeover (AWS agentic lens)</td><td>Row 2: <code>resume --steal</code> — operator decision by design, no time-lease</td></tr>
+    <tr><td>Runbook = versioned + executable</td><td>Git me code ke bagal; har row copy-paste command</td></tr>
+  </table>
+  <p><b>Interview Qs:</b> (1) Agent incident me sabse pehle kya kheenchte ho aur kyun?
+  (2) "Runaway agent loop" ko runbook row se nahi, architecture se kaise maarte ho?
+  (3) Takeover lease-based kyun NAHI hai — clock skew ka kya role tha us decision me?</p>
+</article>
 
 <article id="walk-160">
   <h2>Walk 160 — Phase 7: live providers + CLI — P-II code-side COMPLETE 🏁 (74/74 + PROVIDERS GREEN) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>
