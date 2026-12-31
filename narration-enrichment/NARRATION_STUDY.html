@@ -2649,6 +2649,40 @@
     not-claim: capacity (wo prod hardware + workers + real data volume maangta hai — named, not faked).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w195">
+    <h3>§3-14 · W195 — GET /ui: the thin console</h3>
+    <span class="iq-anchor">files: <code>ui.html</code>, <code>main.py</code> /ui route, <code>tests/test_api.py</code> UI test</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Why serve it from the API?</span>
+    <p class="iq-question"><strong>Q1.</strong> UI ko API khud kyu serve karta hai (file:// se kholne ya alag
+    static server ke bajaye)? Teen cheezein jo is decision se FREE mil gayin?</p>
+    <p class="iq-hint">Hint: same-origin = zero CORS config (services ke headers untouched); zero build
+    step/dependency (ek HTML file, evalops-report pattern); deploy story unchanged — jo bhi API chala raha hai
+    uske paas UI hai (compose/smoke me koi naya moving part nahi).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Key handling</span>
+    <p class="iq-question"><strong>Q2.</strong> Page OPEN hai par insights/ops panels authed hain — ye kaise
+    sahi hai? Aur API key sessionStorage me kyu, localStorage me kyu nahi?</p>
+    <p class="iq-hint">Hint: page me koi DATA nahi hai — capability wahi hai jo endpoints pe thi, har request
+    key ke saath jaati hai (UI auth ko bypass nahi karta, present karta hai). sessionStorage tab-scoped hai —
+    tab band, key gayi; localStorage disk pe survive karta hai = demo machine pe chhuti hui key.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the test that failed on its own lesson</span>
+    <p class="iq-question"><strong>Q3.</strong> UI ka render-discipline test pehli baar FAIL kyu hua, aur fix
+    test me hua ya page me — defend karo. Ye kis purane walk ka sabak hai aur GenAI-injection se iska kya
+    rishta?</p>
+    <p class="iq-hint">Hint: page ke comment me "never innerHTML" MENTION tha; test bare word pe match kar raha
+    tha — mention ≠ use (walk 104 ka AST-tripwire sabak). Fix TEST me (usage-shape <code>.innerHTML</code> assert),
+    kyunki page sahi tha. GenAI twin: keyword-blocklist injection filters topic pakadte hain, intent nahi —
+    defenses structural hone chahiye.</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

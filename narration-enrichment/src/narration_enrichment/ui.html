@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Narration Platform — console</title>
+<style>
+  :root{--bg:#0e1420;--card:#16202f;--ink:#e8eef7;--muted:#8fa3bd;--mint:#39d4a5;
+        --amber:#f0b35c;--red:#ef6a6a;--line:#273549;--code:#0a101a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif;padding:22px}
+  .wrap{max-width:1060px;margin:0 auto}
+  h1{font-size:21px;margin:0 0 2px} .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px;color:var(--mint)}
+  .badge{font-size:10px;letter-spacing:.5px;border-radius:4px;padding:2px 6px;font-weight:600}
+  .free{background:#123529;color:var(--mint)} .priced{background:#3a2a14;color:var(--amber)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block}
+  .dot.ok{background:var(--mint)} .dot.bad{background:var(--red)}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px;
+      font:12.5px/1.5 Consolas,monospace;overflow:auto;max-height:260px;margin:8px 0 0;white-space:pre-wrap}
+  input,textarea,button{font:inherit;border-radius:7px;border:1px solid var(--line);
+      background:var(--code);color:var(--ink);padding:7px 10px}
+  textarea{width:100%;resize:vertical}
+  button{cursor:pointer;background:#1d2d44} button:hover{background:#27405f}
+  button.go{background:#124032;border-color:#1d6a52} button.go:hover{background:#17533f}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+  .muted{color:var(--muted);font-size:12.5px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:13px}
+  .kv b{color:var(--muted);font-weight:500}
+  .full{grid-column:1/-1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Narration-Enrichment Platform <span class="dot" id="healthdot"></span></h1>
+  <p class="sub">thin console (walk 195) — every panel is a shipped endpoint; FREE panels cost zero quota.
+    <span id="version"></span></p>
+
+  <div class="row card" style="margin-bottom:14px">
+    <b style="font-size:13px">API key</b>
+    <input id="apikey" type="password" placeholder="X-API-Key (authed panels ke liye)" size="34">
+    <button onclick="saveKey()">use</button>
+    <span class="muted">session-only (sessionStorage) — kahin aur store nahi hota. FREE panels bina key chalte hain.</span>
+  </div>
+
+  <div class="grid">
+    <div class="card full">
+      <h2>Try enrichment <span class="badge priced">PRICED — 1 LLM call</span></h2>
+      <textarea id="narr" rows="2" placeholder="UPI-P2M/3344/SWIGGY BANGALORE/payment"></textarea>
+      <div class="row">
+        <button class="go" onclick="enrich()">enrich</button>
+        <button onclick="enrich(true)">retry same (idempotent replay — FREE)</button>
+        <span class="muted" id="enrichnote"></span>
+      </div>
+      <pre id="enrichout">result yahan aayega — merchant, category, confidence, evidence, citations</pre>
+    </div>
+
+    <div class="card">
+      <h2>Stats <span class="badge free">FREE</span></h2>
+      <button onclick="loadJSON('/stats','statsout')">refresh</button>
+      <pre id="statsout"></pre>
+    </div>
+
+    <div class="card">
+      <h2>Insights digest <span class="badge free">FREE · authed</span></h2>
+      <button onclick="loadJSON('/insights/digest?per_section=5','digestout',true)">refresh</button>
+      <pre id="digestout">recurring / stopped / duplicates / new — ek snapshot</pre>
+    </div>
+
+    <div class="card">
+      <h2>Cache + spend <span class="badge free">FREE · authed</span></h2>
+      <div class="row">
+        <button onclick="loadJSON('/ops/cache','cacheout',true)">/ops/cache</button>
+        <button onclick="loadJSON('/ops/llm','cacheout',true)">/ops/llm</button>
+      </div>
+      <pre id="cacheout"></pre>
+    </div>
+
+    <div class="card">
+      <h2>Quality watch <span class="badge free">FREE · authed</span></h2>
+      <div class="row">
+        <button onclick="loadJSON('/ops/drift','qualout',true)">drift</button>
+        <button onclick="loadJSON('/ops/drift/input','qualout',true)">input drift</button>
+        <button onclick="loadJSON('/ops/shadow','qualout',true)">shadow</button>
+        <button onclick="loadJSON('/ops/gaps','qualout',true)">gaps</button>
+      </div>
+      <pre id="qualout">drift "moved" bolta hai, "worse" nahi; gaps = corpus backlog</pre>
+    </div>
+  </div>
+
+  <p class="muted" style="margin-top:16px">Render discipline: har value <code>textContent</code> se —
+  DB strings hostile ho sakti hain (stored-XSS, walk 149 ka sabak). Page API se hi serve hota hai
+  (<code>GET /ui</code>) — no CORS, no build, no dependency.</p>
+</div>
+
+<script>
+"use strict";
+// All rendering goes through textContent — never innerHTML with data.
+function $(id){ return document.getElementById(id); }
+function key(){ return sessionStorage.getItem("apikey") || ""; }
+function saveKey(){ sessionStorage.setItem("apikey", $("apikey").value); flash("key set (session only)"); }
+function flash(msg){ $("enrichnote").textContent = msg; setTimeout(function(){ $("enrichnote").textContent=""; }, 4000); }
+function show(id, data){ $(id).textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2); }
+
+async function loadJSON(path, outId, authed){
+  const headers = {};
+  if (authed) {
+    if (!key()) { show(outId, "API key chahiye - upar set karo"); return; }
+    headers["X-API-Key"] = key();
+  }
+  try {
+    const r = await fetch(path, { headers: headers });
+    const body = await r.json().catch(function(){ return { status: r.status }; });
+    show(outId, r.ok ? body : { http: r.status, body: body });
+  } catch (e) { show(outId, "fetch failed: " + e.name); }
+}
+
+let lastIdemKey = null;
+async function enrich(replay){
+  const narration = $("narr").value.trim();
+  if (!narration) { flash("narration likho pehle"); return; }
+  if (!replay || !lastIdemKey) {
+    lastIdemKey = "ui-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+  }
+  show("enrichout", replay ? "replaying (stored bytes, zero LLM)..." : "calling the model...");
+  try {
+    const r = await fetch("/enrich", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": lastIdemKey },
+      body: JSON.stringify({ narration: narration })
+    });
+    const body = await r.json().catch(function(){ return { status: r.status }; });
+    const replayed = r.headers.get("X-Idempotent-Replay");
+    show("enrichout", r.ok ? body : { http: r.status, body: body });
+    if (r.ok) flash(replayed ? "idempotent REPLAY - zero LLM spend" : "fresh model call");
+  } catch (e) { show("enrichout", "fetch failed: " + e.name); }
+}
+
+async function boot(){
+  try {
+    const h = await fetch("/health");
+    $("healthdot").className = "dot " + (h.ok ? "ok" : "bad");
+  } catch (e) { $("healthdot").className = "dot bad"; }
+  try {
+    const v = await (await fetch("/ops/version", { headers: key() ? { "X-API-Key": key() } : {} })).json();
+    if (v.git_sha) $("version").textContent = "build " + v.git_sha + " · up " + Math.round(v.uptime_seconds) + "s";
+  } catch (e) { /* version is authed on some builds - fine without it */ }
+  loadJSON("/stats", "statsout");
+  if (key()) $("apikey").value = key();
+}
+boot();
+</script>
+</body>
+</html>

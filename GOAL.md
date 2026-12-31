@@ -42,9 +42,9 @@ A project is DONE only when ALL of these exist and are verified:
 `narration-enrichment/` — transaction intelligence: structured extraction (anti-fabrication
 contract), hybrid RAG + contextual retrieval + MMR, knowledge assistant (sufficiency gate,
 rolling memory, earned citations), tool-calling, agentic disputes (human gate), semantic cache,
-shadow rollout + drift + gap feed, MCP server, insights family. **556 tests, CI green.**
+shadow rollout + drift + gap feed, MCP server, insights family. **557 tests, CI green.**
 - **Covers the bar:** RAG + citations + hybrid + evals + platform ops — the "deployed service with an eval suite" slot.
-- **Remaining to TOP-NOTCH:** Rajat's live legs (P8_DEPLOY checklist), the LLM-judge rungs flipped on with measured evals, a thin UI (the demo deserves a face). ~~load-test numbers~~ ✅ walk 194: eval/run_loadtest.py — measured p50/p99 + Little’s-law saturation evidence (shape, honestly not capacity).
+- **Remaining to TOP-NOTCH:** Rajat's live legs (P8_DEPLOY checklist), the LLM-judge rungs flipped on with measured evals, ~~a thin UI~~ ✅ walk 195: GET /ui console (static, API-served, textContent-only). ~~load-test numbers~~ ✅ walk 194: eval/run_loadtest.py — measured p50/p99 + Little’s-law saturation evidence (shape, honestly not capacity).
 
 ### P-II 🔲 — **Deep-Research / Multi-Agent Worker** (the Anthropic "sub-agents" shape)
 An autonomous multi-agent system that takes a real task end-to-end with durable state:

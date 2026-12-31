@@ -408,6 +408,7 @@
       <a class="nav-link" href="#walk-w138"><span class="nav-tag">W138</span>/ops/gaps — "I don't know" ab backlog hai</a>
       <a class="nav-link" href="#walk-w139"><span class="nav-tag">W139</span>DEMO refresh — the honesty beat + FDE S17</a>
       <a class="nav-link" href="#walk-w194"><span class="nav-tag">W194</span>Load numbers — measured p50/p99 + Little's law live</a>
+      <a class="nav-link" href="#walk-w195"><span class="nav-tag">W195</span>GET /ui — the thin console (demo ka face)</a>
     </div>
 
     <div class="nav-group">
@@ -4975,6 +4976,31 @@ Job B deposit:             HLD.md H27 — the RAG feedback loop (signal
         Yahi H16 ke shed-cap ka empirical kyun: cap ke upar admit karna kisi ko fast nahi karta, sabko slow
         karta hai. Aur yahi dev-machine numbers ka sahi use: SHAPE (kaunsa surface kitne guna, knee kahan) —
         capacity claim nahi; wo prod hardware + worker count maangta hai (named, not faked).</p>
+      </div>
+    </article>
+
+    <article class="card day-card" id="walk-w195">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W195</span>
+        <span class="day-title">GET /ui — the thin console (GOAL P-I: "the demo deserves a face")</span>
+      </div>
+      <span class="day-files">src/narration_enrichment/ui.html + /ui route · 557 tests (1 new) · live-verified 200 on a real boot</span>
+
+      <p style="font-size:14.5px;"><strong>Ek static file, API khud serve karta hai</strong> — no CORS (same origin),
+      no build step, no new dependency (evalops-report ka pattern, interactive edition). Panels = shipped endpoints
+      hi hain: health dot + build sha, try-enrichment (<strong>PRICED badge</strong> + idempotent-replay button jo
+      <code>X-Idempotent-Replay</code> header dikhata hai — demo ka zero-spend beat ab clickable), stats, insights
+      digest, /ops/cache + /ops/llm (the bill), drift/input-drift/shadow/gaps (quality watch). Quota honesty UI me
+      hi: FREE/PRICED badges folder-names wala walk-60 move, ab buttons pe.</p>
+
+      <div class="why-box">
+        <div class="why-label">Design lines — aur ek bug jo khud ko pakda</div>
+        <p>(1) Page OPEN hai (usme data nahi) — har authed panel request ke saath key bhejta hai, jo
+        <em>sessionStorage</em> me hai (tab band = key gayi). (2) <strong>Render discipline: har value
+        <code>textContent</code> se</strong> — DB strings hostile input hain (walk-149 stored-XSS). Test isko PIN
+        karta hai... aur pehla test FAIL hua kyunki page ke COMMENT me "never innerHTML" likha tha — walk-104 ka
+        mention-vs-use sabak khud is walk me dobara live: assertion ab usage-shape (<code>.innerHTML</code>)
+        pe hai, bare word pe nahi. (3) UI capability nahi badhaata — wahi endpoints, wahi auth; sirf face hai.</p>
       </div>
     </article>
 

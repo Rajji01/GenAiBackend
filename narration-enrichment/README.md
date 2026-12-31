@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**556 tests** (measured 2026-11-28), no network calls, no API key required — the
+**557 tests** (measured 2027-01-01), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -84,6 +84,18 @@ on a fresh clone with no `.env` file (the key is never sent anywhere), and
 defaults `SEMANTIC_CACHE_ENABLED=false` — the suite's constant mock embedding
 vectors would false-hit the semantic cache (any two texts look identical);
 `tests/test_semantic_cache.py` re-enables it and owns its vectors.
+
+## The console — `GET /ui` (walk 195, FREE)
+
+Boot the API and open <http://127.0.0.1:8000/ui> — a single static page served BY
+the API (zero CORS, zero build, zero new deps): health dot + build sha, a try-enrichment
+box (PRICED badge; the retry button demonstrates the idempotent replay with its
+`X-Idempotent-Replay` header), stats, insights digest, `/ops/cache`+`/ops/llm`, and the
+quality watch (drift / input drift / shadow / gaps). The page holds no data, so it is
+open; authed panels send your `X-API-Key` per request (sessionStorage — tab-scoped).
+Rendering is textContent-only — DB strings are hostile input (walk 149), and the test
+pins the discipline by usage shape (`.innerHTML`), not by word — walk 104’s
+mention-vs-use lesson caught itself live while writing it.
 
 ## Load shape — measured p50/p95/p99 (walk 194, FREE)
 

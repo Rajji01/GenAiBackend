@@ -32,7 +32,7 @@ cd narration-enrichment && uv run pytest -q && cd ../evalops && uv run pytest -q
   && cd ../deep-research && uv run pytest -q && cd ../lead-enrichment && uv run pytest -q \
   && cd ../mcp-hub && uv run pytest -q && cd ../doc-intel && uv run pytest -q
 ```
-Expected: **556 + 60 + 81 + 32 + 36 + 63 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
+Expected: **557 + 60 + 81 + 32 + 36 + 63 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
 
 ---
 
@@ -44,7 +44,7 @@ Expected: **556 + 60 + 81 + 32 + 36 + 63 passed** (narration/evalops/deep-resear
 ```bash
 cd narration-enrichment
 uv sync --locked                 # 🟢 install (fresh clone bhi chalega — lock committed)
-uv run pytest -q                 # 🟢 556 passed, ~35s, zero network/keys
+uv run pytest -q                 # 🟢 557 passed, ~35s, zero network/keys
 ```
 
 **API chalao (🔑 boot ke liye key chahiye — .env me GEMINI_API_KEY uncomment karo):**
@@ -61,7 +61,7 @@ GIT_SHA=$(git rev-parse --short HEAD) docker compose up --build
 ./smoke.sh                       # 🟢 zero-quota wiring check → "SMOKE GREEN"
 ```
 
-**Poke it:** `DEMO.md` = 5-min click-path (≤4 LLM calls); `postman/` collection (folder names
+**Poke it:** browser me <http://127.0.0.1:8000/ui> (🟢 walk 195 — thin console, FREE/PRICED badges); `DEMO.md` = 5-min click-path (≤4 LLM calls); `postman/` collection (folder names
 me FREE/paid marked); `RUNBOOK.md` = 3am triage. Eval runners (🔑 quota — Rajat's call):
 `eval/run_eval.py`, `run_eval_retrieval.py` (default run 🟢 BM25-only!), `run_eval_disputes.py`,
 `run_eval_faithfulness.py`. Load shape (🟢 walk 194): boot API with placeholder key → `uv run python eval/run_loadtest.py` — measured p50/p99 on free surfaces + the 401 refusal drill (numbers in README §Load shape).
@@ -235,7 +235,7 @@ rarely touched. `cd backend && ./mvnw test`.
 
 | Workflow | Kab | Kya |
 |---|---|---|
-| `ci-narration.yml` | `narration-enrichment/**` | uv sync --locked + 556 tests + 3× EvalOps gates (ek `action.yml` ke through) |
+| `ci-narration.yml` | `narration-enrichment/**` | uv sync --locked + 557 tests + 3× EvalOps gates (ek `action.yml` ke through) |
 | `ci-ticketing.yml` | `ticketing-platform/**` | payment 41 + notification 5 + booking subset 16 + test-compile |
 | `ci-evalops.yml` | `evalops/**` | 60 tests + self-gate + report artifact + `uv build` |
 | `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 81 tests + 2 EvalOps gates (customer #2) |

@@ -98,6 +98,20 @@ def test_health_check():
     assert response.json() == {"status": "ok"}
 
 
+def test_ui_console_is_open_html_and_renders_via_textcontent():
+    # Walk 195 — the thin UI: open (holds no data), served BY the API (no CORS),
+    # and its rendering discipline is pinned: data goes through textContent,
+    # never innerHTML (DB strings are hostile input — walk 149).
+    response = client.get("/ui")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "textContent" in response.text
+    # Mention vs use (walk 104's lesson, caught live AGAIN writing this test):
+    # a comment in the page legitimately SAYS "never innerHTML" — assert on the
+    # usage shape (property access), not the bare word.
+    assert ".innerHTML" not in response.text
+
+
 def test_readiness_is_200_when_db_answers():
     # Walk 65 — readiness checks the DB (SELECT 1) and nothing priced.
     response = client.get("/health/ready")

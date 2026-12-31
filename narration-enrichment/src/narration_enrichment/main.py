@@ -11,6 +11,7 @@ import json
 import logging
 import queue
 import threading
+from pathlib import Path
 from datetime import datetime as _dt, timezone as _tz
 
 import hashlib
@@ -736,6 +737,20 @@ def metrics_endpoint(key_hash: str = Depends(auth.require_api_key)) -> Response:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+# Walk 195 — the thin UI (GOAL P-I: "the demo deserves a face"). One static
+# file served BY the API itself: zero CORS, zero build step, zero new deps.
+# The page is open (it holds no data); every authed panel still presents the
+# key per request, and the demo-room rule holds: FREE panels marked FREE,
+# the one priced button marked PRICED. Rendering in the page goes through
+# textContent only — DB strings are hostile input (walk 149's stored-XSS).
+_UI_PATH = Path(__file__).parent / "ui.html"
+
+
+@app.get("/ui")
+def ui_console() -> Response:
+    return Response(content=_UI_PATH.read_text(encoding="utf-8"), media_type="text/html")
 
 
 @app.get("/health/ready")
