@@ -39,7 +39,7 @@ project deposit. The four pillars, each its own file:
 | **HLD + LLD** | [`HLD.md`](HLD.md) · [`LLD.md`](LLD.md) | System-design walkthroughs (per phase) + design-pattern catalog mapped to real code in this repo |
 | **DSA** | [`dsa/`](dsa/) | Algorithmic prep — pattern-wise, solved problems + notes. The one pillar that does NOT come from the project, so it runs as its own thread |
 | **Project pitches (open EVERY interview)** | [`PITCHES.md`](PITCHES.md) | "Walk me through your project" — one rehearsable 60-second pitch per GOAL project + the cross-Qs each invites + which project to LEAD with by role + the 10-second version of everything (walk 186) |
-| **Master study (ALL pillars)** | [`MASTER_STUDY.html`](MASTER_STUDY.html) | The cross-pillar revision companion (walks 157–168 parallel deposit): 18 topic cards + 22 rapid-fire, every card = Hinglish concept + diagram/table + real repo code + cross-questions WITH answers |
+| **Master study (ALL pillars)** | [`MASTER_STUDY.html`](MASTER_STUDY.html) | The cross-pillar revision companion (walks 157–168 parallel deposit; refreshed walk 190): **21 topic cards + 25 rapid-fire**, every card = Hinglish concept + diagram/table + real repo code + cross-questions WITH answers. Walk-190 adds: EvalOps closed loop (mining/compare), P-V evidence lie-detector + review loop, context-rot clearing |
 | **Frontier signal (stay-current)** | [`FRONTIER_SIGNAL.md`](FRONTIER_SIGNAL.md) | What Anthropic/OpenAI/DeepSeek/GDM engineers published Nov–Dec 2026 + the gap map vs THIS repo (already-shipped / buildable / out-of-scope) + interview one-liners. Refreshed on Rajat's frontier-research asks (§3-16b) |
 
 **Rotation rule:** don't hammer one pillar. Across consecutive walks, touch all four so

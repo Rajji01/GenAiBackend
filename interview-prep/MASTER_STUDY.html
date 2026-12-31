@@ -235,11 +235,73 @@ UPDATE research_runs
   <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "CI me model mocked hai to CI kya prove karta hai? — the cage, not the animal: budgets, refusals, framing, state machines. Animal (model quality) release-gate pe priced evals se judge hota hai — aur judge khud pehle human labels se calibrate hota hai, warna wo gate nahi kar sakta."</p>
   <p class="xq"><b class="tag">✕Q</b> "Judge agreement 1.0 aayi phir bhi CANNOT GATE kyun?" → <b>A:</b> 6 labels pe 1.0 agreement statistically kuch nahi kehta — min-labels floor (30) pehle aata hai. High score chhote sample pe confidence nahi, luck hai.</p>
   <p class="xq"><b class="tag">✕Q</b> "Regression kaise pakdoge agar evals sirf release pe chalti hain?" → <b>A:</b> Golden sets version-controlled hain aur mining loop prod failures ko naye cases me promote karta hai (human decides expected). Plus paired bootstrap compare: &lt;10 pairs = INSUFFICIENT, kabhi faked verdict nahi.</p>
-  <p class="anchor"><b class="tag">REPO</b> <code>evalops/</code> (P-IV) — <code>calibration.py</code>, <code>gate</code>, <code>compare</code>, candidate mining; customers: narration ×3 gates, deep-research ×2.</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>evalops/</code> (P-IV) — <code>calibration.py</code>, <code>gate</code>, <code>compare</code>, candidate mining; customers: narration ×3 gates, deep-research ×2, mcp-hub ×2, doc-intel ×2.</p>
 </div>
 
 <div class="card">
-  <h3><span class="qno">7.</span>Injection defense — data-framing + tool poisoning ka structural jawab</h3>
+  <h3><span class="qno">7.</span>EvalOps as a platform — the CLOSED loop (prod failure → golden case)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Eval harness jo sirf PASS/FAIL bolta hai aadha product hai — poora product ek LOOP hai jo khud ko improve karta hai: (1) <b>datasets checksum-versioned</b> hain (golden file edit = naya version, silently nahi — gate khud resolve karta hai kaunsa version), (2) <b>error = result</b> (task exception bhi ek recorded outcome hai, crash nahi — errored cases excluded + REPORTED), (3) <b>candidate mining</b>: prod failure → review queue (input-checksum idempotent) → HUMAN promote karta hai (<code>provenance="mined"</code>, expected HUMAN decide karta hai, prod output sirf meta-context) ya reject (row KEPT — evidence), (4) <b>paired bootstrap compare</b>: same dataset version only, seeded CI, &lt;10 pairs = INSUFFICIENT — verdict kabhi faked nahi. Loop ki health ka meter: auto-approve rate FLAT + candidates EMPTY = loop human step pe mar chuka hai.</p>
+  <div class="dia"><svg viewBox="0 0 840 110" role="img" aria-label="evalops closed loop">
+    <rect class="box" x="10" y="35" width="140" height="40" rx="7"/><text x="80" y="60" text-anchor="middle">prod failure</text>
+    <rect class="box warn" x="200" y="35" width="170" height="40" rx="7"/><text x="285" y="54" text-anchor="middle">candidate queue</text><text class="lbl" x="285" y="69" text-anchor="middle">checksum-idempotent</text>
+    <rect class="box warn" x="420" y="35" width="150" height="40" rx="7"/><text x="495" y="54" text-anchor="middle">HUMAN decides</text><text class="lbl" x="495" y="69" text-anchor="middle">expected = insaan ka</text>
+    <rect class="box" x="620" y="35" width="210" height="40" rx="7"/><text x="725" y="54" text-anchor="middle">new dataset VERSION</text><text class="lbl" x="725" y="69" text-anchor="middle">gate agle run se isko pakadta hai</text>
+    <path class="arrow" d="M150 55 H195"/><path class="arrow" d="M370 55 H415"/><path class="arrow" d="M570 55 H615"/>
+  </svg></div>
+<pre><code># mining.py — promote: human expected deta hai; prod output sirf context hai
+case = {"input": cand.input, "expected": human_expected,
+        "provenance": "mined", "meta": {"prod_output": cand.observed}}
+new_version = add_cases(dataset, [case])     # checksum = naya version id
+# export → golden JSON file, round-trip checksum-PROVEN</code></pre>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Eval platform ka asli test uske dogfood customers hain — humara chaar project isi se gate hote hain CI me, fail-closed. Aur mined case me expected value HUMAN decide karta hai, prod output nahi — warna tum apne bugs ko golden bana rahe ho."</p>
+  <p class="xq"><b class="tag">✕Q</b> "Prod output ko hi expected kyun nahi maan lete — wo to real hai?" → <b>A:</b> Prod output wahi hai jo FAIL hua tha ya suspicious tha — use expected banana = regression ko spec banana. Human review hi wo step hai jahan 'kya hona CHAHIYE tha' decide hota hai; isliye reject hua row bhi KEPT rehta hai — evidence hai, noise nahi.</p>
+  <p class="xq"><b class="tag">✕Q</b> "A/B compare me 12 cases pe 25% drop dikha — ship ya rollback?" → <b>A:</b> Pehle paired bootstrap CI dekho — humare live drill me 25%-drop-on-12 honestly BORDERLINE nikla (CI ne 0 touch kiya). Chhote sample pe point estimate jhooth bolta hai; INSUFFICIENT bolna fake verdict se sasta hai. Movers ko naam se dekho, phir decide.</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>evalops/src/evalops/mining.py</code> + <code>stats.py</code> (paired bootstrap) + <code>action.yml</code> (fail-closed even misconfigured); report UI: <code>evalops report</code> (har string escaped — mined inputs hostile ho sakte hain).</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">8.</span>Document intelligence — evidence lie-detector + review-loop-as-product (P-V)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Doc-AI me extractor 10% design hai; 90% CUSTODY hai. Har extracted field = <code>{value, evidence, confidence}</code> — aur evidence ka matlab hai <b>document ka VERBATIM substring</b>, jo CODE verify karta hai: fake quote (model ne apna evidence gadh liya) → quote DROP + confidence cap 0.5 + flag; <b>missing evidence kabhi punish nahi hota</b> — warna model seekh jaata hai 'hamesha kuch-na-kuch quote karo' (ulta incentive). Routing per-FIELD hai: golden-PROVEN confidence floors + rule-validators jo RECOMPUTE karte hain (totals ka sum code khud jodta hai) → fail hue fields NAAM ke saath ek review queue me. Correction do kaam karta hai: field fix + candidate golden mine. Confidence calibrated probability NAHI hai — floors apne corpus pe prove hote hain, assume nahi.</p>
+  <div class="dia"><svg viewBox="0 0 840 130" role="img" aria-label="doc intel flow">
+    <rect class="box" x="10" y="45" width="120" height="40" rx="7"/><text x="70" y="70" text-anchor="middle">parse ladder</text>
+    <rect class="box" x="170" y="45" width="150" height="40" rx="7"/><text x="245" y="64" text-anchor="middle">LLM proposes</text><text class="lbl" x="245" y="79" text-anchor="middle">value+evidence+conf</text>
+    <rect class="box warn" x="360" y="45" width="180" height="40" rx="7"/><text x="450" y="64" text-anchor="middle">CODE verifies evidence</text><text class="lbl" x="450" y="79" text-anchor="middle">verbatim? in-doc?</text>
+    <rect class="box warn" x="580" y="10" width="190" height="36" rx="7"/><text x="675" y="33" text-anchor="middle">router: floors + rules</text>
+    <rect class="box" x="580" y="84" width="190" height="36" rx="7"/><text x="675" y="107" text-anchor="middle">review queue (per-field)</text>
+    <path class="arrow" d="M130 65 H165"/><path class="arrow" d="M320 65 H355"/>
+    <path class="arrow" d="M540 55 L575 32"/><path class="arrow" d="M540 75 L575 98"/>
+    <text class="lbl" x="420" y="124" text-anchor="middle">correction → field fix + candidate golden (mining loop)</text>
+  </svg></div>
+<pre><code># extract.py — model proposes, code decides (one door)
+if field.evidence is not None and field.evidence not in doc_text:
+    field = field.model_copy(update={
+        "evidence": None,                      # fake quote NEVER ships as real
+        "confidence": min(field.confidence, 0.5),
+        "flags": [*field.flags, "fabricated_evidence"]})
+# missing evidence → log only; absence ko punish karna = always-quote incentive</code></pre>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Parse route RECORDED hota hai (text-layer / OCR-seam / VLM) — 'kis raste se padha' post-mortem ka pehla sawaal hai. Scan with no text layer = NAMED failure state, silent empty extraction kabhi nahi. Aur floor change bina golden change ke = CI block — thresholds apne corpus pe PROVE hote hain."</p>
+  <p class="xq"><b class="tag">✕Q</b> "Confidence 0.95 hai to review kyun bheja?" → <b>A:</b> Self-reported confidence untrusted input hai, calibrated probability nahi. Flag number ko BEAT karta hai: fabricated_evidence wala field 0.95 pe bhi queue me jaata hai. Floors bhi golden-proven hain — 'lagta hai 0.8 theek hai' design nahi hai.</p>
+  <p class="xq"><b class="tag">✕Q</b> "PDF seedha multimodal model ko kyun nahi de dete?" → <b>A:</b> 95% cases me chal jaayega — par jo 5% galat hua uska koi ADDRESS nahi hai: na parse route, na evidence span, na replay lever. Custody ladder (checksum ingest, raw-blob replay, recorded route, verbatim evidence) wahi 5% ke liye hai — aur customer wahi khareed raha hai.</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>doc-intel/</code> — <code>extract.py</code> (lie-detector), <code>router.py</code>, <code>review.py</code>; goldens: <code>doc-intel/eval/evalops/</code>; <code>HLD.md</code> H28, <code>FDE.md</code> S18.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">9.</span>Context engineering — window ek finite resource hai (context rot + clearing)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> <b>Context rot:</b> window bharta hai to recall degrade hota hai — model beech ka content "bhool" jaata hai, aur har purana 20k-char tool result naye reasoning se tokens cheen leta hai. Anthropic ka ladder (3 rung): (1) <b>tool-result clearing</b> — sirf NEWEST observation full rakho, purane → chhota excerpt + honest marker, (2) <b>compaction</b> — evicted history ka summary (humara rolling chat summary, data-framed kyunki purani user lines injection carry kar sakti hain), (3) <b>memory</b> — retrieval-over-history. Humara walk-183 rung-1: <b>prompt VIEW only</b> — trail tables me har byte zinda rehta hai (resume/replay contract untouched), marker khud contract hai: "full text persisted in the trail at step K" — model ko pata hai kahan hai, wo guess nahi karta.</p>
+<pre><code># executor.py — _trail_text: newest full, old = excerpt + marker
+keep_full = set(executed[-RECENT_FULL_OBSERVATIONS:])      # = 1
+if s.id not in keep_full and len(obs) &gt; CLEARED_OBS_EXCERPT:
+    obs = obs[:400] + f" ... [observation cleared from prompt: "
+          f"{total} chars total; full text persisted in the trail at step {i}]"
+# storage untouched — ek hi test dono pin karta hai: prompt chhota, trail poora</code></pre>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Main context window ko cache ki tarah treat karta hoon, disk ki tarah nahi — truth DB ke trail me hai, window me sirf working set. Isliye clearing prompt-view change hai, storage change nahi: crash-resume aur replay bilkul waise hi chalte hain."</p>
+  <p class="xq"><b class="tag">✕Q</b> "1M-token windows aa gaye — ye sab obsolete nahi?" → <b>A:</b> Nahi — badi window sloppiness ko SASTA banati hai, free nahi: cost per-token hai, rot measured hai, aur attention budget finite. Badi window ladder ke triggers ko door karti hai, ladder ko delete nahi karti.</p>
+  <p class="xq"><b class="tag">✕Q</b> "Excerpt me zaroori detail cut gayi to?" → <b>A:</b> Marker model ko batata hai ki poora text trail me step K pe hai — aur agent ka apna <code>note</code> field running summary hai (jo zaroori tha wo note me aa chuka). Worst case agla step us source ko dubara fetch kar sakta hai — bounded cost, silent loss nahi.</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>deep-research/src/deep_research/executor.py::_trail_text</code>; chat ka rung-2: <code>chat_service</code> rolling summary (walk 135); <code>GENAI.md</code> context-engineering card.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">10.</span>Injection defense — data-framing + tool poisoning ka structural jawab</h3>
   <p class="ez"><b class="tag">EASY WAY</b> Untrusted text (web page, user doc, tool result) prompt me jaayega hi — sawaal ye hai ki wo INSTRUCTIONS ban sakta hai ya nahi. Data-framing: untrusted bytes ko labeled frame me daalo, aur <b>embedded closing-marker neutralize karo</b> — hostile page jo HAMARA closing tag carry karta hai apna frame khatam nahi kar sakta. Tool poisoning (OWASP-named) ka doosra aadha: tool DESCRIPTIONS kabhi backend se mat lo — static, code-reviewed strings. Aur ye probabilistic nahi, structural defense hai: filter "shayad" pakadta hai, frame "kabhi escape nahi" deta hai.</p>
 <pre><code># framing.py — har backend/web byte isse guzarta hai
 def frame_untrusted(content: str, label: str) -&gt; str:
@@ -255,10 +317,10 @@ def frame_untrusted(content: str, label: str) -&gt; str:
 
 <!-- ============================================================ SECTION 2 -->
 <h2 class="level" id="s2"><span class="chip" style="background:var(--s2)">SECTION 2</span> HLD — system design ke load-bearing ladders</h2>
-<p class="levelsub">Har ladder me rungs TRIGGER se pull hote hain, diagram se push nahi. Deep walkthroughs <code>HLD.md</code> H1–H27.</p>
+<p class="levelsub">Har ladder me rungs TRIGGER se pull hote hain, diagram se push nahi. Deep walkthroughs <code>HLD.md</code> H1–H28.</p>
 
 <div class="card">
-  <h3><span class="qno">8.</span>0 → 1M users — the growth ladder (H22)</h3>
+  <h3><span class="qno">11.</span>0 → 1M users — the growth ladder (H22)</h3>
   <p class="ez"><b class="tag">EASY WAY</b> Scale story ek ladder hai jisme <b>har rung ka ek measured TRIGGER aur ek operational COST hai</b>. Senior beat #1: rungs symptom se pull hote hain. Senior beat #2: jo cheezein retrofit NAHI ho sakti — idempotency, state machines, correlation IDs — wo rung-1 decisions hain; correctness scale ka intezaar nahi karti.</p>
   <table>
     <tr><th>Rung</th><th>Trigger (symptom)</th><th>Cost (ab kya operate karna hai)</th></tr>
@@ -277,7 +339,7 @@ def frame_untrusted(content: str, label: str) -&gt; str:
 </div>
 
 <div class="card">
-  <h3><span class="qno">9.</span>Admission control — paanch limiters, ek framework (H16)</h3>
+  <h3><span class="qno">12.</span>Admission control — paanch limiters, ek framework (H16)</h3>
   <p class="ez"><b class="tag">EASY WAY</b> "Rate limiter laga do" ek limiter nahi hota — humne PAANCH alag shipped kiye kyunki threat alag, identity alag, fail-posture alag: (1) <b>load shed</b> (in-flight cap — process survival, anonymous), (2) <b>per-client bucket</b> (scalper ka loop, fail-OPEN), (3) <b>upstream-quota mirror</b> (Gemini 5rpm ka sliding window — unka hard limit, fail-CLOSED), (4) <b>queue valve</b> (429 at intake, zero rows), (5) <b>waiting room</b> (honest crowd ko SEQUENCE karo, ration nahi). Order cost se: sasta check pehle.</p>
   <div class="dia"><svg viewBox="0 0 840 100" role="img" aria-label="admission ladder">
     <rect class="box" x="10" y="30" width="118" height="40" rx="7"/><text x="69" y="50" text-anchor="middle">shed</text><text class="lbl" x="69" y="64" text-anchor="middle">process</text>
@@ -301,7 +363,7 @@ return {0, math.ceil((1 - tokens) / rate)}   -- exact Retry-After</code></pre>
 </div>
 
 <div class="card">
-  <h3><span class="qno">10.</span>Idempotent payments — duplicate ke paanch janm-sthan (H20)</h3>
+  <h3><span class="qno">13.</span>Idempotent payments — duplicate ke paanch janm-sthan (H20)</h3>
   <p class="ez"><b class="tag">EASY WAY</b> "Never double-charge" ek feature nahi, PAANCH alag boundaries ka discipline hai — har boundary pe duplicate ka apna janm hota hai aur apna rung chahiye. Spine: <b>har duplicating boundary ka key wahi party mint karti hai jo jaanti hai ki do messages ek hi attempt hain</b>.</p>
   <table>
     <tr><th>Duplicate kahan janma</th><th>Rung (shipped)</th></tr>
@@ -325,7 +387,7 @@ if (isTerminal()) { throw new IllegalStateTransitionException(...); }</code></pr
 </div>
 
 <div class="card">
-  <h3><span class="qno">11.</span>LLM monitoring — the five-layer pyramid (H25)</h3>
+  <h3><span class="qno">14.</span>LLM monitoring — the five-layer pyramid (H25)</h3>
   <p class="ez"><b class="tag">EASY WAY</b> ML system ki "monitoring" ek metric nahi, pyramid hai — neeche se upar cost badhta hai, isliye neeche wali layers ALWAYS-ON hain aur upar wali sampled/priced: (1) <b>telemetry</b> — har wire attempt ek row (tokens, outcome), (2) <b>versions</b> — (model, prompt_sha) har output pe stamped = bisect pair, (3) <b>drift</b> — output PSI + input embedding-centroid z-score, zero labels zero quota, (4) <b>shadow</b> — candidate model same input pe chupke se, agreement rate = flip ka input, (5) <b>judges</b> — priced, sampled, calibrated. Diagnosis pair: input-major + output-stable = data badla; output-major + input-stable = model badla.</p>
   <div class="dia"><svg viewBox="0 0 840 150" role="img" aria-label="monitoring pyramid">
     <rect class="box" x="130" y="112" width="580" height="30" rx="6"/><text x="420" y="131" text-anchor="middle">1 · telemetry — har call ek row (free, always-on)</text>
@@ -345,10 +407,10 @@ psi = sum((cur[c] - base[c]) * log(cur[c] / base[c]) for c in cats)
 
 <!-- ============================================================ SECTION 3 -->
 <h2 class="level" id="s3"><span class="chip" style="background:var(--s3)">SECTION 3</span> LLD — machine-coding ke load-bearing cards</h2>
-<p class="levelsub">Deep cards <code>LLD.md</code> 1–24; yahan woh chaar jo har interview me kahin na kahin aate hain.</p>
+<p class="levelsub">Deep cards <code>LLD.md</code> 1–25; yahan woh chaar jo har interview me kahin na kahin aate hain.</p>
 
 <div class="card">
-  <h3><span class="qno">12.</span>Rate limiter design — 4 algorithms, aur "humne DO kyun shipped kiye"</h3>
+  <h3><span class="qno">15.</span>Rate limiter design — 4 algorithms, aur "humne DO kyun shipped kiye"</h3>
   <p class="ez"><b class="tag">EASY WAY</b> Chaar classics: <b>fixed window</b> (sasta, boundary-burst bug: 59s pe 10 + 61s pe 10), <b>sliding window</b> (accurate, per-key memory), <b>token bucket</b> (burst allowed + sustained cap — API-shaped), <b>leaky bucket</b> (constant outflow — traffic shaping). Senior beat humara "why two": sliding window Gemini ke HARD external quota ko mirror karta hai; token bucket agent ke honest-burst ko. Concurrency: Lock + monotonic clock (wall clock NTP se peeche bhaag sakta hai); distributed: Redis + Lua (ek atomic script, ek clock = Redis TIME).</p>
 <pre><code># bucket.py — lazy refill: koi background thread NAHI
 def try_take(self, key_id):
@@ -366,7 +428,7 @@ def try_take(self, key_id):
 </div>
 
 <div class="card">
-  <h3><span class="qno">13.</span>State machines — 5-rung enforcement ladder</h3>
+  <h3><span class="qno">16.</span>State machines — 5-rung enforcement ladder</h3>
   <p class="ez"><b class="tag">EASY WAY</b> State machine ka design uska DIAGRAM nahi, uska ENFORCEMENT hai: (1) named transition methods, setters kabhi nahi (<code>markCaptured()</code>, not <code>setStatus</code>), (2) illegal transition THROWS — actionable message ke saath, (3) terminal states sticky, (4) DB CHECK constraint — code bypass bhi DB pe marta hai, (5) concurrency ke liye CAS — claim = ek UPDATE jiska WHERE legal source states list karta hai. Aur guard ORDER law hai: money-moved check terminal-check se PEHLE (warna actionable hint unreachable dead code).</p>
 <pre><code>-- worker.py claim — status column HI lock hai (rung 5)
 UPDATE ingest_jobs SET status = 'PROCESSING', started_at = :now
@@ -379,7 +441,7 @@ UPDATE ingest_jobs SET status = 'PROCESSING', started_at = :now
 </div>
 
 <div class="card">
-  <h3><span class="qno">14.</span>Idempotent consumer — at-least-once duniya ka 4-rung jawab</h3>
+  <h3><span class="qno">17.</span>Idempotent consumer — at-least-once duniya ka 4-rung jawab</h3>
   <p class="ez"><b class="tag">EASY WAY</b> Har serious queue at-least-once hai — "exactly-once delivery" marketing hai, <b>exactly-once EFFECT engineering hai</b>. Ladder: (1) natural no-op (state machine re-apply kuch nahi karta), (2) SELECT-then-insert + unique-constraint race-catch (fast path + slow race dono), (3) status-column CAS claim, (4) dedicated event-id ledger (PK = event_id) — redelivery ko contradiction se ALAG karna ho tab. Producer side ka jodidar: outbox + SKIP LOCKED claim (replicas disjoint rows drain karte hain).</p>
 <pre><code>// OutboxRepository — replica-safe claim (Hibernate: SKIP LOCKED)
 @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -394,7 +456,7 @@ List&lt;OutboxEvent&gt; claimUnpublished(Pageable page);
 </div>
 
 <div class="card">
-  <h3><span class="qno">15.</span>Webhook receiver — 5 rules (aur sender-side twin)</h3>
+  <h3><span class="qno">18.</span>Webhook receiver — 5 rules (aur sender-side twin)</h3>
   <p class="ez"><b class="tag">EASY WAY</b> Receiver ke paanch rules: (1) <b>RAW body pe verify</b>, parse se pehle (parse-then-verify = attacker tumhara parser chala raha hai unauthenticated), (2) missing/stale/forged sab = uniform 401 (oracle mat do), (3) <b>generously ACK karo</b> — authentic-but-malformed/unknown-type = 200 + log, kyunki gateway non-2xx ko hamesha redeliver karta rahega, (4) core idempotent + contradictions logged (force-apply kabhi nahi), (5) unknown-ref tumhare apne commit se RACE kar sakta hai — use retryable chhodo, record mat karo.</p>
 <pre><code>// WebhookSignatureVerifier — Stripe scheme, constant-time, replay window
 String payload = timestamp + "." + rawBody;
@@ -410,10 +472,10 @@ return MessageDigest.isEqual(expected, provided);         // constant-time</code
 
 <!-- ============================================================ SECTION 4 -->
 <h2 class="level" id="s4"><span class="chip" style="background:var(--s4)">SECTION 4</span> FDE — customer ke kamre wali skills</h2>
-<p class="levelsub">Forward Deployed Engineer = code + delivery + trust. Scenarios <code>FDE.md</code> S1–S17.</p>
+<p class="levelsub">Forward Deployed Engineer = code + delivery + trust. Scenarios <code>FDE.md</code> S1–S18.</p>
 
 <div class="card">
-  <h3><span class="qno">16.</span>The embed family — saat leave-behind artifacts</h3>
+  <h3><span class="qno">19.</span>The embed family — saat leave-behind artifacts</h3>
   <p class="ez"><b class="tag">EASY WAY</b> Embed ki value code nahi, ARTIFACTS hain — jo tumhare jaane ke baad bhi kaam karte rahein. Saat ki family, har ek customer ke ek sawaal ka jawab: <b>DEMO</b> (bech ke dikhao — ≤4 LLM calls, failure bhi feature ki tarah demo hota hai), <b>RUNBOOK</b> (3am pe kya karein — har check ek shipped endpoint), <b>COST model</b> (kya lagega — har variable measured), <b>RUNSHEET</b> (go-live checklist, cheapest-first, gates ke saath), <b>SLO</b> (kya sign karte ho — refusals availability me nahi), <b>SECURITY</b> (questionnaire answers jo TESTS cite karte hain), <b>PILOT</b> (renewal report — week-1 baseline unrecoverable hota hai, day-1 pakdo). Refresh discipline: naya ops surface jis walk shipa, usi walk runbook me — stale leave-behind worse than none.</p>
   <table>
     <tr><th>Artifact</th><th>Customer ka sawaal</th><th>Repo file</th></tr>
@@ -432,7 +494,7 @@ return MessageDigest.isEqual(expected, provided);         // constant-time</code
 </div>
 
 <div class="card">
-  <h3><span class="qno">17.</span>Dirty data — the ladder of custody (S2)</h3>
+  <h3><span class="qno">20.</span>Dirty data — the ladder of custody (S2)</h3>
   <p class="ez"><b class="tag">EASY WAY</b> Customer ka data demo se 10× ganda hoga — sawaal "accuracy giregi?" nahi, <b>"rows kahan JAYENGI?"</b> hai. Custody ladder: (1) refuse-at-the-door (normalize + caps — oversized/garbage 422, zero spend), (2) PII mask SAB se pehle (LLM/embedding/cache/logs sab redacted dekhte hain), (3) <b>202 = committed row</b> (message hint hai, job row truth hai), (4) failure ek STATE hai (FAILED budget ke andar, DEAD parked + visible + reasoned), (5) un-park lever (<code>/jobs/{id}/retry</code> — DB surgery ke bina recovery). Closing line: <b>"lost is not a state this pipeline has."</b></p>
   <div class="dia"><svg viewBox="0 0 840 100" role="img" aria-label="custody ladder">
     <rect class="box" x="10" y="30" width="130" height="40" rx="7"/><text x="75" y="50" text-anchor="middle">door: 422</text><text class="lbl" x="75" y="64" text-anchor="middle">zero spend</text>
@@ -454,7 +516,7 @@ redacted, kinds = redact_pii(cleaned)       # LLM/embedding/cache/logs — sab y
 </div>
 
 <div class="card">
-  <h3><span class="qno">18.</span>Safe model rollout — the ladder (S14) + residency swap (S10)</h3>
+  <h3><span class="qno">21.</span>Safe model rollout — the ladder (S14) + residency swap (S10)</h3>
   <p class="ez"><b class="tag">EASY WAY</b> "Model upgrade kar do" ka safe path: (1) <b>offline eval</b> goldens pe, (2) <b>shadow</b> — candidate same traffic chupke se, agreement rate + confidence delta FREE me, user zero-affected by construction, (3) disagreements ko judge/human se grade karo, (4) <b>env flip</b> (router seam = config change), (5) rollback = wahi flip ulta. Residency twin (S10): "no data leaves our network" = router seam se unka vLLM endpoint — par eval re-run NON-NEGOTIABLE: accuracy-vs-residency UNKA trade hai, numbers ke saath.</p>
 <pre><code># shadow.py — sampling deterministic, response byte-identical (test-pinned)
 if stable_hash(narration) % 100 &lt; SHADOW_SAMPLE_PCT:
@@ -495,6 +557,9 @@ if stable_hash(narration) % 100 &lt; SHADOW_SAMPLE_PCT:
     <tr><td>"Just use LangGraph?"</td><td>Loop easy part hai. Duplicate resume, unbudgeted spend, cross-agent injection, fabricated citations — sab loop ke BAHAR, storage/verification layers me jo tumhe hi design karne hain.</td></tr>
     <tr><td>Null vs 0.0 vs "unknown" string?</td><td>None = unjudgeable, 0.0 = judged-zero, sentinel string = fake entity minting (GROUP BY me ghost payee). Teeno alag hain; fake-stable sabse mehengi lie hai.</td></tr>
     <tr><td>Flash sale me sabse pehle kya girta hai?</td><td>Thread pool → DB pool → double-firing schedulers → Redis degrade. Isi order me guards: shed cap, bucket, leased ticks, fail-open cache.</td></tr>
+    <tr><td>Scanned PDF aaya, text layer hi nahi?</td><td>NAMED failure state (NoTextLayer → PARSE_FAILED), kabhi silent empty extraction nahi. OCR seam designed-and-named hai, built nahi — honesty ledger me likha hai, trigger ke saath.</td></tr>
+    <tr><td>Model ne evidence quote diya jo doc me hai hi nahi?</td><td>Fabricated evidence: quote DROP + confidence cap + flag — code decides, model proposes. Missing quote kabhi punish nahi hota, warna always-quote ka ulta incentive banta hai.</td></tr>
+    <tr><td>Agent 30 steps ke baad behak kyun jaata hai?</td><td>Context rot — purane tool results naye reasoning ka attention kha jaate hain. Fix: tool-result clearing (newest full, old = excerpt + trail-pointer marker), compaction, memory — truth trail me, window me working set.</td></tr>
     <tr><td>Interview me project intro — 60 second?</td><td>"Maine 5-project GenAI platform banaya — narration enrichment (556 tests), multi-agent research worker, MCP gateway, EvalOps eval platform, sab apne CI me evals se gated. Differentiator: har guarantee code me hai, prompt me nahi — earned citations, CAS budgets, structural human gates — aur har project cold-runnable hai ek runsheet se."</td></tr>
   </table>
 </div>
