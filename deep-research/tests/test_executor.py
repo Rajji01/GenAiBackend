@@ -266,3 +266,57 @@ def test_exploding_llm_finishes_task(engine):
         assert result["status"] == "finalizing"
         step = session.execute(select(AgentStep)).scalar_one()
         assert json.loads(step.action_json)["action"] == "finish_task"
+
+
+# ------------------------------------------------- tool-result clearing (w183)
+
+def _mem_step(i: int, obs: str | None) -> "AgentStep":
+    from deep_research.db import AgentStep
+    return AgentStep(id=i, task_id=1, step_index=i, action_json='{"action":"x"}',
+                     observation_json=obs)
+
+
+def test_trail_clears_old_observations_keeps_newest_full():
+    from deep_research.executor import CLEARED_OBS_EXCERPT, _trail_text
+
+    big_old = "A" * (CLEARED_OBS_EXCERPT + 5000)
+    big_new = "B" * (CLEARED_OBS_EXCERPT + 5000)
+    text = _trail_text([_mem_step(1, big_old), _mem_step(2, big_new)])
+    # the old giant is excerpted with an honest marker naming where the full text lives
+    assert "observation cleared from prompt" in text
+    assert f"{len(big_old)} chars total" in text and "step 1" in text
+    assert big_old not in text
+    # the NEWEST executed observation rides full — the next decision hinges on it
+    assert big_new in text
+
+
+def test_trail_clearing_is_prompt_view_only_storage_untouched(engine):
+    """Clearing must never reach the trail tables - trail-is-memory is the
+    resume/replay contract, and a cleared DB row would silently break it."""
+    from deep_research.db import AgentStep as Step
+    from deep_research.executor import CLEARED_OBS_EXCERPT, _trail_text
+
+    big = "C" * (CLEARED_OBS_EXCERPT + 1000)
+    with Session(engine) as s:
+        from deep_research.db import PlanTaskRow, ResearchRun
+        run = ResearchRun(question="q", llm_call_budget=3, fetch_budget=3)
+        s.add(run); s.flush()
+        task = PlanTaskRow(run_id=run.id, task_index=0, role="searcher", brief="b", step_budget=3)
+        s.add(task); s.flush()
+        s.add(Step(task_id=task.id, step_index=0, action_json="{}", observation_json=big))
+        s.add(Step(task_id=task.id, step_index=1, action_json="{}", observation_json="tiny"))
+        s.commit()
+        steps = s.execute(select(Step).order_by(Step.step_index)).scalars().all()
+        rendered = _trail_text(steps)
+        assert big not in rendered  # cleared from the prompt...
+        stored = s.execute(select(Step.observation_json).where(Step.step_index == 0)).scalar_one()
+        assert stored == big        # ...but every byte still in the trail
+
+
+def test_trail_short_and_unexecuted_observations_untouched():
+    from deep_research.executor import _trail_text
+
+    text = _trail_text([_mem_step(1, "short finding"), _mem_step(2, None)])
+    assert "short finding" in text
+    assert "(not executed yet)" in text
+    assert "observation cleared" not in text

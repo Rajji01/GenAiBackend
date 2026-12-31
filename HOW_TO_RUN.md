@@ -32,7 +32,7 @@ cd narration-enrichment && uv run pytest -q && cd ../evalops && uv run pytest -q
   && cd ../deep-research && uv run pytest -q && cd ../lead-enrichment && uv run pytest -q \
   && cd ../mcp-hub && uv run pytest -q && cd ../doc-intel && uv run pytest -q
 ```
-Expected: **556 + 60 + 74 + 32 + 36 + 63 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
+Expected: **556 + 60 + 77 + 32 + 36 + 63 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
 
 ---
 
@@ -99,7 +99,7 @@ Notes: `RESEARCH_LAB.html` (indigo). Design: `P-II_DESIGN.md`.
 
 ```bash
 cd deep-research
-uv sync && uv run pytest -q        # 🟢 74 passed, zero network
+uv sync && uv run pytest -q        # 🟢 77 passed, zero network
 uv run research check-providers    # 🟢 FREE live drill (search+fetch, no LLM) → "PROVIDERS GREEN"
 uv run research list               # 🟢 recent runs
 uv run research show 1             # 🟢 poora trail + sources + cited report (crash markers dikhte hain)
@@ -237,7 +237,7 @@ rarely touched. `cd backend && ./mvnw test`.
 | `ci-narration.yml` | `narration-enrichment/**` | uv sync --locked + 556 tests + 3× EvalOps gates (ek `action.yml` ke through) |
 | `ci-ticketing.yml` | `ticketing-platform/**` | payment 41 + notification 5 + booking subset 16 + test-compile |
 | `ci-evalops.yml` | `evalops/**` | 60 tests + self-gate + report artifact + `uv build` |
-| `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 74 tests + 2 EvalOps gates (customer #2) |
+| `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 77 tests + 2 EvalOps gates (customer #2) |
 | `ci-mcp-hub.yml` | `mcp-hub/**` + `evalops/**` | locked sync + 36 tests + 2 EvalOps gates (customer #3) |
 | `ci-doc-intel.yml` | `doc-intel/**` + `evalops/**` | locked sync + 63 tests + 2 EvalOps gates (customer #4) |
 | `ci-lead-enrichment.yml` | `lead-enrichment/**` | locked sync + 32 tests |

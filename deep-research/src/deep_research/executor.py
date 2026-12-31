@@ -107,12 +107,34 @@ def parse_step(raw: str) -> StepAction:
         return StepAction()
 
 
+# Tool-result clearing (Anthropic context-engineering, structural edition):
+# context is a finite resource and recall degrades as it fills ("context rot").
+# Only the NEWEST executed observation rides into the prompt in full — that is
+# the one the next decision actually hinges on. Older observations are cleared
+# down to a head excerpt + an honest marker. This is a PROMPT VIEW only: the
+# trail tables keep every byte (trail-is-memory is untouched — clearing what
+# the model re-reads, never what the system remembers). The model's own `note`
+# field ("findings so far") is the running summary that carries insight forward.
+RECENT_FULL_OBSERVATIONS = 1
+CLEARED_OBS_EXCERPT = 400
+
+
 def _trail_text(steps: list[AgentStep]) -> str:
     if not steps:
         return "(no steps yet)"
+    executed = [s.id for s in steps if s.observation_json is not None]
+    keep_full = set(executed[-RECENT_FULL_OBSERVATIONS:]) if executed else set()
     lines = []
     for s in steps:
-        obs = s.observation_json if s.observation_json is not None else "(not executed yet)"
+        obs = s.observation_json
+        if obs is None:
+            obs = "(not executed yet)"
+        elif s.id not in keep_full and len(obs) > CLEARED_OBS_EXCERPT:
+            obs = (
+                obs[:CLEARED_OBS_EXCERPT]
+                + f" ... [observation cleared from prompt: {len(obs)} chars total; "
+                f"full text persisted in the trail at step {s.step_index}]"
+            )
         lines.append(f"step {s.step_index}: action={s.action_json} observation={obs}")
     return "\n".join(lines)
 

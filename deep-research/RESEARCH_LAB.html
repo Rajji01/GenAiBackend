@@ -59,8 +59,30 @@
   <a href="#walk-159">W159 · Critic + EvalOps</a>
   <a href="#walk-160">W160 · CLI end-to-end 🏁</a>
   <a href="#walk-179">W179 · RUNBOOK</a>
+  <a href="#walk-183">W183 · Tool-result clearing</a>
 </nav>
 <main>
+
+<article id="walk-183">
+  <h2>Walk 183 — tool-result clearing: context rot ka structural jawab (77/77) <span class="tag">CODE</span> <span class="tag ok">GOAL P-II</span></h2>
+  <p><b>Kya banaya:</b> executor ka rebuilt prompt har step ka POORA observation carry karta
+  tha — 6 steps × 20k chars = Anthropic jise "context rot" kehta hai (jitna context bharta
+  hai, recall utna girta hai; "context is a finite resource"). Fix = unka <b>tool-result
+  clearing</b> rung, structural edition: <b>sirf NEWEST executed observation full jata hai</b>
+  (agla decision usi pe tikta hai), purane observations 400-char head excerpt + honest marker
+  (<code>[observation cleared from prompt: N chars total; full text persisted in the trail at
+  step K]</code>). Model ka apna <code>note</code> field ("findings so far") running summary
+  ka kaam pehle se karta hai — compaction ka cheapest rung free me mila.</p>
+  <table>
+    <tr><th>Design line</th><th>Kyun</th></tr>
+    <tr><td><b>Prompt view, storage nahi</b></td><td>Trail-is-memory resume/replay ka contract hai — DB me har byte rehta hai, test ne clearing-ke-baad stored row full prove kiya</td></tr>
+    <tr><td>Marker me char-count + step number</td><td>Model ko pata hai kya chhoota aur kahan hai — silent truncation nahi, honest clearing hai</td></tr>
+    <tr><td>Short/unexecuted untouched</td><td>Clearing sirf jahan payoff hai; "(not executed yet)" crash marker as-is</td></tr>
+  </table>
+  <p><b>Interview Qs:</b> (1) "Context rot" kya hai aur agent loop me kahan paida hota hai?
+  (2) Clearing prompt-view me kyun, storage me kyun nahi? (3) Compaction vs tool-result
+  clearing vs memory-tool — teeno rungs me se yahan sirf ek kyun bana?</p>
+</article>
 
 <article id="walk-179">
   <h2>Walk 179 — RUNBOOK.md: the 3am one-pager (DoD item-5 gap closed) <span class="tag">DOCS</span> <span class="tag ok">GOAL P-II</span></h2>

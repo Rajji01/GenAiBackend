@@ -11,7 +11,7 @@
 
 ## Status
 
-**CODE-SIDE COMPLETE 🏁** — P0–P7 shipped (walks 151–160), **74/74 tests zero-network,
+**CODE-SIDE COMPLETE 🏁** — P0–P7 shipped (walks 151–160), **77/77 tests zero-network,
 zero keys**; EvalOps customer #2 (2 fail-closed gates in CI); live drill
 `check-providers` → PROVIDERS GREEN. On-call page: **`RUNBOOK.md`** (walk 179 — every
 check is a shipped command). [Rajat]'s leg: first live `ask` with GEMINI_API_KEY.
@@ -21,7 +21,7 @@ check is a shipped command). [Rajat]'s leg: first live `ask` with GEMINI_API_KEY
 ```bash
 cd deep-research
 uv sync
-uv run pytest -q                   # 74 passed, zero network
+uv run pytest -q                   # 77 passed, zero network
 uv run research check-providers    # FREE live drill -> PROVIDERS GREEN
 ```
 
@@ -116,12 +116,20 @@ uv run research check-providers    # FREE live drill -> PROVIDERS GREEN
   impossible), break-glass takeover (`resume --steal` = the operator lever, no time-lease by
   design), plus the "will NOT do" ghost-hunting killer. README status block un-staled same
   walk (was frozen at P3/35 tests).
+- **Walk 183 (2026-12-31)** — **tool-result clearing** (Anthropic context-engineering,
+  structural edition; 77/77, 3 new first-run). The rebuilt executor prompt carried every
+  step's FULL observation — 6 × 20k chars = the "context rot" surface (recall degrades as
+  the window fills). Now only the newest executed observation rides full; older ones are
+  cleared to a 400-char excerpt + an honest marker naming total size and where the full
+  text lives. **Prompt view only** — the trail tables keep every byte (test-pinned:
+  cleared-from-prompt + stored-in-full in the same assertion), so resume/replay semantics
+  are untouched. The agent's own `note` field remains the running summary.
 
 ## Run it
 
 ```bash
 cd deep-research
-uv sync && uv run pytest -q        # 74 passed, zero network
+uv sync && uv run pytest -q        # 77 passed, zero network
 uv run research check-providers    # FREE live drill -> PROVIDERS GREEN
 uv run research ask "why did the 2024 CrowdStrike outage spread so fast?"   # needs GEMINI_API_KEY
 uv run research list               # FREE
