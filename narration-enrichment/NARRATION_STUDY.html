@@ -2649,6 +2649,42 @@
     not-claim: capacity (wo prod hardware + workers + real data volume maangta hai — named, not faked).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w200">
+    <h3>§3-14 · W200 — LLM listwise reranker (precision rung, ships OFF)</h3>
+    <span class="iq-anchor">files: <code>reranker.py</code>, <code>rag._maybe_rerank</code>, <code>eval/run_eval_retrieval.py --rerank</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Bi-encoder vs reranker</span>
+    <p class="iq-question"><strong>Q1.</strong> Dense retrieval hote hue reranker stage kyu — kya structural
+    cheez hai jo bi-encoder dekh hi nahi sakta? Aur yahan cross-encoder ke bajaye listwise-LLM kyu?</p>
+    <p class="iq-hint">Hint: bi-encoder query aur har doc ko ALAG-ALAG embed karke compare karta hai — "ye
+    teeno mile ke kya kahani bante hain / kaunsa actually jawab deta hai" wo query+candidates ko SAATH padhne
+    par hi dikhta hai. Cross-encoder = doosra hosted model jo free-tier ke paas nahi; ek listwise LLM call =
+    available honest rung (k pointwise calls se sasta).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · Earned ranking</span>
+    <p class="iq-question"><strong>Q2.</strong> Model ranked_ids me [2, 999, 2, 1] lautata hai jab candidates
+    {1,2,3} the — code kya final order banata hai aur har decision ka kyu?</p>
+    <p class="iq-hint">Hint: [2, 1, 3] — 999 invented (drop + divergence log, phantom-quote lie-detector ki
+    ranking edition), duplicate 2 collapse (first wins), bhoola hua 3 ORIGINAL order me append — reranker
+    reorder kar sakta hai, candidate LOSE karna uske contract me hi nahi.</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the prod pass that changed the code</span>
+    <p class="iq-question"><strong>Q3.</strong> Recall@k gate PASS bhi ho jaye to flip se pehle kaunse DO prod
+    costs weigh karne hain jo eval nahi dikhata? Aur is walk me breaker-gating pehle draft me kyu missing
+    thi — wo kis class ka bug hai?</p>
+    <p class="iq-hint">Hint: (1) latency — har retrieval pe ek LLM round-trip (asli rerankers &lt;100ms isi
+    liye); (2) outage coupling — same provider, to breaker-gate dono taraf (allow() pehle = open pe zero
+    spend; outcome breaker ko feed). Missing gating = "nicety becomes outage amplifier" class — walk-51 ne
+    _rewrite_query me yahi band kiya tha; request-path ka HAR priced call breaker se guzre, chahe wo optional
+    ho. Architect lens: feature ka happy path nahi, uska 3am behavior design hota hai.</p>
+  </div>
+
   <div class="iq-day-header" id="iq-walk-w195">
     <h3>§3-14 · W195 — GET /ui: the thin console</h3>
     <span class="iq-anchor">files: <code>ui.html</code>, <code>main.py</code> /ui route, <code>tests/test_api.py</code> UI test</span>

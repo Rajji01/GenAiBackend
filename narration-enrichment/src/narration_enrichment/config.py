@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     # study) — flip only after eval/run_eval_retrieval.py --mmr shows
     # the win on this corpus. Zero LLM cost either way (pure math).
     retrieval_mmr: bool = False
+    # §3-14 walk 200 — listwise-LLM rerank of the final top-k (the precision
+    # rung walk 137 named). OFF by default: unlike MMR this costs a PRICED
+    # call per retrieval, and 2026 benchmarks show reranking can raise
+    # recall@10 while answer quality falls — flip only after
+    # eval/run_eval_retrieval.py --rerank shows the win on this corpus.
+    retrieval_rerank: bool = False
     # §3-14 walk 52 — closes H3's flagged "no TTL (product call)" with the
     # Card-8 default: 0 = disabled = the shipped-since-H3 behavior (keys
     # replay forever). >0 = the sweep purges keys older than this many

@@ -76,6 +76,14 @@ def main() -> int:
               "the REWRITTEN query side by side (one live LLM rewrite call per case — quota). "
               "Flip CHAT_QUERY_REWRITE on only if the *_rw rows win here, on YOUR corpus."),
     )
+    parser.add_argument(
+        "--rerank",
+        action="store_true",
+        help=("walk-200's eval gate: adds a hybrid_rr row (requires --channels all) "
+              "measuring the SAME production path with RETRIEVAL_RERANK toggled on — "
+              "one extra LLM call per case. Flip the flag only if this row wins AND "
+              "the extra round-trip latency is affordable on the target path."),
+    )
     args = parser.parse_args()
 
     db = SessionLocal()
@@ -125,8 +133,29 @@ def main() -> int:
                         rag._settings.retrieval_mmr = False
 
                 retrievers["hybrid_mmr"] = hybrid_mmr
+
+            if args.rerank:
+                # Walk 200's gate: toggle the real flag around the real call
+                # (walk-63 rule). COSTS one extra LLM call per golden case on
+                # top of the embed — and remember the flip decision weighs
+                # LATENCY too: this adds a full LLM round-trip per retrieval
+                # in prod, which recall@k does not show.
+                def hybrid_rr(q: str) -> list[int]:
+                    rag._settings.retrieval_rerank = True
+                    try:
+                        return [
+                            r.id for r in rag.hybrid_find_similar_examples(
+                                db, q, _embed_once(q), top_k=K
+                            )
+                        ]
+                    finally:
+                        rag._settings.retrieval_rerank = False
+
+                retrievers["hybrid_rr"] = hybrid_rr
         elif args.mmr:
             print("(--mmr needs --channels all: MMR requires a live query embedding)")
+        elif args.rerank:
+            print("(--rerank needs --channels all: it reorders the hybrid channel)")
 
         if args.rewrite:
             # The walk-51 contract, reproduced exactly: the REWRITE feeds the
@@ -164,6 +193,10 @@ def main() -> int:
     if "hybrid_mmr" in table:
         print("\nmmr gate: compare hybrid vs hybrid_mmr — flip RETRIEVAL_MMR=true only "
               "if the mmr row WINS; on a clean pool, expect it to lose (that is the point).")
+    if "hybrid_rr" in table:
+        print("\nrerank gate: compare hybrid vs hybrid_rr — flip RETRIEVAL_RERANK=true only "
+              "if the rr row WINS here AND the path can afford one extra LLM round-trip "
+              "per retrieval (recall@k cannot see the latency price).")
     if any(name.endswith("_rw") for name in table):
         print("\nrewrite gate: compare each channel vs its *_rw twin — flip "
               "CHAT_QUERY_REWRITE=true only if the rewritten rows WIN on this corpus.")

@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**557 tests** (measured 2027-01-01), no network calls, no API key required — the
+**563 tests** (measured 2027-01-01), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -96,6 +96,22 @@ open; authed panels send your `X-API-Key` per request (sessionStorage — tab-sc
 Rendering is textContent-only — DB strings are hostile input (walk 149), and the test
 pins the discipline by usage shape (`.innerHTML`), not by word — walk 104’s
 mention-vs-use lesson caught itself live while writing it.
+
+## Reranker — the precision rung, ships OFF (walk 200)
+
+`RETRIEVAL_RERANK=true` adds ONE listwise LLM call that re-orders the final top-k
+(`reranker.py`): the model proposes an id order, the CODE validates it — invented ids
+dropped+logged, forgotten candidates appended in original order (a reranker reorders,
+never loses). Breaker-gated both ways (open circuit = zero spend) and degrade-not-fail
+(any failure keeps the fused order). OFF by default for two measured reasons: it adds a
+full LLM round-trip per retrieval (real prod rerankers are <100ms cross-encoders), and
+2026 benchmarks show reranking can raise recall@10 while answer quality falls. The gate:
+
+```bash
+uv run python eval/run_eval_retrieval.py --channels all --rerank   # quota: 1 embed + 1 rerank call per case
+```
+
+Flip only if the hybrid_rr row wins AND the target path can afford the latency.
 
 ## Load shape — measured p50/p95/p99 (walk 194, FREE)
 

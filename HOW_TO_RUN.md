@@ -32,7 +32,7 @@ cd narration-enrichment && uv run pytest -q && cd ../evalops && uv run pytest -q
   && cd ../deep-research && uv run pytest -q && cd ../lead-enrichment && uv run pytest -q \
   && cd ../mcp-hub && uv run pytest -q && cd ../doc-intel && uv run pytest -q
 ```
-Expected: **557 + 60 + 81 + 32 + 36 + 63 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
+Expected: **563 + 60 + 81 + 32 + 36 + 63 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
 
 ---
 
@@ -44,7 +44,7 @@ Expected: **557 + 60 + 81 + 32 + 36 + 63 passed** (narration/evalops/deep-resear
 ```bash
 cd narration-enrichment
 uv sync --locked                 # 🟢 install (fresh clone bhi chalega — lock committed)
-uv run pytest -q                 # 🟢 557 passed, ~35s, zero network/keys
+uv run pytest -q                 # 🟢 563 passed, ~35s, zero network/keys
 ```
 
 **API chalao (🔑 boot ke liye key chahiye — .env me GEMINI_API_KEY uncomment karo):**
@@ -235,7 +235,7 @@ rarely touched. `cd backend && ./mvnw test`.
 
 | Workflow | Kab | Kya |
 |---|---|---|
-| `ci-narration.yml` | `narration-enrichment/**` | uv sync --locked + 557 tests + 3× EvalOps gates (ek `action.yml` ke through) |
+| `ci-narration.yml` | `narration-enrichment/**` | uv sync --locked + 563 tests + 3× EvalOps gates (ek `action.yml` ke through) |
 | `ci-ticketing.yml` | `ticketing-platform/**` | payment 41 + notification 5 + booking subset 16 + test-compile |
 | `ci-evalops.yml` | `evalops/**` | 60 tests + self-gate + report artifact + `uv build` |
 | `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 81 tests + 2 EvalOps gates (customer #2) |

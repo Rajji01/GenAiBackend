@@ -680,8 +680,12 @@ similarity-to-what-you-already-picked. Two beats interviewers probe:
 
 **The stage ladder (where MMR sits):** retrieval (bi-encoder/BM25/hybrid, cheap, recall-oriented)
 → **MMR** (pure arithmetic over embeddings you already have — zero model calls, diversity)
-→ cross-encoder/LLM reranker (precision, a model call per candidate — the named NEXT rung,
-quota-gated). MMR is "a diversity-aware stage you get for free BEFORE paying for a reranker."
+→ cross-encoder/LLM reranker (precision — **SHIPPED walk 200** as ONE listwise LLM call,
+`reranker.py`, flag OFF: earned-ranking validation in code — invented ids dropped, forgotten
+candidates appended, never lost; breaker-gated both ways so an open circuit costs zero; gate
+`--rerank`, and the flip decision weighs the LATENCY price recall@k can't see — real prod
+rerankers are <100ms cross-encoders precisely because an interactive path can't absorb an
+extra LLM round-trip). MMR is "a diversity-aware stage you get for free BEFORE paying for a reranker."
 Edge honesty: a pool containing embedding-less rows (saved during an embed outage, resurrected
 by BM25) disables MMR wholesale rather than silently dropping the unjudgeable row — outage
 recovery is the worst moment to change ranking behavior.

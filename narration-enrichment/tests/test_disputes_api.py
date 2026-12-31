@@ -9,6 +9,8 @@ override that restores whatever was there before.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
@@ -274,11 +276,28 @@ def test_create_rejects_too_short_claim():
 
 
 def test_list_returns_only_own_disputes_newest_first():
+    # The ordering contract (db.list_disputes_for_key's own comment): newest
+    # first by created_at, DETERMINISTIC on ties — but within one clock tick
+    # "newest" is unknowable, and the id tiebreaker is a UUID (creation-
+    # random). Two same-tick creates therefore have NO defined relative
+    # order; asserting one made this test a once-in-a-while suite flake
+    # (caught 2027-01-01). Pin the real contract: separate the ticks, then
+    # newest-first is meaningful.
     raw_a = _mint_key("alice")
     raw_b = _mint_key("bob")
-    client.post("/disputes", headers=_h(raw_a), json={"claim_text": "alice first claim"})
+    first_id = client.post(
+        "/disputes", headers=_h(raw_a), json={"claim_text": "alice first claim"}
+    ).json()["dispute_id"]
     client.post("/disputes", headers=_h(raw_a), json={"claim_text": "alice second claim"})
     client.post("/disputes", headers=_h(raw_b), json={"claim_text": "bob's only claim"})
+
+    db = _TestSessionLocal()
+    try:
+        row = db.query(Dispute).filter_by(id=first_id).one()
+        row.created_at = row.created_at - timedelta(seconds=5)
+        db.commit()
+    finally:
+        db.close()
 
     r = client.get("/disputes", headers=_h(raw_a))
 

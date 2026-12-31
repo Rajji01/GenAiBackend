@@ -313,10 +313,31 @@ def hybrid_find_similar_examples(
                 [(r.id, json.loads(r.embedding)) for r in pool],
                 k=top_k,
             )
-            return [by_id[rid] for rid in picked]
+            return _maybe_rerank(query_text, [by_id[rid] for rid in picked])
         logger.info("mmr_skipped_mixed_pool pool=%d", len(pool))
 
-    return [by_id[rid] for rid, _score in _hybrid_rank(dense_ranked, lexical_ranked, top_k)]
+    return _maybe_rerank(
+        query_text,
+        [by_id[rid] for rid, _score in _hybrid_rank(dense_ranked, lexical_ranked, top_k)],
+    )
+
+
+def _maybe_rerank(query_text: str, records: list[EnrichmentRecord]) -> list[EnrichmentRecord]:
+    # Walk 200 — optional PRECISION stage (the rung walk 137 named): one
+    # listwise LLM call re-orders the final top-k. OFF by default — a priced
+    # per-query call must first win eval/run_eval_retrieval.py --rerank on
+    # THIS corpus (2026 benchmarks: reranking can raise recall@10 while
+    # answer quality FALLS — adoption is eval-gated, not blog-gated).
+    # Degrade-not-fail: any reranker failure keeps the fused order.
+    if not _settings.retrieval_rerank or len(records) < 2:
+        return records
+    from narration_enrichment.reranker import llm_rerank
+
+    order = llm_rerank(query_text, [(r.id, r.narration) for r in records])
+    if order is None:
+        return records
+    rec_by_id = {r.id: r for r in records}
+    return [rec_by_id[rid] for rid in order]
 
 
 def hybrid_retrieve_policy_chunks(

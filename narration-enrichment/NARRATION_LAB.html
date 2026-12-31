@@ -409,6 +409,7 @@
       <a class="nav-link" href="#walk-w139"><span class="nav-tag">W139</span>DEMO refresh — the honesty beat + FDE S17</a>
       <a class="nav-link" href="#walk-w194"><span class="nav-tag">W194</span>Load numbers — measured p50/p99 + Little's law live</a>
       <a class="nav-link" href="#walk-w195"><span class="nav-tag">W195</span>GET /ui — the thin console (demo ka face)</a>
+      <a class="nav-link" href="#walk-w200"><span class="nav-tag">W200</span>LLM reranker — precision rung, ships OFF</a>
     </div>
 
     <div class="nav-group">
@@ -5002,6 +5003,40 @@ Job B deposit:             HLD.md H27 — the RAG feedback loop (signal
         mention-vs-use sabak khud is walk me dobara live: assertion ab usage-shape (<code>.innerHTML</code>)
         pe hai, bare word pe nahi. (3) UI capability nahi badhaata — wahi endpoints, wahi auth; sirf face hai.</p>
       </div>
+    </article>
+
+    <article class="card day-card" id="walk-w200">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W200</span>
+        <span class="day-title">LLM listwise reranker — precision rung SHIPPED, ships OFF (walk-137 ka named rung)</span>
+      </div>
+      <span class="day-files">reranker.py + rag._maybe_rerank + RETRIEVAL_RERANK (default false) + eval --rerank · 563 tests (6 new) · + ek order-flake root-fixed</span>
+
+      <p style="font-size:14.5px;"><strong>Retrieval ladder ka teesra stage:</strong> recall (dense+BM25 RRF) →
+      diversity (MMR, flag) → <strong>precision (ye)</strong>. Bi-encoder har doc ko query se AKELE compare
+      karta hai; reranker query + saare candidates EK SAATH padh ke useful-first reorder karta hai. Free-tier
+      me cross-encoder model nahi — isliye ONE listwise LLM call (saare candidates ek prompt me, model id-order
+      lautata hai). <strong>Earned ranking:</strong> model PROPOSE karta hai, code VALIDATE — invented id
+      drop+log, duplicate collapse, bhoola hua candidate original order me APPEND (reranker reorder kare,
+      LOSE kabhi nahi — test-pinned [2,999,2,1] → [2,1,3]).</p>
+
+      <div class="why-box">
+        <div class="why-label">Prod-architect pass — jo cheezein recall@k nahi dikhata (Rajat ka mid-walk ask)</div>
+        <p>(1) <strong>LATENCY:</strong> har retrieval pe ek poora LLM round-trip (seconds) — asli prod
+        rerankers &lt;100ms cross-encoders isi liye hote hain; gate ka print khud bolta hai "latency price
+        recall me nahi dikhti". (2) <strong>OUTAGE COUPLING — live pakda aur fix hua:</strong> pehle draft me
+        reranker breaker-gated NahI tha — provider down pe har retrieval ek doomed call + timeout jhelti =
+        nicety ban gayi outage amplifier. Fix: _rewrite_query discipline — <code>llm_breaker.allow()</code>
+        pehle (open ⇒ zero spend, test me provider-reached = fail), outcome breaker ko FEED hota hai.
+        (3) <strong>HEADROOM honesty:</strong> TOP_K=3 pe reorder ki ceiling chhoti — expectation: gate
+        "OFF rakho" bolega; rung isliye hai ki decision MEASUREMENT ho, mood nahi (2026 benchmarks: recall@10
+        upar, answer quality NEECHE ja sakti hai). Gate: <code>eval/run_eval_retrieval.py --channels all --rerank</code>.</p>
+      </div>
+
+      <p style="font-size:13.5px;"><strong>Bonus root-fix:</strong> full-suite me dispute-list ordering test
+      flake hua — walk-29 ne query deterministic banayi thi (<code>created_at DESC, id DESC</code>) par
+      dispute id UUID hai = same-tick tie pe id-order creation-random. Test galat cheez assert kar raha tha
+      (within-tick creation order, jo contract me hai hi nahi); ab ticks alag karke newest-first pin hota hai.</p>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">
