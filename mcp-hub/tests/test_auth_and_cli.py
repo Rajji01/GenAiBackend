@@ -37,6 +37,42 @@ def test_cli_menu_and_keys_and_audit(tmp_path, capsys, monkeypatch):
     assert "audit log empty" in capsys.readouterr().out
 
 
+def test_audit_summary_counts_and_refusal_rate(session):
+    """The silent-failure dashboard: a key refusing half its calls must be
+    visible as a number, and policy refusals never blend with backend errors."""
+    from mcp_hub.db import audit, audit_summary
+
+    audit(session, 1, "ticketing_availability", "ok")
+    audit(session, 1, "nuke_everything", "refused_unknown_tool")
+    audit(session, 2, "web_search", "ok")
+    audit(session, 2, "web_search", "backend_error", "TimeoutError")
+
+    s = audit_summary(session)
+    assert s["total"] == 4
+    assert s["by_outcome"] == {"ok": 2, "refused_unknown_tool": 1, "backend_error": 1}
+    assert s["by_tool"]["web_search"] == 2
+    k1, k2 = s["per_key"][1], s["per_key"][2]
+    assert k1 == {"calls": 2, "refused": 1, "backend_errors": 0, "refusal_rate": 0.5}
+    # backend_error is the backend being sick, not the caller refused:
+    assert k2["refused"] == 0 and k2["backend_errors"] == 1 and k2["refusal_rate"] == 0.0
+
+
+def test_audit_summary_empty_is_honest(session):
+    from mcp_hub.db import audit_summary
+
+    s = audit_summary(session)
+    assert s == {"total": 0, "by_outcome": {}, "by_tool": {}, "per_key": {}}
+
+
+def test_cli_audit_summary_flag(tmp_path, capsys):
+    db = f"sqlite:///{tmp_path / 'hub.db'}"
+    assert cli.main(["--db", db, "keys", "create", "--label", "demo"]) == 0
+    capsys.readouterr()
+    assert cli.main(["--db", db, "audit", "--summary"]) == 0
+    out = capsys.readouterr().out
+    assert '"total": 0' in out and '"per_key"' in out
+
+
 def test_server_refuses_without_valid_key(monkeypatch):
     """build_server must die loudly when MCP_HUB_KEY is absent/unknown —
     an unauthenticated hub is the exposed-server failure class, not a default."""

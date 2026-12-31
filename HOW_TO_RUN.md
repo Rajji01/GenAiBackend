@@ -32,7 +32,7 @@ cd narration-enrichment && uv run pytest -q && cd ../evalops && uv run pytest -q
   && cd ../deep-research && uv run pytest -q && cd ../lead-enrichment && uv run pytest -q \
   && cd ../mcp-hub && uv run pytest -q && cd ../doc-intel && uv run pytest -q
 ```
-Expected: **556 + 60 + 74 + 32 + 33 + 63 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
+Expected: **556 + 60 + 74 + 32 + 36 + 63 passed** (narration/evalops/deep-research/lead/mcp-hub/doc-intel), zero network, zero keys.
 
 ---
 
@@ -125,7 +125,7 @@ P0 design + P1 skeleton shipped (walks 162–163). Notes: `HUB_LAB.html`. Design
 
 ```bash
 cd mcp-hub
-uv sync && uv run pytest -q         # 🟢 33 passed, zero network (fixture backends)
+uv sync && uv run pytest -q         # 🟢 36 passed, zero network (fixture backends)
 uv run hub menu                     # 🟢 FREE: registry-rendered tool menu (JSON schemas)
 uv run hub keys create --label me   # 🟢 mint a key (raw ONCE dikhta hai)
 uv run hub audit                    # 🟢 FREE: per-call audit tail
@@ -238,7 +238,7 @@ rarely touched. `cd backend && ./mvnw test`.
 | `ci-ticketing.yml` | `ticketing-platform/**` | payment 41 + notification 5 + booking subset 16 + test-compile |
 | `ci-evalops.yml` | `evalops/**` | 60 tests + self-gate + report artifact + `uv build` |
 | `ci-deep-research.yml` | `deep-research/**` + `evalops/**` | locked sync + 74 tests + 2 EvalOps gates (customer #2) |
-| `ci-mcp-hub.yml` | `mcp-hub/**` + `evalops/**` | locked sync + 33 tests + 2 EvalOps gates (customer #3) |
+| `ci-mcp-hub.yml` | `mcp-hub/**` + `evalops/**` | locked sync + 36 tests + 2 EvalOps gates (customer #3) |
 | `ci-doc-intel.yml` | `doc-intel/**` + `evalops/**` | locked sync + 63 tests + 2 EvalOps gates (customer #4) |
 | `ci-lead-enrichment.yml` | `lead-enrichment/**` | locked sync + 32 tests |
 

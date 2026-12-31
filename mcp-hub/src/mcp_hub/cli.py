@@ -12,7 +12,7 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .db import AuditRow, create_api_key, get_engine, session_scope
+from .db import AuditRow, audit_summary, create_api_key, get_engine, session_scope
 from .registry import build_registry, render_menu
 
 
@@ -37,6 +37,9 @@ def _cmd_keys_create(args) -> int:
 def _cmd_audit(args) -> int:
     engine = get_engine(args.db)
     with Session(engine) as s:
+        if args.summary:
+            print(json.dumps(audit_summary(s), indent=2))
+            return 0
         rows = s.execute(
             select(AuditRow).order_by(AuditRow.id.desc()).limit(args.limit)
         ).scalars().all()
@@ -79,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("audit", help="FREE: tail the per-call audit log")
     p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--summary", action="store_true",
+                   help="aggregate view: counts by outcome/tool + per-key refusal rate")
     p.set_defaults(fn=_cmd_audit)
 
     p = sub.add_parser("menu", help="FREE: print the registry-rendered tool menu")

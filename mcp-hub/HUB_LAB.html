@@ -42,8 +42,24 @@
   <a href="#walk-167">W167 · P5 EvalOps gates</a>
   <a href="#walk-168">W168 · P6 agent skills</a>
   <a href="#walk-180">W180 · RUNBOOK</a>
+  <a href="#walk-182">W182 · audit --summary</a>
 </nav>
 <main>
+
+<article id="walk-182">
+  <h2>Walk 182 — `hub audit --summary`: silent-failure dashboard <span class="tag ok">36/36</span> <span class="tag ok">GOAL P-III</span></h2>
+  <p><b>Kya banaya:</b> pure <code>db.audit_summary()</code> + CLI flag — counts by
+  outcome/tool + <b>per-key refusal_rate</b>. Kyun: Dec-2026 agent-ops ka top finding —
+  silent failures bahar se healthy dikhti hain (ek case 11 din undetected). Hub ka bahar-se
+  view "server up hai" hota; ye ek read me batata hai ki koi key aadhe calls refuse karwa
+  rahi hai. Design calls: <b>refused_* (policy ne na bola) ≠ backend_error (backend bimar)</b>
+  — alag counters, kabhi blend nahi; empty state honest (<code>total: 0</code>, fake 0.0 rate
+  nahi jab calls hi zero... rate tabhi jab calls &gt; 0). Teen tests first-run green —
+  refusal arithmetic, honest empty, CLI flag.</p>
+  <p><b>Interview Qs:</b> (1) Refusal rate me backend_error kyun nahi ginte? (2) "Silent
+  failure" gateway me kaisi dikhti hai aur dashboard ka konsa number use pakadta hai?
+  (3) Empty audit pe 0.0 rate return karna kyun galat hai?</p>
+</article>
 
 <article id="walk-180">
   <h2>Walk 180 — RUNBOOK.md: the 3am one-pager (DoD item-5 gap closed) <span class="tag">DOCS</span> <span class="tag ok">GOAL P-III</span></h2>

@@ -10,10 +10,14 @@ All commands run from `mcp-hub/`.
 ## First 3 minutes
 
 ```bash
+uv run hub audit --summary       # 0. one-glance: counts by outcome/tool + per-key refusal rate
 uv run hub audit --limit 20      # 1. THE record: every call, every refusal, per key
 uv run hub menu                  # 2. what tools the registry actually serves right now
 uv run hub check-backends        # 3. FREE drill: which backend is GREEN / DEGRADED
 ```
+
+A hub can look healthy from the outside while refusing half its calls — `--summary`'s
+per-key `refusal_rate` is where that silent-failure class shows up first.
 
 ## Symptom → check → action
 

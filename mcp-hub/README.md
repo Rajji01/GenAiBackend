@@ -70,6 +70,12 @@ exactly that left-to-the-implementer layer.
   included), not restart the server; "are we under attack?" answered by row 6 (refused+audited,
   tables unchanged, zero bucket burn on sprays); will-NOT-do list kills the ghost hunts
   (read-only v1 = "the agent changed data" is structurally false).
+- **Walk 182 (2026-12-31)** — **`hub audit --summary`**: the silent-failure dashboard
+  (GOAL §6 polish queue (b)). Pure `db.audit_summary()` aggregate — counts by outcome/tool +
+  per-key `refusal_rate` — because a hub can look healthy while refusing half its calls
+  (Dec-2026 agent-ops finding: silent failures are the top risk). Policy refusals
+  (`refused_*`) counted apart from `backend_error` (the backend being sick is not the caller
+  being refused). Honest empty state (`total: 0`, no fake rates). **36/36 (3 new, first-run).**
 
 ## Run it
 
