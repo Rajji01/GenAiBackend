@@ -491,7 +491,14 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
 </div>
 
 <div class="card">
-  <h3><span class="qno">33.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
+  <h3><span class="qno">33.</span>Agent evals — answer nahi, TRAJECTORY grade karo (walk 193 ka study twin)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> Single-turn eval ka sawal "answer sahi tha?" hai; AGENT eval ka sawal "poora RUN sahi CHALA?" hai — aur uske liye harness chahiye: run karo + <b>har step RECORD karo</b> + grade karo + aggregate karo. Graders teen tarah ke: <b>code</b> (free, objective, always-on), <b>model</b> (judgment, priced, calibration ke baad hi), <b>human</b> (ground truth, sabse scarce). Aur do JOBS jo kabhi mat milao: <b>regression</b> ("invariants hold hue? — budgets respected, har checkpointed step execute hua, clean finish") vs <b>capability</b> ("kitna achha kiya? — citation yield, source utilization, step efficiency"). Humara twist: trail-is-memory ka matlab RECORD pehle se tha — eval wahi DB rows padhta hai jo resume padhta hai, model se dobara kuch nahi poochta. Isliye grading FREE hai aur HAR stored run grade hota hai, sample nahi. Regression checks GATE karte hain (FAIL = cage toota, exit 1); capability metrics sirf REPORT hote hain — baseline ke bina threshold lagana faked verdict hai. Aur None-never-fake-0.0: report hi nahi bana to yield None hai, zero nahi.</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "Passing result teen jagah se aa sakta hai — durable capability, flawed test, ya luck — isliye main structural invariants (gate) aur quality numbers (report) alag rakhta hoon. Aur 'citation yield 0.8 pe gate lagao?' ka jawab: 0.8 aaya kahan se? Pehle baseline, phir gate — eval-gated adoption eval ke apne thresholds pe bhi lagta hai."</p>
+  <p class="anchor"><b class="tag">REPO</b> <code>deep-research/trajectory.py</code> + <code>research grade --gate</code> (walk 193) · GENAI.md agent-evals card · Anthropic "Demystifying evals for AI agents" framing.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">34.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
   <table>
     <tr><th>Sawal</th><th>Ek-line jawab</th></tr>
     <tr><td>Hallucination kya hai?</td><td>Confident galat output — model probability complete kar raha hai, fact-check nahi; ilaaj: grounding (RAG) + earned citations + faithfulness eval, "prompt mein mana karna" nahi.</td></tr>
@@ -505,7 +512,7 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
   </table>
 </div>
 
-<p class="foot">Banaya: 2026-11-11 · Refreshed: 2026-11-27 (walk 126 — card 32: safe change management, shadow+versions+drift; rapid-fire → 33) · Anchors is repo ke asli code pe — padho, phir code kholo, phir khud ko explain karo. Bhai-style revision loop: card ka EASY WAY padho → diagram/dry-run apne haath se dobara banao → INTERVIEW MEIN BOL ko bina dekhe bolo.</p>
+<p class="foot">Banaya: 2026-11-11 · Refreshed: 2027-01-01 (walk 198 — card 33: agent trajectory evals; rapid-fire → 34) · Anchors is repo ke asli code pe — padho, phir code kholo, phir khud ko explain karo. Bhai-style revision loop: card ka EASY WAY padho → diagram/dry-run apne haath se dobara banao → INTERVIEW MEIN BOL ko bina dekhe bolo.</p>
 
 </div>
 </body>
