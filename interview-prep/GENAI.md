@@ -655,3 +655,40 @@ have to design. Owning those is the job; the loop is the easy part.
 
 **One-liner:** *"multi-agent is a buy-quality-with-tokens trade: isolation gives you the
 quality, and unless budgets/resume/trust are enforced in code, the tokens spend themselves."*
+
+## Context engineering — the window is a finite resource (walk 183; tool-result clearing shipped)
+
+The 2026 framing (Anthropic): prompt engineering asked "what do I say"; context engineering
+asks **"what is IN the window right now, and does each token still earn its place?"** The
+physical fact underneath: **context rot** — as the window fills, the model's recall of what's
+in it DEGRADES. A bigger window is not a bigger brain; it's a longer hallway with the same
+flashlight.
+
+**The three-rung ladder (know all three, say which you shipped):**
+
+| Rung | What it does | When |
+|---|---|---|
+| **Tool-result clearing** | Old tool outputs leave the prompt; an excerpt + pointer stays | Agent loops where the NEXT decision only needs the LAST observation — the cheapest rung, shipped in deep-research walk 183 |
+| **Compaction** | Near the limit, summarize the conversation and restart from the summary | Long chats/sessions; narration's rolling summary (walk 135) is this rung, eviction-triggered |
+| **Memory (out-of-window)** | Facts persist OUTSIDE the context, retrieved when needed | Cross-session state; the trail tables / RAG corpus are this rung — "the DB is the memory, the window is the desk" |
+
+**The shipped anchor (walk 183):** the deep-research executor rebuilds its prompt from
+persisted steps — correct for crash-resume, but it meant 6 steps × 20k-char observations in
+every call. Fix: only the NEWEST executed observation rides full; older ones clear to a
+400-char head + an honest marker (`[observation cleared from prompt: N chars total; full
+text persisted in the trail at step K]`). Two design lines interviewers probe:
+
+1. **Clear the prompt, never the storage.** The trail is the resume/replay contract; the
+   same test pins "not in the rendered prompt" AND "every byte still in the DB". Clearing
+   what the model re-reads ≠ clearing what the system remembers.
+2. **The marker is part of the contract.** Silent truncation teaches the model the world is
+   smaller than it is; a marker with the size and the location says "this exists, go look
+   via your tools if you need it."
+
+**Trap-Q:** *"We have 1M-token context now — why bother?"* Context rot: recall degrades with
+fill regardless of the ceiling, cost/latency grow monotonically with resent tokens, and an
+agent that re-reads 120k chars of old fetches to decide its next search is paying rent on a
+room it left. The ceiling moved; the economics and the attention physics didn't.
+
+**One-liner:** *"I treat the context window like a cache, not a disk — small, hot, honest
+about eviction — because the disk (the trail) already exists."*

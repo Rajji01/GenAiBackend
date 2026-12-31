@@ -145,7 +145,7 @@ routing + evidence contract goldens, 2× GATE: PASS live, CI-wired (watches `eva
 P7 live Gemini extractor (lazy SDK — sys.modules-pinned; framed document; same one-door
 lie-detector; CLI `extract` ☁️ PRICED / `route` FREE) + [Rajat] runsheet in README.
 
-### MCP Integration Hub (GOAL P-III) — BUILD STARTED 2026-12-30, P0–P6 CODE-SIDE DONE
+### MCP Integration Hub (GOAL P-III) — P0–P6 CODE-SIDE DONE (polish w180 RUNBOOK + w182 `audit --summary` — 36/36)
 
 `mcp-hub/` — the production MCP gateway (GOAL P-III; opened once P-II went code-complete,
 walk 160). **Walk 162 = P0 design freeze:** `P-III_DESIGN.md` — 10 frozen decisions grounded
@@ -197,7 +197,7 @@ governed-path playbooks as `skill://` resources (triage-stuck-booking / verify-b
 / grounded-web-brief); static reviewed strings (instruction-channel hygiene); test pins skills
 reference only REAL registry tools. README ships the **Claude-Desktop runsheet** ([Rajat] P7).
 
-### Deep-Research Worker (GOAL P-II) — CODE-SIDE COMPLETE 🏁 (walks 151–160), BUILD STARTED 2026-12-04
+### Deep-Research Worker (GOAL P-II) — CODE-SIDE COMPLETE 🏁 (walks 151–160; polish w179 RUNBOOK + w183 tool-result clearing — 77/77)
 
 `deep-research/` — the multi-agent worker (GOAL.md P-II; picked as the next arc per GOAL §4's
 order of attack once P-IV closed code-side). **Walk 151** = Phase 0 design freeze:
