@@ -2612,6 +2612,43 @@
     inflated claim poore document ki authority le doobta hai (walk-96 ka stale-runbook principle, claims pe).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w194">
+    <h3>§3-14 · W194 — Load numbers: measured p50/p99 + Little's law live</h3>
+    <span class="iq-anchor">files: <code>eval/run_loadtest.py</code>, README "Load shape" block, <code>interview-prep/HLD.md</code> H16</span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · What do we own?</span>
+    <p class="iq-question"><strong>Q1.</strong> "/enrich ka p99 kya hai?" — interviewer ke is sawal ka
+    walk-194 wala jawab do. Harness ne deliberately kaunse TEEN latency classes maape, aur priced path
+    ko kyu chhoda?</p>
+    <p class="iq-hint">Hint: priced path ki tail PROVIDER ki hai (Gemini ka p99 hi p99 hai) — use maapna
+    unka benchmark hai, hamara nahi. Hum own karte hain: framework+DB overhead (free reads), readiness
+    probe under load, aur REFUSAL latency — guard slow ho to wo khud outage amplifier (H16).</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · The 401 drill</span>
+    <p class="iq-question"><strong>Q2.</strong> Load harness me ek scenario deliberately 401 EXPECT karta hai.
+    Kya maapa ja raha hai, aur <code>expect_status</code> design me kyu hai (ek 401 kab measurement hai,
+    kab bug)?</p>
+    <p class="iq-hint">Hint: "no" bolne ki speed — auth refusal ~30ms p50 measured. urllib ke liye HTTPError
+    exception hai par harness use latency sample ki tarah treat karta hai. expect_status ke against UNEXPECTED
+    statuses count hote hain — 200-on-/metrics-without-key hota to wahi asli incident hota (smoke.sh ka 401-assert
+    principle, load edition).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · the flat-RPS reading</span>
+    <p class="iq-question"><strong>Q3.</strong> 16→64 concurrency pe RPS flat raha (~675→694) aur p50 4×
+    (21→88ms). Little's law se iska matlab nikaalo, aur batao ye measurement H16 ke shed-cap ko kaise justify
+    karta hai. Dev-laptop numbers se tum kya CLAIM kar sakte ho aur kya nahi?</p>
+    <p class="iq-hint">Hint: L = λW; λ (throughput) ceiling pe hai to L badhane se sirf W (wait) badhta hai —
+    extra admitted requests queue time khareedte hain, kisi ka kaam jaldi nahi hota. Isliye cap ke upar shed
+    karna sabke liye behtar hai. Claim: SHAPE (surfaces ka relative cost, saturation knee ka existence);
+    not-claim: capacity (wo prod hardware + workers + real data volume maangta hai — named, not faked).</p>
+  </div>
+
   <div class="callout" style="margin-top:24px;">
     <div class="iq-day-header" id="iq-mcp-d2">
     <h3>MCP arc · Day 2 — The protocol core (JSON-RPC over the registry)</h3>

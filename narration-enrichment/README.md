@@ -85,6 +85,27 @@ defaults `SEMANTIC_CACHE_ENABLED=false` — the suite's constant mock embedding
 vectors would false-hit the semantic cache (any two texts look identical);
 `tests/test_semantic_cache.py` re-enables it and owns its vectors.
 
+## Load shape — measured p50/p95/p99 (walk 194, FREE)
+
+```bash
+# shell 1: boot with a placeholder key (nothing priced is called)
+GEMINI_API_KEY=placeholder uv run uvicorn narration_enrichment.main:app --port 8002
+# shell 2: hammer the free surfaces
+uv run python eval/run_loadtest.py --base-url http://127.0.0.1:8002 --concurrency 16 --requests 400
+```
+
+Measured on this dev machine (uvicorn, single worker, Windows; 16 threads × 400 req):
+liveness **p50 21ms / p99 42ms @ 673 rps** (the framework floor); readiness ≈ liveness
+(+1ms — `SELECT 1` is nearly free, which is why it's safe as a probe); `/stats`
+p50 53ms (real aggregation, ~2.5× floor); **auth refusal (401 on `/metrics`) p50 30ms** —
+how fast "no" is, measured, because a slow guard is an outage amplifier. At 4×
+concurrency RPS stayed FLAT (~675→694) while p50 rose 4× (21→88ms) — Little's law
+live: past saturation, extra admitted requests buy only queue time, which is the
+empirical case for the in-flight shed cap. **Honesty:** these numbers are a SHAPE
+(relative surface cost + where the knee is), not a capacity claim — capacity needs
+prod hardware and a worker count. The priced path's p99 belongs to the provider;
+what this platform owns is overhead + refusal latency, and that's what's measured.
+
 ## Gated by EvalOps (P-IV dogfood, walk 142) — FREE, runs in CI
 
 This platform is EvalOps' first customer: two pure quality surfaces are pinned

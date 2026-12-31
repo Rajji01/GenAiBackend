@@ -407,6 +407,7 @@
       <a class="nav-link" href="#walk-w137"><span class="nav-tag">W137</span>MMR diversity — duplicate evidence ka eval-gated tod</a>
       <a class="nav-link" href="#walk-w138"><span class="nav-tag">W138</span>/ops/gaps — "I don't know" ab backlog hai</a>
       <a class="nav-link" href="#walk-w139"><span class="nav-tag">W139</span>DEMO refresh — the honesty beat + FDE S17</a>
+      <a class="nav-link" href="#walk-w194"><span class="nav-tag">W194</span>Load numbers — measured p50/p99 + Little's law live</a>
     </div>
 
     <div class="nav-group">
@@ -4942,6 +4943,38 @@ Job B deposit:             HLD.md H27 — the RAG feedback loop (signal
         (4) damage self-heals (backfill, cache busts). Renewal tie-in: week-4 meeting me gap feed SHRINKING
         dikhao — dated evidence, slide nahi. S7 honesty: kya khud NAHI sudhrta, unprompted bolo (model unke data
         se nahi seekhta — by design, S10 residency; categories schema-decision ke bina nahi badhte).</p>
+      </div>
+    </article>
+
+    <article class="card day-card" id="walk-w194">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W194</span>
+        <span class="day-title">Load numbers — p50/p95/p99 MEASURED, free surfaces, real run (GOAL P-I gap)</span>
+      </div>
+      <span class="day-files">eval/run_loadtest.py (stdlib threads + urllib, zero deps, zero quota, zero writes) · live-run on this machine · suite untouched 556</span>
+
+      <p style="font-size:14.5px;"><strong>Honest framing pehle:</strong> priced path (/enrich live key ke saath) ka
+      p99 PROVIDER ka hai — Gemini ki tail hi tail hai. Hum jo own karte hain: (a) free reads ka framework+DB
+      overhead, (b) readiness probe under load, (c) <strong>REFUSAL latency</strong> — jo guard 503 bolne me 50ms
+      le wo khud outage amplifier hai. Harness wahi teeno maapta hai; 401 drill me <em>expected status 401 hai</em> —
+      refusal measurement hai, error nahi.</p>
+
+      <table style="font-size:13px;">
+        <tr><th>Scenario (16 threads, 400 req)</th><th>RPS</th><th>p50</th><th>p99</th></tr>
+        <tr><td>liveness /health (framework floor)</td><td>673</td><td>21ms</td><td>42ms</td></tr>
+        <tr><td>readiness /health/ready (SELECT 1)</td><td>625</td><td>22ms</td><td>43ms</td></tr>
+        <tr><td>/stats (DB aggregation)</td><td>286</td><td>53ms</td><td>84ms</td></tr>
+        <tr><td>/enrichments (DB read)</td><td>341</td><td>42ms</td><td>122ms</td></tr>
+        <tr><td><strong>auth refusal (401 on /metrics)</strong></td><td>484</td><td>30ms</td><td>51ms</td></tr>
+      </table>
+
+      <div class="why-box">
+        <div class="why-label">Little's law, live dekha — 16 → 64 concurrency</div>
+        <p>Concurrency 4× ki to <strong>RPS FLAT raha</strong> (673→694, 286→262) aur latency ~4× badh gayi
+        (health p50 21→88ms) — server pehle hi saturated tha; extra concurrency sirf QUEUE time khareedti hai.
+        Yahi H16 ke shed-cap ka empirical kyun: cap ke upar admit karna kisi ko fast nahi karta, sabko slow
+        karta hai. Aur yahi dev-machine numbers ka sahi use: SHAPE (kaunsa surface kitne guna, knee kahan) —
+        capacity claim nahi; wo prod hardware + worker count maangta hai (named, not faked).</p>
       </div>
     </article>
 

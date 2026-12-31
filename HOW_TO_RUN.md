@@ -64,7 +64,7 @@ GIT_SHA=$(git rev-parse --short HEAD) docker compose up --build
 **Poke it:** `DEMO.md` = 5-min click-path (≤4 LLM calls); `postman/` collection (folder names
 me FREE/paid marked); `RUNBOOK.md` = 3am triage. Eval runners (🔑 quota — Rajat's call):
 `eval/run_eval.py`, `run_eval_retrieval.py` (default run 🟢 BM25-only!), `run_eval_disputes.py`,
-`run_eval_faithfulness.py`.
+`run_eval_faithfulness.py`. Load shape (🟢 walk 194): boot API with placeholder key → `uv run python eval/run_loadtest.py` — measured p50/p99 on free surfaces + the 401 refusal drill (numbers in README §Load shape).
 
 **☁️ Rajat's legs:** SQS terraform apply (`infra/`), live chaos drill, MCP Claude-Desktop drill.
 
@@ -103,6 +103,7 @@ uv sync && uv run pytest -q        # 🟢 81 passed, zero network
 uv run research check-providers    # 🟢 FREE live drill (search+fetch, no LLM) → "PROVIDERS GREEN"
 uv run research list               # 🟢 recent runs
 uv run research show 1             # 🟢 poora trail + sources + cited report (crash markers dikhte hain)
+uv run research grade --gate       # 🟢 walk 193: trajectory eval — har stored trail code-graded (structural FAIL = exit 1)
 # EvalOps gates (customer #2) — report-trust arithmetic golden-gated, 🟢:
 uv run --project ../evalops evalops gate --config eval/evalops/gate_citations.json
 uv run --project ../evalops evalops gate --config eval/evalops/gate_conflicts.json
