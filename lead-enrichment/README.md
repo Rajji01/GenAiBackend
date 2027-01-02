@@ -17,6 +17,9 @@ URL the pipeline never saw gets dropped by code and the row flagged**),
 3 talking points, an outreach subject + sub-120-word email, and a `sources`
 column **earned by code** (only URLs actually searched up or fetched).
 
+> **Something off with a run?** → [`RUNBOOK.md`](RUNBOOK.md) — the 3-minute triage
+> (Status column first, `--check-providers` drill, symptom table, what this tool will NOT do).
+
 ## Run it
 
 ```bash
