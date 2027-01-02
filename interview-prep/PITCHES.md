@@ -2,7 +2,7 @@
 
 Every interview opens here. This file = one 60-second pitch per project + the
 cross-questions it invites + where the deep answer lives. **Numbers as of 2026-12-31:
-824 tests across six suites, 7 CI workflows green, EvalOps gating 4 dogfood customers.**
+836 tests across six suites, 7 CI workflows green, EvalOps gating 4 dogfood customers.**
 
 ## Which project to lead with (by role)
 
@@ -16,7 +16,7 @@ cross-questions it invites + where the deep answer lives. **Numbers as of 2026-1
 
 ---
 
-## P-I — Narration-enrichment platform (the flagship, 556 tests)
+## P-I — Narration-enrichment platform (the flagship, 564 tests)
 
 **One-liner:** *"A fintech GenAI platform that treats the LLM as an untrusted component —
 and ships the ops story, not just the model calls."*
@@ -35,13 +35,19 @@ before the model, the embedding, or any log sees a byte.
 **Cross-Qs it invites:** "How do you know it works?" → 4 eval runners + calibrated judge +
 EvalOps gates in CI (uncalibrated judge CANNOT gate — exit 1). "What breaks at 3am?" →
 RUNBOOK rows 1–15, every check an endpoint. "Cost?" → the all-variables-measured formula
-(FDE cost model): /ops/llm tokens × cache hit-rate × dedup counters.
+(FDE cost model): /ops/llm tokens × cache hit-rate × dedup counters — now including
+provider-cache `cached_tokens` per call (w203), deliberately counted but never discounted
+in the estimate (rates drift; overcounting is the safe direction for a shout-only budget).
+"Why is the reranker OFF?" → the senior beat: it ships behind a flag with its own eval gate
+(w200) — 2026 benchmarks show rerankers can raise recall@10 while answer quality drops, so
+the flip is a measurement, not a mood. There's also a zero-build static console (`GET /ui`,
+w195) for the demo room.
 
 **Deep answers:** `narration-enrichment/` README + P8_DESIGN §8 (the capstone story), FDE.md anchor.
 
 ---
 
-## P-II — Deep-research multi-agent worker (77 tests)
+## P-II — Deep-research multi-agent worker (81 tests)
 
 **One-liner:** *"Multi-agent research built on the finding that it's ~15× token cost —
 so every budget is code, every step is a checkpoint, and every citation is earned."*
@@ -139,7 +145,7 @@ not calibrated; that's WHY the floors are eval-gated (EvalOps customer #4).
 
 *"Five production-shaped GenAI systems — a fintech enrichment platform, a multi-agent
 research worker, an MCP gateway, an eval platform, and a document-intelligence pipeline —
-824 tests, every CI green, each one gated by the eval platform I built alongside them, and
+836 tests, every CI green, each one gated by the eval platform I built alongside them, and
 every 'the model is untrusted' claim enforced in code with a test you can read."*
 
 ---
