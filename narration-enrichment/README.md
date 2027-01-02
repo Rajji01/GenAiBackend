@@ -76,7 +76,7 @@ Then either:
 uv run pytest -v
 ```
 
-**563 tests** (measured 2027-01-01), no network calls, no API key required — the
+**564 tests** (measured 2027-01-02), no network calls, no API key required — the
 LLM and the embedding calls are both mocked out for every test that goes through
 the HTTP layer, and the database is swapped for an in-memory SQLite instance.
 `tests/conftest.py` sets a placeholder `GEMINI_API_KEY` so the suite runs
@@ -112,6 +112,18 @@ uv run python eval/run_eval_retrieval.py --channels all --rerank   # quota: 1 em
 ```
 
 Flip only if the hybrid_rr row wins AND the target path can afford the latency.
+
+## Provider-cache telemetry — `cached_tokens` (walk 203)
+
+Gemini's IMPLICIT prompt caching reports `cached_content_token_count` even on the free
+tier — the platform was throwing it away. Every enrich call's `llm_calls` row now records
+`cached_tokens` (additive nullable column, `_ensure_column` #7 — old rows honestly NULL)
+and `GET /ops/llm` rolls it up per surface: "of today's 400 prompt tokens, 250 came from
+the provider's cache." Deliberate: `est_cost_usd` does NOT apply the cached discount —
+provider cache rates drift (and doubled on 2027-01-01), and for a shout-only budget
+overcounting is the safe direction. The count is the fact; the discount math belongs to
+the operator and today's rate card. Concept notes: `anthropic-course/concepts/25_prompt_caching.md`
+(Claude `cache_control` vs Gemini context caching, fleet lens).
 
 ## Load shape — measured p50/p95/p99 (walk 194, FREE)
 

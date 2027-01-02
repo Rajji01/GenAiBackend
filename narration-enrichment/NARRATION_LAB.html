@@ -410,6 +410,7 @@
       <a class="nav-link" href="#walk-w194"><span class="nav-tag">W194</span>Load numbers — measured p50/p99 + Little's law live</a>
       <a class="nav-link" href="#walk-w195"><span class="nav-tag">W195</span>GET /ui — the thin console (demo ka face)</a>
       <a class="nav-link" href="#walk-w200"><span class="nav-tag">W200</span>LLM reranker — precision rung, ships OFF</a>
+      <a class="nav-link" href="#walk-w203"><span class="nav-tag">W203</span>cached_tokens — provider-cache telemetry</a>
     </div>
 
     <div class="nav-group">
@@ -5037,6 +5038,37 @@ Job B deposit:             HLD.md H27 — the RAG feedback loop (signal
       flake hua — walk-29 ne query deterministic banayi thi (<code>created_at DESC, id DESC</code>) par
       dispute id UUID hai = same-tick tie pe id-order creation-random. Test galat cheez assert kar raha tha
       (within-tick creation order, jo contract me hai hi nahi); ab ticks alag karke newest-first pin hota hai.</p>
+    </article>
+
+    <article class="card day-card" id="walk-w203">
+      <div class="day-head">
+        <span class="day-stamp">§3-14 · W203</span>
+        <span class="day-title">cached_tokens — provider-cache telemetry (course lesson 25 ka platform-code deposit)</span>
+      </div>
+      <span class="day-files">telemetry.py (extract_usage 3-tuple) + llm_calls.cached_tokens (_ensure_column #7) + /ops/llm rollup · 564 tests (1 new)</span>
+
+      <p style="font-size:14.5px;"><strong>Lesson 25 ne sikhaya:</strong> Gemini IMPLICIT prompt caching free-tier
+      pe bhi chalti hai aur <code>usage_metadata.cached_content_token_count</code> me report hoti hai — par hum
+      use PHEK rahe the. Ab har enrich call ki row me <code>cached_tokens</code> hai aur <code>/ops/llm</code>
+      per-surface rollup dikhata hai: "aaj ke 400 prompt tokens me se 250 provider ke cache se aaye" — cost
+      story ka wo hissa jo ab tak andha tha. None = provider ne kuch report nahi kiya, kabhi fake 0 nahi
+      (/stats rule, saatvi baar).</p>
+
+      <div class="why-box">
+        <div class="why-label">Prod-architect pass — teen faisle</div>
+        <p>(1) <strong>est_cost_usd cached discount APPLY NahI karta</strong> — research me hi provider cache
+        rates sources ke beech conflict kar rahe the aur Gemini ke rates 1 Jan 2027 se double hue; shout-only
+        budget ke liye OVERcount safe direction hai (budget pehle chillaye, baad me nahi). Count record karo,
+        discount ka math rate-card ke saath operator kare. (2) <strong>Degrade-not-fail:</strong> extract_usage
+        defensive getattr hai — SDK reshape telemetry ko None karega, call path kabhi nahi todega (P7-D3 ka
+        precedent). (3) <strong>Schema evolution = _ensure_column #7</strong> (additive nullable, Card 22) —
+        purani rows honestly NULL, naya code purane DB pe boot hota hai.</p>
+      </div>
+
+      <p style="font-size:13.5px;"><strong>Fleet beat (H29 se):</strong> provider cache workspace-scoped hai —
+      saare replicas ke hits EK hi meter me dikhenge yahan, kyunki cache unka shared hai; jo cheez per-replica
+      hai (hamare in-process counters) wo /metrics pe scraper ke SUM ka kaam hai. Do alag ownership, do alag
+      dashboards — confuse mat karo.</p>
     </article>
 
     <section id="quickrevision" style="margin-top:64px;">

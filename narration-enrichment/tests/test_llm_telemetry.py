@@ -80,19 +80,24 @@ def _rows():
         db.close()
 
 
-def _fake_completion(prompt=120, out=45):
-    return SimpleNamespace(usage_metadata=SimpleNamespace(
-        prompt_token_count=prompt, candidates_token_count=out,
-    ))
+def _fake_completion(prompt=120, out=45, cached=None):
+    # cached mirrors google-genai's cached_content_token_count (walk 203):
+    # absent on providers/paths that never cache — the default keeps every
+    # pre-203 test's fake honest (no metadata field = None, never fake 0).
+    meta = SimpleNamespace(prompt_token_count=prompt, candidates_token_count=out)
+    if cached is not None:
+        meta.cached_content_token_count = cached
+    return SimpleNamespace(usage_metadata=meta)
 
 
 # --- the pure pieces -----------------------------------------------------------
 
 
 def test_extract_usage_reads_real_metadata_and_degrades_to_none():
-    assert telemetry.extract_usage(_fake_completion(100, 50)) == (100, 50)
-    assert telemetry.extract_usage(SimpleNamespace()) == (None, None)
-    assert telemetry.extract_usage(SimpleNamespace(usage_metadata=SimpleNamespace())) == (None, None)
+    assert telemetry.extract_usage(_fake_completion(100, 50)) == (100, 50, None)
+    assert telemetry.extract_usage(_fake_completion(100, 50, cached=80)) == (100, 50, 80)
+    assert telemetry.extract_usage(SimpleNamespace()) == (None, None, None)
+    assert telemetry.extract_usage(SimpleNamespace(usage_metadata=SimpleNamespace())) == (None, None, None)
 
 
 def test_estimate_cost_is_none_for_unknown_model_or_missing_tokens():
@@ -113,8 +118,20 @@ def test_success_writes_an_ok_row_with_usage():
     row = rows[0]
     assert (row.surface, row.model, row.outcome) == ("enrich", "gemini-3.6-flash", "ok")
     assert (row.prompt_tokens, row.completion_tokens) == (200, 80)
+    assert row.cached_tokens is None  # provider reported no cache hit — unknown, never fake 0
     assert row.est_cost_usd == pytest.approx((200 * 0.30 + 80 * 2.50) / 1e6)
     assert row.latency_ms >= 0
+
+
+def test_cached_tokens_ride_the_row_but_never_discount_the_estimate():
+    # Walk 203 — provider-cache hits are RECORDED; the cost estimate deliberately
+    # ignores the discount (rates drift; overcounting is safe for a shout budget).
+    with telemetry.record("enrich", "gemini-3.6-flash") as rec:
+        rec.set_usage_from(_fake_completion(200, 80, cached=150))
+
+    row = _rows()[-1]
+    assert row.cached_tokens == 150
+    assert row.est_cost_usd == pytest.approx((200 * 0.30 + 80 * 2.50) / 1e6)
 
 
 def test_provider_down_and_caller_error_are_distinct_outcomes():
@@ -186,7 +203,7 @@ def test_ops_llm_requires_auth_and_rolls_up_per_surface():
     with telemetry.record("enrich", "gemini-3.6-flash") as rec:
         rec.set_usage_from(_fake_completion(100, 10))
     with telemetry.record("enrich", "gemini-3.6-flash") as rec:
-        rec.set_usage_from(_fake_completion(300, 30))
+        rec.set_usage_from(_fake_completion(300, 30, cached=250))
     with pytest.raises(APIError):
         with telemetry.record("chat", "gemini-3.6-flash"):
             raise APIError(code=503, response_json={}, response=None)
@@ -198,10 +215,13 @@ def test_ops_llm_requires_auth_and_rolls_up_per_surface():
     enrich = body["surfaces"]["enrich"]
     assert (enrich["calls"], enrich["ok"]) == (2, 2)
     assert enrich["prompt_tokens"] == 400
+    # Walk 203 — provider-cache hits roll up: only the second call carried any.
+    assert enrich["cached_tokens"] == 250
     assert enrich["p50_latency_ms"] is not None
     chat = body["surfaces"]["chat"]
     assert (chat["calls"], chat["provider_down"]) == (1, 1)
     # Chat carried no usage → None (unknown), never 0.
     assert chat["prompt_tokens"] is None
+    assert chat["cached_tokens"] is None
     assert body["budget"]["exceeded"] is False
     assert body["budget"]["spent_est_usd"] > 0

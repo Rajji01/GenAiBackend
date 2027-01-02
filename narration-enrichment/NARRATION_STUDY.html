@@ -2649,6 +2649,46 @@
     not-claim: capacity (wo prod hardware + workers + real data volume maangta hai — named, not faked).</p>
   </div>
 
+  <div class="iq-day-header" id="iq-walk-w203">
+    <h3>§3-14 · W203 — cached_tokens: provider-cache telemetry</h3>
+    <span class="iq-anchor">files: <code>telemetry.py</code>, <code>db.py</code> llm_calls, <code>/ops/llm</code></span>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · App cache vs provider cache</span>
+    <p class="iq-question"><strong>Q1.</strong> semantic_cache.py aur Gemini ka prompt cache — dono "cache"
+    hain; kya bachata hai kaun, aur dono ka invalidation EK hi jagah se kaise nikalta hai?</p>
+    <p class="iq-hint">Hint: semantic cache POORI call dodge karta hai (0 tokens — meaning-key, cosine ≥ 0.985);
+    provider cache call ka INPUT-PREFIX discount karta hai, call phir bhi hoti hai (byte-prefix key). Compose
+    hote hain: pehle app cache, miss pe provider cache. Invalidation: prompt_registry ka sha bump semantic
+    cache ko walk-125 se bust karta hai AUR template bytes badalne se provider prefix bhi naya = dono layers
+    ek version-bump se bust — versioned-artifact discipline dono jagah fire.</p>
+  </div>
+
+  <div class="iq easy">
+    <span class="iq-label">Easy · None vs 0, saatvi baar</span>
+    <p class="iq-question"><strong>Q2.</strong> cached_tokens pre-203 rows me NULL hai aur chat surface pe bhi
+    None — 0 kyu nahi likha? Aur _ensure_column yahan Flyway se kaise alag hai?</p>
+    <p class="iq-hint">Hint: None = "provider ne report nahi kiya / us waqt column tha hi nahi" = UNKNOWN;
+    0 = "maapa aur zero tha" — dono ko merge karna dashboards se jhooth bulwana hai (/stats rule, walk-122 ka
+    tokens precedent). _ensure_column = PRAGMA-guarded additive-only ALTER (SQLite ka mini-Flyway, Card 22):
+    nullable-first arrival, purana DB naya code boot karta hai; Flyway versioned-history wala bhaari rung hai
+    jo multi-service Postgres pe hai (§3-10).</p>
+  </div>
+
+  <div class="iq conceptual">
+    <span class="iq-label">Conceptual · kyu record kiya par discount nahi</span>
+    <p class="iq-question"><strong>Q3.</strong> cached_tokens record hota hai par est_cost_usd cached discount
+    apply NahI karta — deliberate kyu? Aur fleet pe ye meter in-process counters (/metrics) se ownership me
+    kaise alag hai?</p>
+    <p class="iq-hint">Hint: (1) rates drift karte hain (research me hi sources conflict + Gemini rates
+    2027-01-01 se double) — galat discount = budget ka shout LATE = exactly galat direction; overcount safe
+    hai jab budget sirf chillata hai, block nahi karta. Count = fact (record karo), discount = rate-card
+    decision (operator ka). (2) provider cache WORKSPACE-scoped hai — saare replicas ka shared meter, rows DB
+    me = fleet-safe by construction; in-process counters per-replica hain aur unka fleet-math scraper ka SUM
+    hai (walk-47 rule + H29 ka inventory split).</p>
+  </div>
+
   <div class="iq-day-header" id="iq-walk-w200">
     <h3>§3-14 · W200 — LLM listwise reranker (precision rung, ships OFF)</h3>
     <span class="iq-anchor">files: <code>reranker.py</code>, <code>rag._maybe_rerank</code>, <code>eval/run_eval_retrieval.py --rerank</code></span>

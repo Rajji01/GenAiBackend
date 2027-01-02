@@ -117,6 +117,10 @@ class OpsLlmSurfaceStats(BaseModel):
     p95_latency_ms: float | None = None
     prompt_tokens: int | None = None      # None = no priced calls, not zero usage
     completion_tokens: int | None = None
+    # Walk 203 — provider-cache hits (Gemini implicit caching): how many of
+    # prompt_tokens came discounted from the provider's OWN prompt cache.
+    # None = provider reported nothing today, never a fake 0.
+    cached_tokens: int | None = None
     # Walk 40 — prompt versions seen on this surface TODAY. None = this
     # surface's calls carry no version yet. Two entries in one day means
     # a prompt deploy happened mid-traffic — the bisect line.

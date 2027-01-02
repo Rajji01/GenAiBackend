@@ -1192,6 +1192,7 @@ def ops_llm(
 
         prompt_total = [r.prompt_tokens for r in mine if r.prompt_tokens is not None]
         completion_total = [r.completion_tokens for r in mine if r.completion_tokens is not None]
+        cached_total = [r.cached_tokens for r in mine if r.cached_tokens is not None]
         versions = sorted({r.prompt_version for r in mine if r.prompt_version is not None})
         surfaces[surface] = OpsLlmSurfaceStats(
             calls=len(mine),
@@ -1202,6 +1203,7 @@ def ops_llm(
             p95_latency_ms=_pct(0.95) if latencies else None,
             prompt_tokens=sum(prompt_total) if prompt_total else None,
             completion_tokens=sum(completion_total) if completion_total else None,
+            cached_tokens=sum(cached_total) if cached_total else None,
             prompt_versions=versions or None,
         )
 

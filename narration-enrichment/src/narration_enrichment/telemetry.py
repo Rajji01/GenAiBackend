@@ -43,19 +43,29 @@ OUTCOME_PROVIDER_DOWN = "provider_down"
 OUTCOME_ERROR = "error"
 
 
-def extract_usage(completion) -> tuple[int | None, int | None]:
+def extract_usage(completion) -> tuple[int | None, int | None, int | None]:
     """Defensive read of google-genai's usage_metadata off the raw
     completion `create_with_completion` returns. Any missing attribute
-    → (None, None): an SDK reshape must degrade telemetry, never break
-    the call path."""
+    → None in that slot: an SDK reshape must degrade telemetry, never
+    break the call path.
+
+    Walk 203 adds the third slot — `cached_content_token_count`: how
+    many prompt tokens Gemini served from its IMPLICIT prompt cache
+    (course lesson 25). A COUNT only: `estimate_cost` deliberately does
+    NOT apply the cached discount — provider cache rates drift (and our
+    own research found sources conflicting on them), and for a
+    shout-only budget OVERcounting is the safe direction. None = the
+    provider reported nothing, never a fake 0 (the /stats rule)."""
     meta = getattr(completion, "usage_metadata", None)
     if meta is None:
-        return None, None
+        return None, None, None
     prompt = getattr(meta, "prompt_token_count", None)
     out = getattr(meta, "candidates_token_count", None)
+    cached = getattr(meta, "cached_content_token_count", None)
     return (
         int(prompt) if isinstance(prompt, (int, float)) else None,
         int(out) if isinstance(out, (int, float)) else None,
+        int(cached) if isinstance(cached, (int, float)) else None,
     )
 
 
@@ -76,9 +86,10 @@ class _Recorder:
     def __init__(self) -> None:
         self.prompt_tokens: int | None = None
         self.completion_tokens: int | None = None
+        self.cached_tokens: int | None = None
 
     def set_usage_from(self, completion) -> None:
-        self.prompt_tokens, self.completion_tokens = extract_usage(completion)
+        self.prompt_tokens, self.completion_tokens, self.cached_tokens = extract_usage(completion)
 
 
 @contextmanager
@@ -135,6 +146,7 @@ def _write_row(
                 outcome=outcome,
                 prompt_tokens=rec.prompt_tokens,
                 completion_tokens=rec.completion_tokens,
+                cached_tokens=rec.cached_tokens,
                 est_cost_usd=cost,
                 prompt_version=prompt_version,
             ))

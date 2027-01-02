@@ -174,6 +174,7 @@ _ensure_column("policy_chunks", "context_header", "VARCHAR")
 _ensure_column("chat_sessions", "summary", "VARCHAR")
 _ensure_column("chat_sessions", "summary_turn_id", "INTEGER")
 _ensure_column("chat_turns", "retrieval_confidence", "VARCHAR")
+_ensure_column("llm_calls", "cached_tokens", "INTEGER")
 
 
 def get_db():
@@ -1075,6 +1076,11 @@ class LlmCall(Base):
     outcome = Column(String, nullable=False)  # ok | provider_down | error
     prompt_tokens = Column(Integer, nullable=True)
     completion_tokens = Column(Integer, nullable=True)
+    # Walk 203 — prompt tokens the provider served from its OWN prompt
+    # cache (Gemini implicit caching; course lesson 25). Count only —
+    # est_cost_usd does NOT apply the cached discount (rates drift;
+    # overcounting is the safe direction for a shout-only budget).
+    cached_tokens = Column(Integer, nullable=True)
     est_cost_usd = Column(Float, nullable=True)
     # Walk 40 — which prompt TEMPLATE produced this call (content-derived
     # version from prompt_registry). None = the surface isn't versioned
