@@ -562,6 +562,36 @@ first, then gate — eval-gated adoption applies to eval thresholds too.
 live-caught bug gets a bank entry the walk it happens (walk-29's three catches and walk-47's
 @property miss are candidates if more STARs are ever wanted).
 
+## "We have evals" — WHICH of the four? (walk 206; the 2026 field-guide taxonomy, mapped to shipped code)
+
+**The 2026 practitioner consensus** (field guide + the arXiv "Minimum Viable Evaluation
+Suite" paper): "evals" is four DIFFERENT disciplines, and a team that can't say which one
+it means doesn't really have evals. The interview move: when the word comes up, split it —
+then show you've shipped all four tiers.
+
+| Tier | What it is | Shipped here |
+|---|---|---|
+| **1. Offline benchmarks** | Golden sets, versioned, gating releases fail-closed | EvalOps (P-IV): checksum-versioned datasets, `evalops gate` exit-1, **4 dogfood customers** in CI; candidate mining closes the loop (prod failure → human promotes → new golden version) |
+| **2. Online evals** (sampled prod traces) | Judge REAL traffic, not a curated set | Shadow mode (w121: candidate model on sampled real requests, users structurally unaffected, `/ops/shadow` agreement); structural verdicts persisted per chat turn (w134/138: `retrieval_confidence` → `/ops/gaps` weak-rate); PSI drift (w123) = the zero-label always-on rung |
+| **3. Runtime guardrails** | Per-request checks that change THIS response | Earned citations (overwrite from ground truth), merchant-evidence lie-detector (fake quote dropped + confidence capped), sufficiency gate (instruct-to-abstain), reranker/rewrite validation — model proposes, code decides |
+| **4. Judge calibration** | Prove the judge agrees with humans BEFORE it gates | `evalops judge calibrate` (κ, <30 labels or <0.85 agreement → CANNOT GATE, fail-closed, zero spend — the task never runs); faithfulness runner is deliberately a CALIBRATION run |
+
+**The beats that separate seniors:**
+- **The tiers have different economics and different blind spots.** Offline is cheap and
+  biased toward what you thought to collect; online is unbiased but unlabeled (which is why
+  tier-2 here is STRUCTURAL verdicts and agreement rates, not model-graded scores); runtime
+  guardrails are the only tier that saves THIS user; calibration is what keeps tier-1/2
+  model-judges from being vibes with a dashboard.
+- **The arrows between tiers are the system.** Tier-2 findings feed tier-1 (gap feed = corpus
+  backlog, mining = candidate goldens); tier-4 licenses judges to operate in tiers 1–2;
+  tier-3 events (divergence logs, capped confidences) are tier-2 signals for free.
+- **Trap-Q:** *"just add an LLM-judge to score every prod response?"* — that's tier-2 run with
+  an uncalibrated tier-4 at tier-3's latency and N× the bill: three category errors in one
+  sentence. Sample it, calibrate it, and keep per-request checks structural.
+
+**One-liner:** *"Ask which of the four they mean: golden gates, sampled prod judging, runtime
+guards, or judge calibration — we shipped all four, and the arrows between them."*
+
 ## Open GenAI angles to build (backlog)
 - ~~**RAGAS / faithfulness metrics**~~ ✅ **SHIPPED, both halves** — retrieval (code-graded recall@k/MRR, Walk 7, card above) + **faithfulness judge** (model-graded, Walk 10: `faithfulness.py`). Interview beats for the judge half: the judge DECOMPOSES (claims + verbatim unsupported quotes), the CODE computes the score (supported/total — never delegate arithmetic to a model); checkable outputs get checked (count clamp, phantom-quote drop → `judge_divergence` logs — a judge wrong on checkable facts earns suspicion on uncheckable ones); judged material is data-framed (injection in the ANSWER can't instruct the judge); rubric versioned; fail-closed gate **with a per-case floor** (one hallucinated answer can't hide in a good mean); and the runner is a judge-CALIBRATION run on labeled cases — calibrate the judge before it gates unlabeled prod answers. The code-graded-vs-model-graded split in one sentence: *rank math needs no judge; "did the answer stick to the context" does.*
 - ~~Semantic caching~~ ✅ **SHIPPED, invalidation included** (`narration-enrichment/semantic_cache.py` + `/ops/cache`): cosine ≥ 0.985 vs past enrichments → skip the LLM, limiter, breaker; reuses the RAG embedding (no new table); degrade-not-fail. **Walk 25 closed "invalidation = the hard part" with the two cheapest-correct guards:** (1) TTL — answers older than `SEMANTIC_CACHE_TTL_HOURS` (168) never reused (drift bound); (2) **policy-version bust** — an answer stored BEFORE the newest policy ingest is ineligible (`created_at < max(policy_docs.ingested_at)` — a timestamp compare, zero schema; every ingest busts the whole cache implicitly, which is exactly what "the ground truth changed" should do). `stale_skips` counter on `/ops/cache` separates freshness-misses from novel-text-misses. **Interview beats:** exact-vs-semantic cache, the false-hit risk, pipeline position, and now the invalidation ladder — TTL (time) → version key (corpus state) → per-entry dependency tracking (the expensive end nobody needs at this scale). Full note: `narration-enrichment/SEMANTIC_CACHE_DESIGN.md`. **The layer BELOW this one — PROVIDER prompt caching (Claude `cache_control` vs Gemini context caching) — is course lesson 25** (`anthropic-course/concepts/25_prompt_caching.md`, walk 201): semantic cache dodges the CALL, prompt cache discounts the call's input-prefix; they compose, and `prompt_registry`'s sha bump busts both at once. Fleet beats live there: deploy write-stampede (single-flight/pre-warm), model-scoped namespaces (the fallback path runs COLD — cost rises during the outage), break-even math (2 req @5-min TTL), and the silent-regression standing test (`cache_read_input_tokens > 0` on a second identical request).
