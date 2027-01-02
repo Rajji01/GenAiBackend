@@ -1117,3 +1117,55 @@ answer. (FDE S18 is this answer in sales clothes.)
 
 **One-liner:** *"The extractor is 10% of the design; custody, provenance and the review loop
 are the other 90% — and they're what the customer is actually buying."*
+
+## H29 — "Your LLM platform runs on one box. Take it to N replicas — what breaks?" (drafted — walk 202)
+
+The question behind the question: **do you know which of your guarantees secretly live in
+process memory?** Single-box designs accumulate invisible assumptions; the senior answer is
+an INVENTORY, not a shrug. Walk the narration platform's own guards and name each one's
+distributed upgrade — every row below is shipped code with a known flip.
+
+**Step 0 — the two honest buckets.** Split all state by WHERE it lives:
+- **Already replica-safe (in the DB):** enrichment rows, idempotency keys (PK race already
+  designed for — the walk-H3 "winner's row" rule IS the multi-replica answer), jobs table
+  (claim-by-CAS = any number of workers), disputes/audit trails, chat sessions. The platform's
+  CORRECTNESS story survives N replicas untouched — because every correctness decision was
+  pushed into the DB from day 1. Say this first: it's the part most designs get wrong.
+- **In-process, per-replica (the confession list):** circuit breaker state, load-shed counter,
+  sliding-window rate limiter, MCP token buckets, semantic-cache hit counters. Each was a
+  DELIBERATE §3-7 call at one replica — now each needs a named upgrade or a named acceptance.
+
+**Step 1 — per-guard, the distributed verdict:**
+
+| Guard (shipped) | At N replicas | Upgrade (and its cost) |
+|---|---|---|
+| Sliding-window limiter (mirrors Gemini's EXTERNAL quota) | N× the real quota reaches the provider — real 429s return | Shared Redis window (ticketing's Lua bucket is the shipped twin) — adds a Redis dependency + its outage posture (fail-open, shed backstops) |
+| Circuit breaker | Each replica trips alone: replica-2 keeps burning timeouts on a down provider replica-1 already knows about | Acceptable at small N (each learns in ~threshold calls) — say it; at large N, shared breaker state in Redis, BUT a shared breaker is also a shared false-positive blast radius. Trade named, not hand-waved |
+| Load shed (in-flight cap 8) | Per-replica cap is CORRECT — it protects THIS process's event loop. No change | The rare in-process guard that's right by construction — knowing which one NOT to move is the senior beat |
+| MCP per-key buckets | A key gets N× burst by spraying replicas | Redis bucket (same Lua), or sticky-by-key routing at the gateway — sticky is cheaper but couples routing to auth |
+| Semantic-cache counters (/ops/cache) | Each replica reports its own hit-rate; dashboards lie by N | Counters are OBSERVABILITY, not correctness: scrape per-replica and let Prometheus SUM — the walk-47 rule (fleet math is the scraper's job). The cache DATA is already in the DB — shared by construction |
+| Worker sweep (stale jobs, purges) | N sweeps fire N× — duplicate re-sends, racing purges | scheduler_locks lease (ticketing walk-16, copied per the no-shared-libs rule): one leased tick fleet-wide; idempotent sweep actions remain the correctness net |
+| Provider prompt cache (lesson 25) | GOOD news: provider-side, workspace-scoped — replicas SHARE hits. BAD: deploy = N replicas cold-start the same new prefix = write stampede | Single-flight warm (1 request, await first streamed token, then the rest) or a `max_tokens: 0` pre-warm in the deploy hook |
+
+**Step 2 — the DB itself.** SQLite = one writer = the real single-box pin. The flip is
+Postgres (H18's ladder), and the code was written for it: SQLAlchemy seam, CAS updates as
+single UPDATE statements, no SQLite-only pragmas in logic. The subtle porting bug to NAME:
+SQLite's single-writer serialization was silently masking write races that Postgres's MVCC
+will let interleave — every CAS must be re-proven under concurrency, not assumed ported.
+
+**Step 3 — what does NOT need solving (say it unprompted).** No sticky sessions (chat memory
+is DB rows, any replica serves any turn); no distributed transactions (every cross-step flow
+is already saga-shaped: checkpoint rows + idempotent retries); no leader election beyond the
+lease (the sweeps are the only singleton work).
+
+**Trap-Q:** *"Just put the breaker and limiter in Redis and you're done?"* — Now Redis is in
+the request path of every call: its latency adds to YOUR p99 and its outage needs a posture
+(fail-open = guards vanish under the exact load that needs them; fail-closed = Redis outage
+becomes a full outage). The shipped answer: per-guard placement — quota mirror shared
+(correctness vs an external meter), shed local (protects the local process), breaker local
+until measured pain (false-positive blast radius). **"Where does this state live?" is
+per-guard, never global.**
+
+**One-liner:** *"Scaling out is an inventory problem: every guarantee either already lives in
+the DB, gets a shared-store upgrade with a named outage posture, or is confessed as
+per-replica — the failure mode is the guarantee nobody re-homed."*
