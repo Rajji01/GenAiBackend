@@ -323,4 +323,17 @@ conceptual). Cross-linked from `interview-prep/GENAI.md`. Answers in `<details>`
 
 ---
 
+## Lesson 25 — Prompt caching (Claude vs Gemini, fleet lens)
+
+**Q1 (easy).** Claude pe 5-min TTL ka break-even 2 requests kyu hai? Math likho — aur 1h TTL ka break-even 3+ kyu ho jaata hai?
+<details><summary>answer</summary>Write premium 1.25×, read ~0.1×, uncached 1×. Do requests cached: 1.25 + 0.1 = 1.35× vs uncached 2× → dusri request se hi profit. 1h TTL ka write 2× hai: do requests = 2 + 0.2 = 2.2× vs 2× uncached → LOSS; teen = 2.3× vs 3× → tab profit. Isliye 1h TTL sirf tab jab start-to-start gap 5–60 min ho (continuous traffic me har read 5-min entry ka timer FREE me refresh karta hai — wahan 1h ka doubled write pure waste hai). Aur ek floor yaad rakho: minimum cacheable prefix (512–4096 tok, model-dependent) ke neeche marker SILENTLY kuch nahi karta — `cache_creation_input_tokens: 0`, koi error nahi.</details>
+
+**Q2 (easy).** `25_prompt_caching_claude.py` ka call 3 prefix ke AAGE ek `session: <timestamp>` line jodta hai aur assert karta hai `cache_read == 0`. Wahi line prefix ke PEECHHE (user message me) hoti to kya hota — aur iska hamara apna prompt-order rule se kya rishta?
+<details><summary>answer</summary>Cache = prefix match on exact bytes (tools → system → messages order). Line AAGE judi → pehle hi byte se divergence → breakpoint tak ka SAB miss, naya write premium. Wahi line user message me (last breakpoint ke BAAD) hoti to system-prefix ka read barkarar rehta — volatile content ko end me rakhna hi pura design hai. Rishta: GENAI context-assembly card ka order (rules first, data framed middle, question LAST) humne injection-safety ke liye banaya tha — wahi stability-order caching ke liye accidentally perfect hai. Ek design, do dividends. Prod corollary: `datetime.now()` / uuid / unsorted json system prompt me = silent 100% miss, errors zero, bill 3×.</details>
+
+**Q3 (conceptual).** "Claude ka cache stateless hint hai, Gemini ka stateful lease" — explain karo, aur phir fleet pe teen distributed gotchas batao jo single-laptop demo me kabhi nahi dikhte.
+<details><summary>answer</summary>Claude: `cache_control` request ke andar ek marker — koi handle nahi, koi delete nahi, TTL khud expire; placement operator ki zimmedari (galat placement = write premium with zero reads — measured case me caching se MEHNGA). Gemini: explicit `caches.create` ek NAMED server object deta hai — create→reference→delete lifecycle, discount guaranteed par per-token-per-HOUR storage meter; upar se implicit caching free-bonus (no guarantee). Fleet gotchas: (1) **deploy write-stampede** — entry readable tabhi jab pehla response stream hona shuru ho, to 50 concurrent identical requests = 50 full-price writes, 0 reads; fix = single-flight (1 bhejo, first token ka wait, phir N−1) ya `max_tokens: 0` pre-warm — ticketing AvailabilityCache ka SETNX fill-lock, provider edition. (2) **Model-scoped namespace** — `model_router` ka fallback outage pe dusre model pe jaata hai = cold cache = outage ke waqt hi input cost full; cheap-model cascade bhi isi tax se cache reuse todta hai. (3) **Workspace isolation + silent regression** — staging/prod alag workspace = alag caches (low hit-rate pe pehle YE check karo), aur sabse mehenga failure hamesha silent hai: standing integration test chahiye "second identical request → cache_read > 0".</details>
+
+---
+
 <!-- Next lesson's section goes here. Keep each lesson small: 2 easy + 1 conceptual. -->
