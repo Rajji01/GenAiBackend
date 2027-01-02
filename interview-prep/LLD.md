@@ -1040,6 +1040,62 @@ checkpoint cadence IS the transaction boundary design.
 **One-liner:** *"Kill it anywhere; it resumes at zero re-spend, refuses a second resumer,
 and a garbage reply can end a task but never fire a tool."*
 
+### Card 26 — "Design a distributed lock / lease service" (walk 204 — five shipped lease shapes + the fencing-token beat)
+
+**The question behind the question:** do you know that a distributed "lock" cannot actually
+guarantee mutual exclusion on its own — and what you add to make that honest? The repo has
+FIVE shipped lease shapes; the card is the decision tree between them plus the one beat
+none of them needed yet (fencing tokens) said out loud.
+
+**Step 1 — lease, never lock.** A lock with no expiry + a crashed holder = a permanently
+wedged system; the first design decision is always a LEASE (expiry is the crash story).
+That immediately buys the first trap: expiry needs a CLOCK — whose?
+- `scheduler_locks` (ticketing w16): ONE atomic upsert `INSERT … ON CONFLICT … WHERE
+  locked_until <= now()` — **the DB's `now()` on both branches, so replica clock skew is
+  irrelevant**. The clock lives where the state lives.
+- Redis `SETNX … PX` (seat hold, single-flight fill lock, waiting-room pass): Redis TIME is
+  the single clock, TTL is the lease.
+
+**Step 2 — the four shipped shapes, picked by what the critical section DOES:**
+
+| Shape (shipped) | Critical section | Why this shape |
+|---|---|---|
+| SETNX + TTL (seat hold) | User-facing reservation, UX-scale seconds | Cheap, self-expiring; correctness is NOT here — `@Version` in the DB is the LAW (two-tier) |
+| Leased tick (`scheduler_locks`, 55s < 60s tick) | Janitor sweep that makes HTTP calls per row | Holding ROW locks across network I/O invites lock-timeout storms — lease the TICK, keep actions idempotent |
+| SKIP-LOCKED row claim (outbox) | In-process, bounded batch, no network inside the tx | The DB row lock IS the lease; crash = rollback frees instantly — no timer needed |
+| Explicit steal (`executor_token`, deep-research P4) | A PRICED agent run a human may resume | Deliberately NOT a time-lease: no timeout guess, no clock skew debate — takeover is an OPERATOR decision (`--steal`), and per-step ownership recheck stops a stolen executor within one step |
+
+The senior beat is the FOURTH row: sometimes the right lease duration is "never — ask a
+human," because a wrong auto-expiry either double-runs a priced workload or strands it.
+
+**Step 3 — fencing tokens (the beat the interviewer is fishing for).** Any lease has the
+GC-pause / stop-the-world hole: holder pauses past expiry, lease moves on, the OLD holder
+wakes and writes, believing it still holds the lock. Expiry alone cannot fix this — the
+fix is a **monotonically increasing token issued with every grant, checked by the RESOURCE
+on every write** ("reject any token older than the newest seen"). The write target becomes
+the last line of defense, not the lock service. The repo never needed a separate token
+because every protected write is already CAS-shaped — `WHERE status = 'QUEUED'`,
+`@Version`, `WHERE executor_token = :mine` — **a CAS predicate IS a fencing check folded
+into the write**. Say that sentence; it's the whole card.
+
+**Step 4 — what the service itself needs** (if they push to "now build mini-Chubby"):
+grant = atomic CAS on (name, holder, expiry, **token++**); renew = same CAS guarded by
+holder+token; release = best-effort (expiry is the real cleanup); reads of "who holds it"
+are advisory only (stale the moment they return). Availability fork named honestly:
+DB-backed (simple, single-region, the shipped rung) vs consensus-backed
+(ZooKeeper/etcd — buy it, never build it in an interview answer; §3-7 at system scale).
+
+**Trap-Q:** *"Redis SETNX is my lock service, done?"* — Three holes to name: (1) no fencing
+token → the GC-pause write-after-expiry hole unless every consumer write is CAS-shaped;
+(2) single Redis = the lock's availability is your system's availability (and Redlock's
+multi-node answer has its own clock-assumption controversy — name the debate, don't
+relitigate it); (3) fail-posture per USE: an abuse-guard lease fails OPEN (w19 rate
+limiter), a correctness lease fails CLOSED (skip the tick — w16's sweeps).
+
+**One-liner:** *"Expiry is the crash story, the resource's own CAS is the fencing story,
+and the clock must live where the state lives — a lease service that can't say those three
+sentences is a deadlock generator with an API."*
+
 ## LLD fundamentals to keep sharp (backlog — one card per walk)
 - ~~SOLID with a repo example per letter~~ ✅ → Card 6 above.
 - ~~Composition-over-inheritance example from the repo~~ ✅ → Card 6 above (LedgerRecordingGateway story).
