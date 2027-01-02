@@ -792,6 +792,45 @@ answer that wins the room is a harness and a decomposition, not a number.
 with a breaker, my overhead I measure on your hardware, and my refusal speed I'm proudest
 of, because that's what you feel during an incident."*
 
+## S20 — "Your model vendor just doubled prices / deprecated the model. What happens to us?" (walk 205)
+
+It stopped being hypothetical this week: Google's Gemini Flash rates **doubled on
+2027-01-01** (input, output, caching AND storage), and every provider retires models on
+its own clock. The customer's real question is *"did we buy a platform or a bet on one
+vendor's pricing page?"* The answer is a list of shipped seams, walked in the order the
+incident would actually use them:
+
+1. **You hear about it from the platform, not the invoice.** `llm_calls` rows carry
+   est-cost per call and the daily budget SHOUTS when crossed (`llm_budget_exceeded` —
+   observe-and-shout, never blocks). A price doubling shows up as the shout firing at half
+   the usual traffic — day 1, not month-end. Honesty beat: the price table is an ESTIMATE
+   (`est_cost_usd` — the "est" is load-bearing); the invoice is truth, the estimate is the
+   tripwire, and the table is updated **alongside** model changes, which the next step makes
+   routine.
+2. **Model swap = config, not rewrite.** `MODEL_*` env per surface (`model_router`) — the
+   cheaper replacement model is an env flip. But a flip without evidence is a gamble, so:
+3. **The eval gates the swap.** Golden sets re-run against the candidate (`evalops gate`,
+   fail-closed); **shadow mode** (walk 121) runs the candidate on sampled REAL traffic with
+   users structurally unaffected — `/ops/shadow`'s agreement rate is the flip input.
+   Accuracy-vs-price is the CUSTOMER's trade to make, with numbers on both sides.
+4. **The cost levers that don't touch quality come first.** Semantic cache (whole calls
+   dodged — hit-rate on `/ops/cache`), in-batch dedup + idempotent replays (counters
+   shipped), and now provider prompt caching telemetry (`cached_tokens`, walk 203) — on a
+   price hike you first measure how much of the bill is already discounted-or-dodged
+   before renegotiating what's left.
+5. **Deprecation is the same playbook with a deadline.** Shadow the successor early (the
+   vendor's own migration window is your shadow window), gate, flip, keep the old model's
+   env value as the documented rollback until the retirement date makes rollback a fiction —
+   say that last part out loud; a rollback line past the cutoff is theater.
+
+**The unprompted honesty:** cache-dependent economics move too — a model swap lands on a
+COLD provider-cache namespace (lesson 25: caches are model-scoped), so the first day after
+a flip costs more than steady state even if the new model is cheaper per token. Budget the
+transition, not just the destination.
+
+**One-liner:** *"Vendor churn is a WHEN, not an IF — we built it as a config-and-eval event
+with its own dashboard, not a rewrite with its own quarter."*
+
 ## Open FDE angles to build (backlog)
 - ~~A **cost model**: "10k enrichments/day → token cost → which model routes where"~~ ✅ shipped above (§3-14 walk 17 deposit).
 - ~~The **demo script** — the literal click-path that shows value in 5 minutes.~~ ✅ shipped (§3-14 walk 19) → `narration-enrichment/DEMO.md`. **Backlog clear — next FDE deposits come from new walks' material.**
