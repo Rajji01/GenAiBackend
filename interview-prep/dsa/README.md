@@ -32,7 +32,7 @@ So it runs as its own thread — pattern by pattern, a few problems each, with n
 | 1 | Two pointers / sliding window | `rate_limiter.py` sliding window; chat memory cap = fixed window | 2 | started (#3 HitCounter, #15 LC3 variable window) |
 | 2 | Hashing / frequency map (+ prefix sums) | `merchant_norm.canonicalize` (canonical-key grouping); dedup by event_id; running balance = prefix sum | 2 | started (#9 Group Anagrams, #16 Subarray Sum = K) |
 | 3 | Binary search (on answer too) | threshold/cap tuning against an SLO (shape) | 2 | started (#7 Rotated Search + boundary template) |
-| 4 | Stack / monotonic stack | "next event that clears me" over a time series (stopped-charge shape) | 1 | started (#8 Daily Temperatures) |
+| 4 | Stack / monotonic stack + deque | "next event that clears me" over a time series (stopped-charge shape); windowed extremum = rate-limiter skeleton with max instead of count | 2 | started (#8 Daily Temperatures, #28 Sliding Window Maximum) |
 | 5 | Linked list | LRUCache's sentinel DLL; named-transition state machines avoid cycles structurally | 2 | started (#10 Reverse + Floyd cycle entry) |
 | 6 | Trees / BST / traversal | recovery decision tree (shape only); "local checks pass, global invariant broken" = the walk-12 guard-order bug class | 3 | started (#17 Validate BST, #19 LCA ×2, #23 Trie) |
 | 7 | Graphs (BFS/DFS/topo/union-find) | blast-radius reachability; state graphs avoid cycles by construction; Flyway = enforced topo order; BFS-as-clock; merchant canonical-merge = DSU | 4 | started (#12 Islands, #13 topo, #14 multi-source BFS, #27 Union-Find) |
@@ -468,3 +468,22 @@ first run — graphs row → 4 entries; the pattern's union-find half finally op
 - **Repo bridge:** `merchant_norm`'s canonical-key merge is union-find in disguise (Accounts
   Merge LC721: emails = nodes, accounts = edges); walk-9's bug ("Swiggy"(2) + "SWIGGY Ltd"(2)
   both dying under `HAVING >= 4` before uniting) = aggregating BEFORE the union step.
+
+**#28 · [2027-01-02] Sliding Window Maximum (LC239, monotonic DEQUE)** —
+[`stacks/SlidingWindowMaximum.java`](stacks/SlidingWindowMaximum.java) (compiled + self-asserting
+`main` ALL GREEN first run — 200 randomized cases brute-checked, 200k/k=1000 in 17ms; stacks
+row -> 2 entries, the pattern's deque half opened)
+- **The shape to recite:** "windowed max/min with enqueue-right AND expire-left" => a
+  DECREASING deque of INDICES. New element kills weaker tail candidates (bigger AND newer =
+  dies later, can never be beaten by them); front leaves only when its INDEX expires.
+- **Why not a heap, said fully:** a heap can't evict the element that just left the window —
+  you need (value,index) pairs + a stale-discard loop at the top, i.e. the deque's front-expiry
+  done worse at log n per step. Monotonic deque = eviction free because candidates stay sorted
+  by construction.
+- **Traps asserted:** index-expiry not value-eviction (duplicates `[4,4,2,1]` pinned); answers
+  only from `i >= k-1`; strict-vs->= tail-kill BOTH correct — asserted to AGREE against brute
+  force on 200 duplicate-heavy randomized arrays (know why, don't memorize which).
+- **Amortized sentence:** every index enters once, leaves once (expiry or kill) => O(n) despite
+  the nested while — #8's "pushed once, popped once", deque edition.
+- **Repo bridge:** `rate_limiter.py`'s sliding window IS this skeleton (expire-left, append-
+  right — it needs count, not max); drift monitor's rolling windows (w123/133) same shape.
