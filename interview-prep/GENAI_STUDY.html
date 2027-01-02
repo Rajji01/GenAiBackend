@@ -498,7 +498,14 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
 </div>
 
 <div class="card">
-  <h3><span class="qno">34.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
+  <h3><span class="qno">34.</span>"We have evals" — char alag cheezein hain, KAUNSI? (walk 206 ka study twin)</h3>
+  <p class="ez"><b class="tag">EASY WAY</b> 2026 ka field-guide consensus: "evals" bolne wali team se poochho KAUNSA tier — kyunki char alag disciplines hain, alag economics ke saath: (1) <b>Offline golden gates</b> — versioned datasets, fail-closed exit-1 (EvalOps: checksum-versioned, 4 dogfood customers CI mein); sasta par BIASED — sirf wahi test hota hai jo tumne socha collect karna. (2) <b>Online evals on sampled prod traces</b> — REAL traffic judge karo; unbiased par UNLABELED — isliye humara tier-2 STRUCTURAL hai (shadow agreement rate, persisted retrieval verdicts → <code>/ops/gaps</code> weak-rate, PSI drift = zero-label always-on rung), model-graded scores nahi. (3) <b>Runtime guardrails</b> — per-request checks jo ISI response ko badalte hain: earned citations, merchant-evidence lie-detector (fake quote drop + confidence cap), sufficiency gate — <b>ek hi tier hai jo IS user ko bachata hai</b>; baaki teeno agle ko bachate hain. (4) <b>Judge calibration</b> — judge ko gate karne ka LICENSE chahiye: &lt;30 labels ya &lt;0.85 agreement → CANNOT GATE, task chala hi nahi (zero spend). <b>Arrows between tiers = the system:</b> tier-2 findings tier-1 feed karte hain (gap feed = corpus backlog; mining = candidate goldens), tier-4 judges ko tier-1/2 mein kaam ka license deta hai, tier-3 ke divergence logs free tier-2 signal hain.</p>
+  <p class="say"><b class="tag">INTERVIEW MEIN BOL</b> "'Har prod response pe LLM-judge laga do?' — ye ek sentence mein TEEN category errors hai: tier-2 ka kaam, uncalibrated tier-4 se, tier-3 ki latency aur N× bill pe. Sample karo, calibrate karo, per-request checks structural rakho. Aur jab main 'we have evals' kehta hoon to chaaron tiers aur unke beech ke arrows dikha sakta hoon."</p>
+  <p class="anchor"><b class="tag">REPO</b> EvalOps gates (P-IV) · <code>shadow.py</code>+<code>/ops/gaps</code>+<code>drift.py</code> (tier 2) · earned citations / lie-detectors (tier 3) · <code>evalops judge calibrate</code> (tier 4) · GENAI.md taxonomy card (walk 206) · arXiv MVES paper.</p>
+</div>
+
+<div class="card">
+  <h3><span class="qno">35.</span>Rapid-fire — ek-line answers jo har interview mein kaam aate hain</h3>
   <table>
     <tr><th>Sawal</th><th>Ek-line jawab</th></tr>
     <tr><td>Hallucination kya hai?</td><td>Confident galat output — model probability complete kar raha hai, fact-check nahi; ilaaj: grounding (RAG) + earned citations + faithfulness eval, "prompt mein mana karna" nahi.</td></tr>
@@ -512,7 +519,7 @@ MRR ne bata diya ranking ka issue hai, corpus ka nahi.</code></pre>
   </table>
 </div>
 
-<p class="foot">Banaya: 2026-11-11 · Refreshed: 2027-01-01 (walk 198 — card 33: agent trajectory evals; rapid-fire → 34) · Anchors is repo ke asli code pe — padho, phir code kholo, phir khud ko explain karo. Bhai-style revision loop: card ka EASY WAY padho → diagram/dry-run apne haath se dobara banao → INTERVIEW MEIN BOL ko bina dekhe bolo.</p>
+<p class="foot">Banaya: 2026-11-11 · Refreshed: 2027-01-02 (walk 209 — card 34: the 4-tier eval taxonomy, walk-206 ka study twin; rapid-fire ab 35) · Anchors is repo ke asli code pe — padho, phir code kholo, phir khud ko explain karo. Bhai-style revision loop: card ka EASY WAY padho → diagram/dry-run apne haath se dobara banao → INTERVIEW MEIN BOL ko bina dekhe bolo.</p>
 
 </div>
 </body>
